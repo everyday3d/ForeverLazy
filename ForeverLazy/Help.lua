@@ -280,6 +280,10 @@ end
 -- What is new
 --------------------------------------------------------------------------------
 local NEW = {
+    { "0.35.0", {
+        "A LESS CLUTTERED MAP: where your quest mobs are is now a blue area with a bright edge, on the map and minimap, in place of the circles. No pins on mobs, and your ! and ? stay on top. A /reload is enough.",
+        "Hover the edge of an area for the quest, and click it to point the arrow there. The new shading is not confirmed in game yet: if it looks wrong, please send us a screenshot.",
+    } },
     { "0.34.0", {
         "RESTART THE GAME after updating (not just /reload): there are new files.",
         "FISHING ROUTE: /lazy fish route, the button on the Fishing page or the minimap menu. Where to fish at your skill, what to train next, and buttons that point the arrow. On those trips the arrow is a FISH (/lazy arrow turns the big arrow on).",

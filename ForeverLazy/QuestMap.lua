@@ -1,9 +1,11 @@
 -- The quest map: where my quests' mobs, items and objects are, drawn on the world map and the minimap, like Questie does.
---   coloured area    where to kill or collect (one colour for each quest)                green dot        click this on the ground
---   (skull and purple diamond icons on those spots are an option, off unless the areas are off)
---   yellow !   a quest I can pick up here (this zone)                     yellow ?   a finished quest to hand in
--- Hover a pin for the quest and what is left. Finished objectives are not drawn. Own pins, separate from the route and arrow pins.
---   /lazy questmap on|off   everything      /lazy questmap objectives|givers on|off
+--   blue shaded area   where to kill or collect, with a bright edge: one big one for each quest, like the game's own
+--                      quest areas (Questie's "Blizzard" look)
+--   green dot          click this on the ground
+--   yellow !           a quest I can pick up here (this zone)                     yellow ?   a finished quest to hand in
+-- Mobs get no pins of their own. Hover a pin or the edge of an area for the quest and what is left. Finished objectives
+-- are not drawn. Own pins, separate from the route and arrow pins.
+--   /lazy questmap on|off   everything      /lazy questmap objectives|areas|givers on|off
 local ADDON, ns = ...
 local L = ns.L
 local addon = ns.addon
@@ -27,24 +29,22 @@ local function Wants(kind)
 end
 
 local TEX = {
-    kill = "Interface\\TargetingFrame\\UI-RaidTargetingIcon_8",
-    collect = "Interface\\TargetingFrame\\UI-RaidTargetingIcon_3",
     give = "Interface\\GossipFrame\\AvailableQuestIcon",
     turnin = "Interface\\GossipFrame\\ActiveQuestIcon",
 }
 local MAX_WORLD, MAX_MINI = 600, 70
--- the most spots drawn for one objective in one zone. Things on the ground get far more: each one is a place to click
-local PER_ZONE, PER_ZONE_OBJECT = 45, 150
+local MAX_AREAS = 40                                     -- the most outlines drawn at once
+-- the most spots taken for one objective in one zone. Mob spots only shape an outline, so they all count; things on the
+-- ground are each a place to click
+local PER_ZONE, PER_ZONE_OBJECT = 600, 150
 -- pin sizes (times the "Pin size" slider): small, so they do not cover the map
 local SIZE_WORLD = { give = 14, turnin = 14, object = 7, other = 10 }
 local SIZE_MINI = { object = 6, other = 9 }
-local AREA_ALPHA, PIN_ALPHA = 0.45, 0.7                  -- how strong the coloured areas and the mob icons are
 local DOT = "Interface\\CharacterFrame\\TempPortraitAlphaMask"       -- a white disc
 local CELL = 70                                          -- spots closer than 1/70 of a zone map share one pin
 local CELL_OBJECT = 160                                  -- ground objects are kept apart more finely
-
 --------------------------------------------------------------------------------
--- Click a pin or a coloured area: the arrow points there
+-- Click a pin or an outline: the arrow points there (for an outline, at a mob spot near its middle)
 --------------------------------------------------------------------------------
 local function PointArrowAt(f)
     local c = f.cell
@@ -116,73 +116,236 @@ local function Style(f, kind)
         f.tex:SetTexture(TEX[kind])
         f.tex:SetVertexColor(1, 1, 1, 1)
     end
-    -- the mob and drop icons are held back a little, so the coloured areas read first
-    f.tex:SetAlpha((kind == "kill" or kind == "collect") and PIN_ALPHA or 1)
+    f.tex:SetAlpha(1)
 end
 
--- translucent coloured areas behind the pins (world map only), one colour for each quest
-local areaFrames = {}
-local function AreaFrame(i)
-    local f = areaFrames[i]
+-- the outlines on the world map. Each corner is its own small frame placed by the map, and a line runs from each corner to
+-- the next, so the outline stays right however the map is zoomed or stitched. Hovering a corner or near it shows the quest
+local cornerFrames = {}
+local function CornerFrame(i)
+    local f = cornerFrames[i]
     if f then return f end
     f = CreateFrame("Frame", nil, UIParent)
-    f.tex = f:CreateTexture(nil, "ARTWORK")
-    f.tex:SetAllPoints()
-    f.tex:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask")      -- a white disc
+    f:SetSize(18, 18)
+    f.shadow = f:CreateLine(nil, "ARTWORK")
+    f.shadow:SetThickness(5)
+    f.line = f:CreateLine(nil, "OVERLAY")
+    f.line:SetThickness(2.5)
     f:EnableMouse(true)
     f:SetScript("OnEnter", OnEnterPin)
     f:SetScript("OnLeave", function() GameTooltip:Hide() end)
     f:SetScript("OnMouseUp", function(self, button) if button == "LeftButton" then pcall(PointArrowAt, self) end end)
     f:Hide()
-    areaFrames[i] = f
+    cornerFrames[i] = f
     return f
 end
 
-local function Colour(title)
-    local h = 5381
-    for i = 1, #title do h = (h * 33 + title:byte(i)) % 360 end
-    local hue = h / 60
-    local c, x = 1, 1 - math.abs(hue % 2 - 1)
-    local r, g, b
-    if hue < 1 then r, g, b = c, x, 0 elseif hue < 2 then r, g, b = x, c, 0 elseif hue < 3 then r, g, b = 0, c, x
-    elseif hue < 4 then r, g, b = 0, x, c elseif hue < 5 then r, g, b = x, 0, c else r, g, b = c, 0, x end
-    return 0.35 + r * 0.65, 0.35 + g * 0.65, 0.35 + b * 0.65
+-- The shading. WoW has no way to fill a shape, but a texture's four corners can be moved, which makes it a triangle, and
+-- triangles from the middle of an area to each of its sides fill it
+local FILL = { 0.2, 0.52, 1, 0.26 }                      -- see-through blue
+local EDGE = { 0.45, 0.8, 1, 0.95 }                      -- the bright edge
+local GLOW = { 0.05, 0.3, 0.8, 0.45 }                    -- a soft band behind it
+local MINI_FILL = 0.22
+
+local function Triangle(t, parent, point, cx, cy, ax, ay, bx, by)
+    t:ClearAllPoints()
+    t:SetSize(1, 1)
+    t:SetPoint("TOPLEFT", parent, point, cx, cy)
+    -- each offset is from where that corner of the 1 by 1 texture would be: top left, bottom left, top right, bottom right
+    t:SetVertexOffset(1, 0, 0)
+    t:SetVertexOffset(2, ax - cx, ay - cy + 1)
+    t:SetVertexOffset(3, bx - cx - 1, by - cy)
+    t:SetVertexOffset(4, bx - cx - 1, by - cy + 1)
+    t:Show()
 end
 
--- With OpenMap's stitched map the canvas shows more than one zone, so a zone is only a part of the canvas: how big a part
--- (1 on the game's own zone map)
-local function ZoneFraction(uiMapId)
-    local om = _G.OpenMapAPI
-    if not (uiMapId and om and om.IsStitched and om.IsStitched() and om.WorldFromMap and om.MapFromWorld
-            and WorldMapFrame and WorldMapFrame.GetMapID) then return 1 end
-    local ok, f = pcall(function()
-        local host = WorldMapFrame:GetMapID()
-        if not host or host == uiMapId then return 1 end
-        local u1, v1 = om.WorldFromMap(uiMapId, 0.45, 0.5)
-        local u2, v2 = om.WorldFromMap(uiMapId, 0.55, 0.5)
-        if not (u1 and u2) then return 1 end
-        local x1 = om.MapFromWorld(host, u1, v1)
-        local x2 = om.MapFromWorld(host, u2, v2)
-        if not (x1 and x2) then return 1 end
-        return math.max(0.02, math.min(3, math.abs(x2 - x1) / 0.1))
-    end)
-    return ok and tonumber(f) or 1
+-- textures for triangles, reused. nil where the game cannot move a texture's corners (then there is only the edge)
+local function FillTexture(pool, i, parent, alpha)
+    local t = pool[i]
+    if t then return t end
+    t = parent:CreateTexture(nil, "BACKGROUND")
+    if not (t and t.SetVertexOffset) then return nil end
+    t:SetColorTexture(FILL[1], FILL[2], FILL[3], alpha)
+    pool[i] = t
+    return t
 end
 
-local function AreaSize(uiMapId)
+local worldShapes, worldFill, fillFrame = {}, {}, nil
+
+-- shade the areas on the world map. The shading lies on the map's own canvas, so it zooms and pans with it; the places come
+-- from where the map has put the corner frames
+local function FillWorld()
+    local used = 0
     local canvas = WorldMapFrame and WorldMapFrame.GetCanvas and WorldMapFrame:GetCanvas()
-    local w = canvas and canvas.GetWidth and canvas:GetWidth() or 1000
-    if not w or w <= 0 then w = 1000 end
-    return w * 2.4 / CELL * ZoneFraction(uiMapId)
+    if canvas and canvas.GetLeft and #worldShapes > 0 then
+        local left, top, scale = canvas:GetLeft(), canvas:GetTop(), canvas:GetEffectiveScale()
+        if left and top and scale and scale > 0 then
+            if not fillFrame then
+                fillFrame = CreateFrame("Frame", nil, canvas)
+                fillFrame:SetAllPoints(canvas)
+            end
+            local lowest
+            for _, corners in ipairs(worldShapes) do
+                local at, mx, my = {}, 0, 0
+                for i, f in ipairs(corners) do
+                    local x, y
+                    if f:IsShown() and f.GetCenter then x, y = f:GetCenter() end
+                    if not x then at = nil; break end
+                    local k = f:GetEffectiveScale() / scale
+                    at[i] = { x * k - left, y * k - top }
+                    mx, my = mx + at[i][1], my + at[i][2]
+                    local level = f:GetFrameLevel()
+                    lowest = lowest and math.min(lowest, level) or level
+                end
+                if at and #at >= 3 then
+                    mx, my = mx / #at, my / #at
+                    for i = 1, #at do
+                        local a, b = at[i], at[i % #at + 1]
+                        local t = FillTexture(worldFill, used + 1, fillFrame, FILL[4])
+                        if not t then break end
+                        used = used + 1
+                        Triangle(t, fillFrame, "TOPLEFT", mx, my, a[1], a[2], b[1], b[2])
+                    end
+                end
+            end
+            -- just under the edges, and over the map's art
+            if lowest and fillFrame.SetFrameLevel then fillFrame:SetFrameLevel(math.max(0, lowest - 1)) end
+        end
+    end
+    for i = used + 1, #worldFill do worldFill[i]:Hide() end
 end
 
+-- a line is only shown when the map has placed both of its ends; the shading follows
+local function ShowOutlines()
+    for _, f in ipairs(cornerFrames) do
+        local to = f.to
+        local both = to ~= nil and f:IsShown() and to:IsShown() and true or false
+        if f.line then f.line:SetShown(both) end
+        if f.shadow then f.shadow:SetShown(both) end
+    end
+    pcall(FillWorld)
+end
+--------------------------------------------------------------------------------
+-- The shape of an outline
+--------------------------------------------------------------------------------
+local ASPECT = 1.5          -- a zone map is half as wide again as it is tall: distances are measured in map heights
+local JOIN = 0.07           -- the grid used to decide what belongs together: spots up to two squares apart are one area
+local PAD = 0.025           -- room between the outermost mobs and the line
+local STEP = 0.05           -- a long side gets more corners, so it can be hovered along its length
+
+-- spots in one zone, put into groups that are close together. Generous on purpose: one big area, not many small ones
+local function Groups(points)
+    local squares, order = {}, {}
+    for _, p in ipairs(points) do
+        local gx, gy = math.floor(p.zx * ASPECT / JOIN), math.floor(p.zy / JOIN)
+        local key = gx .. ":" .. gy
+        local sq = squares[key]
+        if not sq then sq = { gx = gx, gy = gy }; squares[key] = sq; order[#order + 1] = sq end
+        sq[#sq + 1] = p
+    end
+    local groups = {}
+    for _, first in ipairs(order) do
+        if not first.done then
+            first.done = true
+            local group, todo = {}, { first }
+            while #todo > 0 do
+                local sq = table.remove(todo)
+                for _, p in ipairs(sq) do group[#group + 1] = p end
+                for dx = -2, 2 do
+                    for dy = -2, 2 do
+                        local near = squares[(sq.gx + dx) .. ":" .. (sq.gy + dy)]
+                        if near and not near.done then near.done = true; todo[#todo + 1] = near end
+                    end
+                end
+            end
+            groups[#groups + 1] = group
+        end
+    end
+    table.sort(groups, function(a, b) return #a > #b end)
+    -- a few strays far from where most of them are do not get an outline of their own
+    local biggest = groups[1] and #groups[1] or 0
+    if biggest >= 8 then
+        local least = math.max(3, biggest * 0.1)
+        for i = #groups, 2, -1 do if #groups[i] < least then table.remove(groups, i) end end
+    end
+    return groups
+end
+
+local function Cross(o, a, b) return (a[1] - o[1]) * (b[2] - o[2]) - (a[2] - o[2]) * (b[1] - o[1]) end
+
+-- the shape a rubber band takes round the points ({ x, y })
+local function Hull(pts)
+    table.sort(pts, function(a, b) if a[1] == b[1] then return a[2] < b[2] end return a[1] < b[1] end)
+    if #pts < 3 then return pts end
+    local out = {}
+    for i = 1, #pts do
+        while #out >= 2 and Cross(out[#out - 1], out[#out], pts[i]) <= 0 do out[#out] = nil end
+        out[#out + 1] = pts[i]
+    end
+    local lower = #out
+    for i = #pts - 1, 1, -1 do
+        while #out > lower and Cross(out[#out - 1], out[#out], pts[i]) <= 0 do out[#out] = nil end
+        out[#out + 1] = pts[i]
+    end
+    out[#out] = nil
+    return out
+end
+
+-- the corners of the outline round a group, in zone coordinates
+local function Outline(group)
+    local raw = {}
+    for _, p in ipairs(group) do raw[#raw + 1] = { p.zx * ASPECT, p.zy } end
+    local wide = {}
+    for _, p in ipairs(Hull(raw)) do
+        for k = 0, 11 do
+            local a = k * math.pi / 6
+            wide[#wide + 1] = { p[1] + math.cos(a) * PAD, p[2] + math.sin(a) * PAD }
+        end
+    end
+    local round = Hull(wide)
+    local out = {}
+    local function Add(x, y)
+        out[#out + 1] = { math.max(0.002, math.min(0.998, x / ASPECT)), math.max(0.002, math.min(0.998, y)) }
+    end
+    for i = 1, #round do
+        local a, b = round[i], round[i % #round + 1]
+        local n = math.max(1, math.ceil(math.sqrt((b[1] - a[1]) ^ 2 + (b[2] - a[2]) ^ 2) / STEP))
+        for j = 0, n - 1 do Add(a[1] + (b[1] - a[1]) * j / n, a[2] + (b[2] - a[2]) * j / n) end
+    end
+    return out
+end
+
+-- the real spot nearest the middle of a group: where a click sends the arrow
+local function Middle(group)
+    local x, y = 0, 0
+    for _, p in ipairs(group) do x, y = x + p.zx, y + p.zy end
+    x, y = x / #group, y / #group
+    local best, bd
+    for _, p in ipairs(group) do
+        local d = ((p.zx - x) * ASPECT) ^ 2 + (p.zy - y) ^ 2
+        if not bd or d < bd then best, bd = p, d end
+    end
+    return best
+end
+addon.QuestMapShapes = { Groups = Groups, Outline = Outline, Middle = Middle }          -- for the offline tests
+
+-- the outlines on the minimap, kept as places in the world and drawn again as I move
+local miniAreas, miniLines, miniFill = {}, {}, {}
+local function HideMiniOutlines(fromLine, fromFill)
+    for i = fromLine or 1, #miniLines do miniLines[i]:Hide() end
+    for i = fromFill or 1, #miniFill do miniFill[i]:Hide() end
+end
 local function Clear()
     if not hbdp then return end
     pcall(hbdp.RemoveAllWorldMapIcons, hbdp, OWNER)
     pcall(hbdp.RemoveAllMinimapIcons, hbdp, OWNER)
     for _, f in ipairs(worldFrames) do f:Hide() end
-    for _, f in ipairs(areaFrames) do f:Hide() end
+    for _, f in ipairs(cornerFrames) do f:Hide(); f.to = nil end
+    worldShapes = {}
+    ShowOutlines()
     for _, f in ipairs(miniFrames) do f:Hide() end
+    miniAreas = {}
+    HideMiniOutlines()
 end
 
 --------------------------------------------------------------------------------
@@ -323,8 +486,30 @@ local function AddCell(cells, order, kind, s, title, lines)
     end
 end
 
+-- a mob spot shapes the outline of its quest in that zone
+local function AddArea(areas, list, s, title, lines)
+    if not (s.uiMapId and s.zx and s.zy) then return end
+    local key = s.uiMapId .. "\1" .. title
+    local a = areas[key]
+    if not a then
+        a = { uiMapId = s.uiMapId, title = title, points = {}, info = { title }, said = {} }
+        areas[key] = a
+        list[#list + 1] = a
+    end
+    a.points[#a.points + 1] = s
+    if not a.said[lines] then
+        a.said[lines] = true
+        for _, l in ipairs(lines) do
+            local had = false
+            for _, x in ipairs(a.info) do if x == l then had = true; break end end
+            if not had then a.info[#a.info + 1] = l end
+        end
+    end
+end
+
 local function Build()
     local cells, order = {}, {}
+    local areas, areaList = {}, {}
     local db = DB()
     local mapNow = hbd and hbd:GetPlayerZone()
     local dungeonHere = InInstance()
@@ -371,7 +556,8 @@ local function Build()
                             local ground = { unpack(lines) }
                             ground[#ground + 1] = "On the ground: click it"
                             for _, s in ipairs(Spawns(ref)) do
-                                AddCell(cells, order, s.object and "object" or ref.kind, s, tostring(q.title), s.object and ground or lines)
+                                if s.object then AddCell(cells, order, "object", s, tostring(q.title), ground)
+                                else AddArea(areas, areaList, s, tostring(q.title), lines) end
                             end
                         end
                     end
@@ -426,7 +612,7 @@ local function Build()
             end
         end
     end
-    return order
+    return order, areaList
 end
 
 --------------------------------------------------------------------------------
@@ -471,11 +657,13 @@ local drawnAt                   -- where I stood, and when, the last time the pi
 local function Draw(force)
     if not hbdp then return end
     local db = DB() or {}
-    local ok, order = pcall(Build)
-    if not ok then order = {} end
+    local ok, order, areaList = pcall(Build)
+    if not ok then order, areaList = {}, {} end
+    if not Wants("areas") then areaList = {} end
     -- same pins as last time: leave them
     local sigParts = { #order }
     for i = 1, math.min(#order, 40) do sigParts[#sigParts + 1] = order[i].kind .. order[i].uiMapId .. math.floor(order[i].zx * 1000) end
+    for _, a in ipairs(areaList) do sigParts[#sigParts + 1] = a.title .. a.uiMapId .. ":" .. #a.points end
     local sig = table.concat(sigParts, ",")
     if sig == lastSig and not force then return end
     lastSig = sig
@@ -495,33 +683,51 @@ local function Draw(force)
     if mine then here[mine] = true end
     local viewed = WorldMapFrame and WorldMapFrame:IsShown() and WorldMapFrame.GetMapID and WorldMapFrame:GetMapID()
     if viewed then here[viewed] = true end
-    -- mob and drop spots show as coloured areas. The skull and diamond icons hide what is under them, so they are only drawn
-    -- when I ask for them, or when the areas are off and there would be nothing to see
-    local icons = db.questMapIcons == true or not Wants("areas")
-    local areaSpots, pinSpots = {}, {}
-    for _, e in ipairs(byDistance) do
-        local mobs = e.c.kind == "kill" or e.c.kind == "collect"
-        if mobs then areaSpots[#areaSpots + 1] = e end
-        if icons or not mobs then pinSpots[#pinSpots + 1] = e end
-    end
-    local forAreas = Budget(areaSpots, MAX_WORLD, here)
-    local forWorld = Budget(pinSpots, MAX_WORLD, here)
+    local forWorld = Budget(byDistance, MAX_WORLD, here)
 
-    -- the coloured areas first, so the icons sit on top
-    if Wants("areas") then
-        for n, e in ipairs(forAreas) do
-            local c = e.c
-            local size = AreaSize(c.uiMapId)
-            local f = AreaFrame(n)
-            local r, g, b = Colour(c.title or "")
-            f.tex:SetVertexColor(r, g, b, AREA_ALPHA)
-            f:SetSize(size, size)
-            f.info, f.cell = c.info, c
-            if f.SetHitRectInsets then local ins = size * 0.15; f:SetHitRectInsets(ins, ins, ins, ins) end
-            pcall(hbdp.AddWorldMapIconMap, hbdp, OWNER, f, c.uiMapId, c.zx, c.zy)
+    -- the outlines first, so the pins sit on top. My zone and the one on the map are served first
+    local shapes = {}
+    for _, wantHere in ipairs({ true, false }) do
+        for _, a in ipairs(areaList) do
+            if (here[a.uiMapId] == true) == wantHere then
+                for _, group in ipairs(Groups(a.points)) do
+                    if #shapes >= MAX_AREAS then break end
+                    local mid = Middle(group)
+                    shapes[#shapes + 1] = { area = a, corners = Outline(group),
+                        cell = { uiMapId = a.uiMapId, zx = mid.zx, zy = mid.zy, info = a.info, area = mid.area } }
+                end
+            end
         end
     end
-
+    local used = 0
+    for _, shape in ipairs(shapes) do
+        local a = shape.area
+        local frames, world, instance = {}, {}, nil
+        for _, at in ipairs(shape.corners) do
+            used = used + 1
+            local f = CornerFrame(used)
+            f.info, f.cell = a.info, shape.cell
+            frames[#frames + 1] = f
+            if hbd and hbd.GetWorldCoordinatesFromZone then
+                local wx, wy, inst = hbd:GetWorldCoordinatesFromZone(at[1], at[2], a.uiMapId)
+                if wx then world[#world + 1] = { wx, wy }; instance = inst end
+            end
+        end
+        for i, f in ipairs(frames) do
+            local to = frames[i % #frames + 1]
+            f.to = to
+            f.shadow:SetColorTexture(GLOW[1], GLOW[2], GLOW[3], GLOW[4])
+            f.shadow:SetStartPoint("CENTER", f, 0, 0); f.shadow:SetEndPoint("CENTER", to, 0, 0)
+            f.line:SetColorTexture(EDGE[1], EDGE[2], EDGE[3], EDGE[4])
+            f.line:SetStartPoint("CENTER", f, 0, 0); f.line:SetEndPoint("CENTER", to, 0, 0)
+        end
+        for i, at in ipairs(shape.corners) do
+            pcall(hbdp.AddWorldMapIconMap, hbdp, OWNER, frames[i], a.uiMapId, at[1], at[2])
+        end
+        worldShapes[#worldShapes + 1] = frames
+        if #world == #shape.corners then miniAreas[#miniAreas + 1] = { points = world, instance = instance } end
+    end
+    ShowOutlines()
     local scale = math.max(0.5, math.min(2, tonumber(db.questMapScale) or 1))
     for i, e in ipairs(forWorld) do
         local c = e.c
@@ -539,18 +745,137 @@ local function Draw(force)
             local f = Frame(miniFrames, i, SIZE_MINI.other)
             Style(f, c.kind); f.info = c.info; f.cell = c
             local msz = (SIZE_MINI[c.kind] or SIZE_MINI.other) * scale
-            -- the minimap has no areas: a small see-through dot in the quest's colour stands in for the icon
-            if not icons and (c.kind == "kill" or c.kind == "collect") then
-                f.tex:SetTexture(DOT)
-                local r, g, b = Colour(c.title or "")
-                f.tex:SetVertexColor(r, g, b, 1)
-                msz = SIZE_MINI.object * scale
-            end
             f:SetSize(msz, msz)
             pcall(hbdp.AddMinimapIconMap, hbdp, OWNER, f, c.uiMapId, c.zx, c.zy, false, false)
         end
     end
     if LiftAfterDraw then LiftAfterDraw() end
+end
+
+--------------------------------------------------------------------------------
+-- Outlines on the minimap: the same shapes, as much of them as is within the minimap's reach
+--------------------------------------------------------------------------------
+local OUTDOOR_RADIUS = { [0] = 116.7, [1] = 100, [2] = 83.3, [3] = 66.7, [4] = 50, [5] = 33.3 }
+local function ViewRadius(mm)
+    if C_Minimap and C_Minimap.GetViewRadius then
+        local ok, r = pcall(C_Minimap.GetViewRadius)
+        if ok and type(r) == "number" and r > 0 then return r end
+    end
+    return OUTDOOR_RADIUS[mm:GetZoom() or 3] or 66.7
+end
+
+-- the part of the line A-B inside a circle of radius R round 0,0, or nothing
+local function ClipToCircle(ax, ay, bx, by, R)
+    local dx, dy = bx - ax, by - ay
+    local a = dx * dx + dy * dy
+    if a < 1e-6 then return nil end
+    local b = 2 * (ax * dx + ay * dy)
+    local c = ax * ax + ay * ay - R * R
+    local disc = b * b - 4 * a * c
+    if disc < 0 then return nil end
+    local s = math.sqrt(disc)
+    local lo, hi = math.max((-b - s) / (2 * a), 0), math.min((-b + s) / (2 * a), 1)
+    if lo >= hi then return nil end
+    return ax + dx * lo, ay + dy * lo, ax + dx * hi, ay + dy * hi
+end
+
+-- the part of a shape inside the round minimap (a circle taken as 24 straight sides, cut off one side at a time)
+local function ClipShape(shape, R)
+    local out = shape
+    local reach = R * math.cos(math.pi / 24)
+    for k = 0, 23 do
+        local angle = (k + 0.5) * math.pi / 12
+        local nx, ny = math.cos(angle), math.sin(angle)
+        local kept = {}
+        for i = 1, #out do
+            local a, b = out[i], out[i % #out + 1]
+            local da, db = a[1] * nx + a[2] * ny - reach, b[1] * nx + b[2] * ny - reach
+            if da <= 0 then kept[#kept + 1] = a end
+            if (da < 0 and db > 0) or (da > 0 and db < 0) then
+                local f = da / (da - db)
+                kept[#kept + 1] = { a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f }
+            end
+        end
+        out = kept
+        if #out < 3 then return nil end
+    end
+    return out
+end
+addon.QuestMapShapes.ClipShape = ClipShape
+
+local miniHolder
+local function DrawMiniOutlines()
+    local mm = _G.Minimap
+    if not (mm and hbd and mm.GetWidth) or #miniAreas == 0 or (api.ShouldHide and api.ShouldHide()) then return HideMiniOutlines() end
+    local px, py, pinst = hbd:GetPlayerWorldPosition()
+    if not px then return HideMiniOutlines() end
+    local rotate = GetCVar and GetCVar("rotateMinimap") == "1"
+    local facing = rotate and GetPlayerFacing and GetPlayerFacing()
+    if rotate and not facing then return HideMiniOutlines() end
+    local half = mm:GetWidth() / 2
+    local R = half - 3
+    local scale = half / ViewRadius(mm)
+    local n, filled = 0, 0
+    local function Holder()
+        if not miniHolder then
+            miniHolder = CreateFrame("Frame", nil, mm)
+            miniHolder:SetAllPoints(mm)
+            miniHolder:SetFrameLevel(mm:GetFrameLevel() + 1)
+        end
+        return miniHolder
+    end
+    for _, area in ipairs(miniAreas) do
+        if area.instance == pinst then
+            local at = {}
+            for i, p in ipairs(area.points) do
+                local angle, dist = hbd:GetWorldVector(pinst, px, py, p[1], p[2])
+                if not angle then at = nil; break end
+                local theta = rotate and (angle - facing) or angle
+                local r = (dist or 0) * scale
+                at[i] = { -math.sin(theta) * r, math.cos(theta) * r }
+            end
+            local inside = at and #at >= 3 and ClipShape(at, R)
+            if inside then
+                local mx, my = 0, 0
+                for _, p in ipairs(inside) do mx, my = mx + p[1], my + p[2] end
+                mx, my = mx / #inside, my / #inside
+                for i = 1, #inside do
+                    local a, b = inside[i], inside[i % #inside + 1]
+                    local f = FillTexture(miniFill, filled + 1, Holder(), MINI_FILL)
+                    if not f then break end
+                    filled = filled + 1
+                    Triangle(f, mm, "CENTER", mx, my, a[1], a[2], b[1], b[2])
+                end
+            end
+            for i = 1, at and #at or 0 do
+                local a, b = at[i], at[i % #at + 1]
+                local x1, y1, x2, y2 = ClipToCircle(a[1], a[2], b[1], b[2], R)
+                if x1 then
+                    n = n + 1
+                    local l = miniLines[n]
+                    if not l then
+                        l = Holder():CreateLine(nil, "ARTWORK")
+                        l:SetThickness(2)
+                        miniLines[n] = l
+                    end
+                    l:SetColorTexture(EDGE[1], EDGE[2], EDGE[3], 0.9)
+                    l:SetStartPoint("CENTER", mm, x1, y1)
+                    l:SetEndPoint("CENTER", mm, x2, y2)
+                    l:Show()
+                end
+            end
+        end
+    end
+    HideMiniOutlines(n + 1, filled + 1)
+end
+do
+    local mini, since = CreateFrame("Frame"), 0
+    mini:SetScript("OnUpdate", function(_, dt)
+        since = since + (dt or 0)
+        if since < 0.1 then return end
+        since = 0
+        pcall(DrawMiniOutlines)
+    end)
 end
 
 local pending
@@ -585,37 +910,37 @@ ev:SetScript("OnUpdate", function(_, dt)
     if hbdp and DB() and DB().questMap ~= false and NeedsRedraw() then Later(0, true) end
 end)
 
--- OpenMap draws its map art over the canvas and lifts only the pins it knows by name; ours would sit under the art, so lift them
--- above it (areas lowest, then the skulls and diamonds, the ! and ? on top)
+-- Who sits on top: outlines lowest, then ground dots, and the ! and ? above everything of ours, our route and waypoint
+-- markers too, so they are never covered. OpenMap also draws its map art over the canvas and lifts only the pins it knows
+-- by name, so everything of ours goes above that art
+local ON_TOP, ABOVE_LINES = 60, 30
 local function LiftAll()
+    if InCombatLockdown and InCombatLockdown() then return end
     local om = _G.OpenMapAPI
-    if not (om and om.IsStitched and om.IsStitched() and om.ArtTopLevel) then return end
-    local top = om.ArtTopLevel()
-    if type(top) ~= "number" or InCombatLockdown() then return end
-    local function Up(f, level)
-        if f and f.SetFrameLevel and f:GetFrameLevel() < level then pcall(f.SetFrameLevel, f, level) end
+    local art = om and om.IsStitched and om.IsStitched() and om.ArtTopLevel and om.ArtTopLevel()
+    art = type(art) == "number" and art or 0
+    local function Up(f, above)
+        if not (f and f.SetFrameLevel and f.GetFrameLevel and f.GetParent) then return end
+        local parent = f:GetParent()
+        local base = parent and parent.GetFrameLevel and parent:GetFrameLevel() or 0
+        local level = math.min(9999, math.max(base, art) + above)
+        if f:GetFrameLevel() ~= level then pcall(f.SetFrameLevel, f, level) end
     end
-    for _, f in ipairs(areaFrames) do Up(f, top + 1) end
+    for _, f in ipairs(cornerFrames) do Up(f, 2) end              -- the shading goes between: just under these
     for _, f in ipairs(worldFrames) do
         local k = f.cell and f.cell.kind
-        Up(f, (k == "give" or k == "turnin") and top + 5 or top + 3)
+        Up(f, (k == "give" or k == "turnin") and ON_TOP or ABOVE_LINES)
+    end
+    for _, f in ipairs(miniFrames) do
+        local k = f.cell and f.cell.kind
+        Up(f, (k == "give" or k == "turnin") and 9 or 4)
     end
 end
-
-local function ResizeAreas()
+-- the map zoomed or changed what it shows: lift our frames again and see which outline ends are on it
+local function Refit()
     pcall(LiftAll)
-    local cache = {}
-    for _, f in ipairs(areaFrames) do
-        if f:IsShown() or f.cell then
-            local id = f.cell and f.cell.uiMapId
-            local size = cache[id or 0]
-            if not size then size = AreaSize(id); cache[id or 0] = size end
-            f:SetSize(size, size)
-            if f.SetHitRectInsets then local ins = size * 0.15; f:SetHitRectInsets(ins, ins, ins, ins) end
-        end
-    end
+    pcall(ShowOutlines)
 end
-
 -- the map moves to another zone or continent while it is open: show that place's quest givers too
 if WorldMapFrame and hooksecurefunc and WorldMapFrame.OnMapChanged then
     pcall(hooksecurefunc, WorldMapFrame, "OnMapChanged", function() if WorldMapFrame:IsShown() then lastSig = ""; Later(0.4, true) end end)
@@ -623,19 +948,29 @@ end
 
 LiftAfterDraw = function()
     -- once now, and again a moment later: the map places the pins just after they are handed to it
-    pcall(LiftAll)
-    if C_Timer and C_Timer.After then C_Timer.After(0.5, function() pcall(LiftAll) end) end
+    Refit()
+    if C_Timer and C_Timer.After then C_Timer.After(0.5, Refit) end
 end
 if WorldMapFrame and WorldMapFrame.HookScript then
-    pcall(WorldMapFrame.HookScript, WorldMapFrame, "OnShow", function() lastSig = ""; Later(0.2, true); ResizeAreas(); if C_Timer then C_Timer.After(0.3, function() pcall(LiftAll) end) end end)
+    pcall(WorldMapFrame.HookScript, WorldMapFrame, "OnShow", function() lastSig = ""; Later(0.2, true); Refit(); if C_Timer then C_Timer.After(0.3, Refit) end end)
 end
--- OpenMap: the stitched map changes what a zone is on the canvas as you zoom, so the areas follow
+-- the map places its pins again as it zooms and pans, which puts our levels back: settle them again while it is open
+if WorldMapFrame and WorldMapFrame.HookScript then
+    local since = 0
+    pcall(WorldMapFrame.HookScript, WorldMapFrame, "OnUpdate", function(_, dt)
+        since = since + (dt or 0)
+        if since < 0.5 then return end
+        since = 0
+        Refit()
+    end)
+end
+-- OpenMap: the stitched map changes what a zone is on the canvas as you zoom, so the outlines follow
 do
     local om = _G.OpenMapAPI
     if om and om.RegisterCallback then
         local owner = {}
-        pcall(om.RegisterCallback, owner, "OpenMap_StitchedChanged", function() pcall(ResizeAreas) end)
-        pcall(om.RegisterCallback, owner, "OpenMap_ViewChanged", function() pcall(ResizeAreas) end)
+        pcall(om.RegisterCallback, owner, "OpenMap_StitchedChanged", function() Refit() end)
+        pcall(om.RegisterCallback, owner, "OpenMap_ViewChanged", function() Refit() end)
     end
 end
 
@@ -716,6 +1051,9 @@ function addon:HandleExtraCommand(cmd, rest)
             local okB, order = pcall(Build)
             local counts = {}
             if okB then for _, c in ipairs(order) do counts[c.kind] = (counts[c.kind] or 0) + 1 end end
+            local drawn, onMini = 0, #miniAreas
+            for _, f in ipairs(cornerFrames) do if f.to and f.line and f.line:IsShown() then drawn = drawn + 1 end end
+            Say("  outline sides showing: " .. drawn .. ", outlines known to the minimap: " .. onMini)
             local parts = {}
             for k, v in pairs(counts) do parts[#parts + 1] = k .. "=" .. v end
             Say("quest map debug: pins wanted: " .. (#parts > 0 and table.concat(parts, " ") or "none") .. (okB and "" or (" (build error: " .. tostring(order) .. ")")))

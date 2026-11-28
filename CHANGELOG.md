@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.35.0
+
+A `/reload` is enough after updating.
+
+### Changed
+- **A much less cluttered map:** where your quests' mobs are is now a see-through **blue area with a bright edge**, on the world map and the minimap, like the game's own quest areas. Each quest gets one large area (or more if its mobs are far apart), in place of the many coloured circles. A few spawns far from the rest are left outside.
+- **No pins on mobs:** that includes the yellow `!` marks on your nearest kill and loot targets, which looked like quest givers. The arrow still points to the nearest one.
+- **The minimap is shaded** when you are inside an area, so you can tell even with no edge in sight.
+- **Your `!` and `?` stay on top** of areas, dots and route markers.
+- Hover the edge of an area for the quest and your progress, and click it to point the arrow there.
+- The "Skull and diamond icons on mob spots" option is gone. Green dots still mark things you click on the ground.
+
+The new shading is not confirmed in game yet. If you see edges with no blue inside, or blue that does not match the edges, please send a screenshot.
+
 ## 0.34.0
 
 **Fully restart the game after updating** (new files).

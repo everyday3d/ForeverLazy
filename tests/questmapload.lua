@@ -6,11 +6,13 @@ GetTime = function() return now end
 local timers = {}
 C_Timer = { After = function(_, fn) timers[#timers + 1] = fn end }
 local function RunTimers() while #timers > 0 do table.remove(timers, 1)() end end
-local onUpdate
+local onUpdates = {}
 local function Stub()
     local f = {}
-    f.SetScript = function(_, what, fn) if what == "OnUpdate" then onUpdate = onUpdate or fn end end
+    f.SetScript = function(_, what, fn) if what == "OnUpdate" then onUpdates[#onUpdates + 1] = fn end end
     f.CreateTexture = function() return Stub() end
+    f.CreateLine = function() return Stub() end
+    f.IsShown = function() return true end
     return setmetatable(f, { __index = function(_, k) if type(k) == "string" and k:match("^%u") then return function() end end end })
 end
 CreateFrame = function() return Stub() end
@@ -66,7 +68,12 @@ test("the tooltip words are worked out once for an objective, not once for every
     local info = table.concat(pins[1].info, " / ")
     assert(info == "The Hunt / Quest level 35 / Mob levels 34-36 / Fang: 0/10", info)
 end)
-local function Tick() onUpdate(nil, 15); RunTimers() end
+local function Tick() for _, fn in ipairs(onUpdates) do fn(nil, 15) end RunTimers() end
+test("a hunting quest is drawn as outlines, with no pin on any mob", function()
+    assert(#pins >= 6, "no outline")
+    for _, f in ipairs(pins) do assert(f.to and f.line, "something on the map is not part of an outline") end
+    assert(pins[1].cell.zx and pins[1].cell.uiMapId == 10, "a click needs a spot")
+end)
 test("standing still does not draw it all again every 15 seconds", function()
     local before = draws
     now = now + 15; Tick()

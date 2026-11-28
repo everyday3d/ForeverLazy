@@ -552,13 +552,15 @@ function addon:RefreshPins()
     end
 
     if db.mode == "off" or db.mode == "friend" then return end
+    -- no pins on mobs: the quest map outlines where they are (the arrow still points to the nearest one)
     for i, c in ipairs(state.chosen) do
         local f = GetPinFrames(i)
         local s = c.spawn
-        if db.mapPins then
+        local mobs = c.label:find("^Kill: ") or c.label:find("^Collect: ")
+        if db.mapPins and not mobs then
             pcall(hbdp.AddWorldMapIconWorld, hbdp, addon, f.world, s.instance, s.x, s.y, _G.HBD_PINS_WORLDMAP_SHOW_CONTINENT or 2)
         end
-        if db.minimapPins then
+        if db.minimapPins and not mobs then
             pcall(hbdp.AddMinimapIconWorld, hbdp, addon, f.mini, s.instance, s.x, s.y, true)
         end
     end

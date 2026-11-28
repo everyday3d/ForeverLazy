@@ -96,8 +96,7 @@ local TIPS = {
 
     -- quest map, pins, tracker
     ["Show quest objectives on the map and minimap"] = "Where your quests' mobs, items and ground objects are.",
-    ["Coloured areas where the quest mobs are (world map)"] = "A coloured area for each quest where you kill or collect.",
-    ["Skull and diamond icons on mob spots"] = "Adds a skull (kill) or diamond (collect) on the mob spots. Off: coloured areas only.",
+    ["Shade the areas where the quest mobs are (map and minimap)"] = "A blue area with a bright edge where each quest's mobs are. No pins on the mobs.",
     ["Show quest givers (!) and hand-ins (?) on the map"] = "Marks quests you can pick up and finished quests to hand in.",
     ["Quest item sparkles: the game's own sparkle on quest items you can loot"] = "Keeps the game's sparkle on quest items. Turning it off needs a game restart.",
     ["Pin size"] = "How big the quest map's pins are.",
