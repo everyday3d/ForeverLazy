@@ -108,5 +108,31 @@ test("on the minimap a shape is cut to the round edge, and shading fills it when
     assert(#small == 3)
 end)
 
+test("each quest gets its own colour, and keeps it as other quests come and go", function()
+    local titles = {}
+    for i = 1, 12 do titles[i] = "Quest " .. i end
+    local a = Sh.GiveColours(titles)
+    local seen = {}
+    for _, title in ipairs(titles) do assert(a[title] and not seen[a[title]], "two quests share a colour"); seen[a[title]] = true end
+    local b = Sh.GiveColours({ "Quest 3", "Quest 7", "Quest 3", "A New One" })
+    assert(b["Quest 3"] == a["Quest 3"] and b["Quest 7"] == a["Quest 7"], "a colour changed")
+    assert(b["A New One"] ~= b["Quest 3"] and b["A New One"] ~= b["Quest 7"])
+    local many = {}
+    for i = 1, 20 do many[i] = "Many " .. i end
+    local c = Sh.GiveColours(many)
+    for _, title in ipairs(many) do assert(c[title], "no colour for " .. title) end
+end)
+
+test("hovering inside lists every quest whose area is under the mouse, once each", function()
+    local square = { { 0, 0 }, { 10, 0 }, { 10, 10 }, { 0, 10 } }
+    local over = { { 5, 5 }, { 15, 5 }, { 15, 15 }, { 5, 15 } }
+    local one, two = { "One", "Kill Boar: 1/5" }, { "Two" }
+    local list = { { info = one, poly = square }, { info = one, poly = square }, { info = two, poly = over }, { info = { "Off" } } }
+    local found = Sh.QuestsAt(list, 7, 7)
+    assert(#found == 2 and found[1].info == one and found[2].info == two, "found " .. #found)
+    assert(#Sh.QuestsAt(list, 2, 2) == 1)
+    assert(#Sh.QuestsAt(list, 20, 20) == 0)
+end)
+
 print(string.format("\n%d passed, %d failed", passed, failed))
 os.exit(failed == 0 and 0 or 1)

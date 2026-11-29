@@ -280,6 +280,11 @@ end
 -- What is new
 --------------------------------------------------------------------------------
 local NEW = {
+    { "0.35.1", {
+        "TRACKER FIXED: a spot outdoors named after a dungeon no longer counts as being inside it, and hidden dungeon quests no longer read as an empty log. A /reload is enough.",
+        "MAP: each quest's area has its own colour, and hovering anywhere inside one shows what to kill or collect and your progress.",
+        "Right-clicking or left-clicking the quest item and gear upgrade buttons should work again. These fixes are not confirmed in game yet: please tell us what you see.",
+    } },
     { "0.35.0", {
         "A LESS CLUTTERED MAP: where your quest mobs are is now a blue area with a bright edge, on the map and minimap, in place of the circles. No pins on mobs, and your ! and ? stay on top. A /reload is enough.",
         "Hover the edge of an area for the quest, and click it to point the arrow there. The new shading is not confirmed in game yet: if it looks wrong, please send us a screenshot.",

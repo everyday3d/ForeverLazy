@@ -5,7 +5,7 @@
 <p align="center">
   <img alt="Game" src="https://img.shields.io/badge/WoW-Forever-4db8ff?style=for-the-badge">
   <img alt="Interface" src="https://img.shields.io/badge/interface-16001-ffd94d?style=for-the-badge">
-  <img alt="Version" src="https://img.shields.io/badge/version-0.35.0-6bd16b?style=for-the-badge">
+  <img alt="Version" src="https://img.shields.io/badge/version-0.35.1-6bd16b?style=for-the-badge">
   <img alt="License" src="https://img.shields.io/badge/license-GPL--3.0-ff9ad5?style=for-the-badge">
 </p>
 
@@ -25,6 +25,12 @@ It knows your quests, your bags, your professions and the MAP, and it points an 
 <p align="center">Get it on <a href="https://www.curseforge.com/wow/addons/foreverlazy">CurseForge</a>, or grab the zip from the <a href="https://github.com/everyday3d/ForeverLazy/releases/latest">latest release</a>.</p>
 
 ---
+
+## What's new in 0.35.1
+
+- **Tracker fix:** it no longer empties itself in an outdoor spot named after a dungeon, or calls hidden dungeon quests an empty log.
+- **Map areas** have a colour for each quest, and hovering inside one shows what to kill or collect.
+- **Quest item and gear upgrade buttons** fixed.
 
 ## What's new in 0.35.0
 
@@ -405,7 +411,7 @@ No spreadsheets. No second monitor. No typing, unless you WANT to. OHHHHH!
 | **One-button Lazy Mode** | CLICK, and the arrow points at the best next thing: quest, vendor, trainer, or the next zone! |
 | **A route that respects your time** | Your quest log planned for XP per minute, with stops numbered on the world map. |
 | **Take me there** | Type a place and get a WHOLE trip by flight, boat, tram and hearthstone! |
-| **A quest map** | Where your quests' mobs, items and objects are, on the map and minimap, with blue shaded areas for the mobs, `!` for quests to pick up and `?` for hand-ins! |
+| **A quest map** | Where your quests' mobs, items and objects are, on the map and minimap, with a coloured area for each quest's mobs, `!` for quests to pick up and `?` for hand-ins! |
 | **Tooltips that name the quest** | Hover a mob or an item and it says which quest it's for and how far along you are, for your group too (Questie users included)! |
 | **No Questie needed** | Its own quest data and its own rules for which quests you can take, checked against Questie. Questie is OPTIONAL! |
 | **Ore and herb nodes** | Nodes you gather are pinned on the map and minimap, and the arrow can farm them node to node. |

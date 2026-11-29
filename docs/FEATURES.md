@@ -256,10 +256,11 @@ All of it is off until you turn it on, under **Combat, Plates v2** in the option
 - Some combat values are hidden from addons. Names and numbers are handed to the game to show without being read, and where a colour cannot be worked out the game's own is left. `/lazy threat check`, with a mob targeted in a fight, says what is hidden.
 
 ## The quest map
-Your quests on the world map and the minimap: a see-through blue area with a bright edge where each quest's mobs are, like the
+Your quests on the world map and the minimap: a see-through area with a bright edge where each quest's mobs are, in a colour of its own, like the
 game's own quest areas, with no pins on the mobs themselves. A small green dot marks each thing to click on the ground, a yellow `!` quests you
 can pick up in this zone and a yellow `?` where a finished quest is handed in; the `!` and `?` are drawn on top. Hover a pin
-or the edge of an area for the quest and what is left; click it to point the arrow there. A few spawns far from the rest are
+or anywhere in an area to see what to kill or collect, how far along you are and which mobs drop it; click an area's edge to
+point the arrow there. A few spawns far from the rest are
 left outside it. The checkboxes are in the options under Quest map.
 
 ## Quest tooltips and your group

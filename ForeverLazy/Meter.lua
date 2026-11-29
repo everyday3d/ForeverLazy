@@ -506,7 +506,8 @@ ev:SetScript("OnEvent", function(_, event)
         HideLive()
         ForgetPicture()
         if db then
-            local name, itype, _, _, _, _, _, instId = GetInstanceInfo and GetInstanceInfo()
+            local name, itype, _, instId
+            if GetInstanceInfo then name, itype, _, _, _, _, _, instId = GetInstanceInfo() end
             local key = (itype == "party" or itype == "raid") and (tostring(instId or name)) or nil
             if key and key ~= lastInstanceKey and lastInstanceKey ~= nil and db.meterAutoReset ~= false and db.meterOn == true
                 and C_DamageMeter and C_DamageMeter.ResetAllCombatSessions and not (InCombatLockdown and InCombatLockdown()) then

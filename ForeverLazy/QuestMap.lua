@@ -1,9 +1,9 @@
 -- The quest map: where my quests' mobs, items and objects are, drawn on the world map and the minimap, like Questie does.
---   blue shaded area   where to kill or collect, with a bright edge: one big one for each quest, like the game's own
---                      quest areas (Questie's "Blizzard" look)
+--   shaded area        where to kill or collect, with a bright edge: one big one for each quest, each quest in its own
+--                      colour, like the game's own quest areas (Questie's "Blizzard" look)
 --   green dot          click this on the ground
 --   yellow !           a quest I can pick up here (this zone)                     yellow ?   a finished quest to hand in
--- Mobs get no pins of their own. Hover a pin or the edge of an area for the quest and what is left. Finished objectives
+-- Mobs get no pins of their own. Hover a pin, or anywhere in an area, for the quest and what is left. Finished objectives
 -- are not drawn. Own pins, separate from the route and arrow pins.
 --   /lazy questmap on|off   everything      /lazy questmap objectives|areas|givers on|off
 local ADDON, ns = ...
@@ -142,10 +142,57 @@ end
 
 -- The shading. WoW has no way to fill a shape, but a texture's four corners can be moved, which makes it a triangle, and
 -- triangles from the middle of an area to each of its sides fill it
-local FILL = { 0.2, 0.52, 1, 0.26 }                      -- see-through blue
-local EDGE = { 0.45, 0.8, 1, 0.95 }                      -- the bright edge
-local GLOW = { 0.05, 0.3, 0.8, 0.45 }                    -- a soft band behind it
-local MINI_FILL = 0.22
+-- colours that are easy to tell apart, blue first
+local PALETTE = {
+    { 0.20, 0.55, 1.00 },    -- blue
+    { 1.00, 0.55, 0.10 },    -- orange
+    { 0.85, 0.30, 1.00 },    -- purple
+    { 0.25, 0.90, 0.30 },    -- green
+    { 1.00, 0.25, 0.25 },    -- red
+    { 0.10, 0.95, 0.90 },    -- teal
+    { 1.00, 0.92, 0.15 },    -- yellow
+    { 1.00, 0.45, 0.72 },    -- pink
+    { 0.68, 1.00, 0.10 },    -- lime
+    { 0.58, 0.56, 1.00 },    -- lavender
+    { 0.85, 0.60, 0.35 },    -- tan
+    { 0.92, 0.94, 1.00 },    -- white
+}
+-- how strong: the see-through inside, the bright edge, the soft band behind it, the inside on the minimap
+local FILL_ALPHA, EDGE_ALPHA, GLOW_ALPHA, MINI_FILL = 0.24, 0.95, 0.4, 0.2
+
+-- a colour for each quest on the map, no two alike while there are colours left. A quest keeps its colour as others come
+-- and go
+local colourOf = {}
+local function GiveColours(titles)
+    local now, taken, new = {}, {}, {}
+    for _, title in ipairs(titles) do
+        if not now[title] then
+            local i = colourOf[title]
+            if i and not taken[i] then now[title] = i; taken[i] = true
+            else now[title] = false; new[#new + 1] = title end
+        end
+    end
+    table.sort(new)
+    for _, title in ipairs(new) do
+        local pick
+        for i = 1, #PALETTE do
+            if not taken[i] then pick = i; break end
+        end
+        if not pick then                                    -- more quests than colours: share them out by name
+            local h = 0
+            for k = 1, #title do h = (h * 33 + title:byte(k)) % 100003 end
+            pick = h % #PALETTE + 1
+        end
+        now[title] = pick; taken[pick] = true
+    end
+    colourOf = now
+    local out = {}
+    for title, i in pairs(now) do out[title] = PALETTE[i] end
+    return out
+end
+-- a lighter shade for the edge, a darker one for the band behind it
+local function Light(c) return c[1] + (1 - c[1]) * 0.28, c[2] + (1 - c[2]) * 0.28, c[3] + (1 - c[3]) * 0.28 end
+local function Dark(c) return c[1] * 0.35, c[2] * 0.35, c[3] * 0.35 end
 
 local function Triangle(t, parent, point, cx, cy, ax, ay, bx, by)
     t:ClearAllPoints()
@@ -160,13 +207,14 @@ local function Triangle(t, parent, point, cx, cy, ax, ay, bx, by)
 end
 
 -- textures for triangles, reused. nil where the game cannot move a texture's corners (then there is only the edge)
-local function FillTexture(pool, i, parent, alpha)
+local function FillTexture(pool, i, parent, colour, alpha)
     local t = pool[i]
-    if t then return t end
-    t = parent:CreateTexture(nil, "BACKGROUND")
-    if not (t and t.SetVertexOffset) then return nil end
-    t:SetColorTexture(FILL[1], FILL[2], FILL[3], alpha)
-    pool[i] = t
+    if not t then
+        t = parent:CreateTexture(nil, "BACKGROUND")
+        if not (t and t.SetVertexOffset) then return nil end
+        pool[i] = t
+    end
+    t:SetColorTexture(colour[1], colour[2], colour[3], alpha)
     return t
 end
 
@@ -187,6 +235,7 @@ local function FillWorld()
             local lowest
             for _, corners in ipairs(worldShapes) do
                 local at, mx, my = {}, 0, 0
+                corners.poly = nil
                 for i, f in ipairs(corners) do
                     local x, y
                     if f:IsShown() and f.GetCenter then x, y = f:GetCenter() end
@@ -198,10 +247,11 @@ local function FillWorld()
                     lowest = lowest and math.min(lowest, level) or level
                 end
                 if at and #at >= 3 then
+                    corners.poly = at
                     mx, my = mx / #at, my / #at
                     for i = 1, #at do
                         local a, b = at[i], at[i % #at + 1]
-                        local t = FillTexture(worldFill, used + 1, fillFrame, FILL[4])
+                        local t = FillTexture(worldFill, used + 1, fillFrame, corners.colour, FILL_ALPHA)
                         if not t then break end
                         used = used + 1
                         Triangle(t, fillFrame, "TOPLEFT", mx, my, a[1], a[2], b[1], b[2])
@@ -394,6 +444,36 @@ local function MobLevelText(ref)
     return lo == hi and ("Mob level " .. lo) or ("Mob levels " .. lo .. "-" .. hi)
 end
 
+-- what an objective asks, in plain words: "Kill Young Wolf: 3/10", "Collect Red Burlap Bandana: 1/12" and who drops it
+local function ObjectiveLines(ref, o)
+    local text = o.text or ""
+    local out = {}
+    local have, need = tonumber(o.numFulfilled), tonumber(o.numRequired)
+    local name = #ref.ids == 1 and RefName(ref) or nil
+    local verb = ref.kind == "kill" and "Kill " or ref.kind == "collect" and "Collect " or nil
+    -- the game's own words are kept when they are about something else than the thing itself (a kill that counts as another)
+    if verb and name and need and need > 0 and text:lower():find(name:lower(), 1, true) then
+        out[1] = verb .. name .. ": " .. (have or 0) .. "/" .. need
+    else
+        out[1] = text
+    end
+    if ref.store == "items" then
+        local from, seen = {}, {}
+        local looked = 0
+        for _, id in ipairs(ref.ids) do
+            local drops = data.Field("items", id, "npcDrops")
+            for _, npc in pairs(type(drops) == "table" and drops or {}) do
+                looked = looked + 1
+                if #from >= 3 or looked > 12 then break end
+                local who = data.Field("npcs", npc, "name")
+                if who and not seen[who] then seen[who] = true; from[#from + 1] = who end
+            end
+        end
+        if #from > 0 then out[#out + 1] = "  Drops from: " .. table.concat(from, ", ") end
+    end
+    return out
+end
+
 -- spots on the ground (object = true: a thing to click) and spots where mobs are. An item can come from both, and they are
 -- gathered apart so a long list of mobs never pushes the objects off the map
 local function GatherSpawns(ref)
@@ -552,7 +632,7 @@ local function Build()
                             if ql and ql > 0 then lines[#lines + 1] = "Quest level " .. ql end
                             local ml = MobLevelText(ref)
                             if ml then lines[#lines + 1] = ml end
-                            lines[#lines + 1] = o.text or ""
+                            for _, l in ipairs(ObjectiveLines(ref, o)) do lines[#lines + 1] = l end
                             local ground = { unpack(lines) }
                             ground[#ground + 1] = "On the ground: click it"
                             for _, s in ipairs(Spawns(ref)) do
@@ -663,7 +743,7 @@ local function Draw(force)
     -- same pins as last time: leave them
     local sigParts = { #order }
     for i = 1, math.min(#order, 40) do sigParts[#sigParts + 1] = order[i].kind .. order[i].uiMapId .. math.floor(order[i].zx * 1000) end
-    for _, a in ipairs(areaList) do sigParts[#sigParts + 1] = a.title .. a.uiMapId .. ":" .. #a.points end
+    for _, a in ipairs(areaList) do sigParts[#sigParts + 1] = a.uiMapId .. ":" .. #a.points .. table.concat(a.info, "/") end
     local sig = table.concat(sigParts, ",")
     if sig == lastSig and not force then return end
     lastSig = sig
@@ -699,9 +779,13 @@ local function Draw(force)
             end
         end
     end
+    local titles = {}
+    for _, shape in ipairs(shapes) do titles[#titles + 1] = shape.area.title end
+    local colours = GiveColours(titles)
     local used = 0
     for _, shape in ipairs(shapes) do
         local a = shape.area
+        local colour = colours[a.title]
         local frames, world, instance = {}, {}, nil
         for _, at in ipairs(shape.corners) do
             used = used + 1
@@ -716,16 +800,19 @@ local function Draw(force)
         for i, f in ipairs(frames) do
             local to = frames[i % #frames + 1]
             f.to = to
-            f.shadow:SetColorTexture(GLOW[1], GLOW[2], GLOW[3], GLOW[4])
+            local r, g, b = Dark(colour)
+            f.shadow:SetColorTexture(r, g, b, GLOW_ALPHA)
             f.shadow:SetStartPoint("CENTER", f, 0, 0); f.shadow:SetEndPoint("CENTER", to, 0, 0)
-            f.line:SetColorTexture(EDGE[1], EDGE[2], EDGE[3], EDGE[4])
+            r, g, b = Light(colour)
+            f.line:SetColorTexture(r, g, b, EDGE_ALPHA)
             f.line:SetStartPoint("CENTER", f, 0, 0); f.line:SetEndPoint("CENTER", to, 0, 0)
         end
         for i, at in ipairs(shape.corners) do
             pcall(hbdp.AddWorldMapIconMap, hbdp, OWNER, frames[i], a.uiMapId, at[1], at[2])
         end
+        frames.colour, frames.info = colour, a.info
         worldShapes[#worldShapes + 1] = frames
-        if #world == #shape.corners then miniAreas[#miniAreas + 1] = { points = world, instance = instance } end
+        if #world == #shape.corners then miniAreas[#miniAreas + 1] = { points = world, instance = instance, colour = colour, info = a.info } end
     end
     ShowOutlines()
     local scale = math.max(0.5, math.min(2, tonumber(db.questMapScale) or 1))
@@ -802,6 +889,7 @@ local function ClipShape(shape, R)
     return out
 end
 addon.QuestMapShapes.ClipShape = ClipShape
+addon.QuestMapShapes.GiveColours = GiveColours
 
 local miniHolder
 local function DrawMiniOutlines()
@@ -825,6 +913,7 @@ local function DrawMiniOutlines()
         return miniHolder
     end
     for _, area in ipairs(miniAreas) do
+        area.poly = nil
         if area.instance == pinst then
             local at = {}
             for i, p in ipairs(area.points) do
@@ -835,13 +924,14 @@ local function DrawMiniOutlines()
                 at[i] = { -math.sin(theta) * r, math.cos(theta) * r }
             end
             local inside = at and #at >= 3 and ClipShape(at, R)
+            area.poly = inside
             if inside then
                 local mx, my = 0, 0
                 for _, p in ipairs(inside) do mx, my = mx + p[1], my + p[2] end
                 mx, my = mx / #inside, my / #inside
                 for i = 1, #inside do
                     local a, b = inside[i], inside[i % #inside + 1]
-                    local f = FillTexture(miniFill, filled + 1, Holder(), MINI_FILL)
+                    local f = FillTexture(miniFill, filled + 1, Holder(), area.colour, MINI_FILL)
                     if not f then break end
                     filled = filled + 1
                     Triangle(f, mm, "CENTER", mx, my, a[1], a[2], b[1], b[2])
@@ -858,7 +948,8 @@ local function DrawMiniOutlines()
                         l:SetThickness(2)
                         miniLines[n] = l
                     end
-                    l:SetColorTexture(EDGE[1], EDGE[2], EDGE[3], 0.9)
+                    local r, g, b = Light(area.colour)
+                    l:SetColorTexture(r, g, b, 0.9)
                     l:SetStartPoint("CENTER", mm, x1, y1)
                     l:SetEndPoint("CENTER", mm, x2, y2)
                     l:Show()
@@ -875,6 +966,105 @@ do
         if since < 0.1 then return end
         since = 0
         pcall(DrawMiniOutlines)
+    end)
+end
+
+--------------------------------------------------------------------------------
+-- Hovering inside an area: what to do there. Every quest whose area is under the mouse is listed. This looks at where the
+-- mouse is and takes no clicks, so the map works as before
+--------------------------------------------------------------------------------
+local function InShape(shape, x, y)
+    local inside = false
+    for i = 1, #shape do
+        local a, b = shape[i], shape[i % #shape + 1]
+        if (a[2] > y) ~= (b[2] > y) and x < a[1] + (b[1] - a[1]) * (y - a[2]) / (b[2] - a[2]) then inside = not inside end
+    end
+    return inside
+end
+
+-- the quests whose areas hold the point, each once
+local function QuestsAt(list, x, y)
+    local out, seen = {}, {}
+    for _, shape in ipairs(list) do
+        local info = shape.info
+        if info and shape.poly and not seen[info] and InShape(shape.poly, x, y) then
+            seen[info] = true
+            out[#out + 1] = { info = info, colour = shape.colour }
+        end
+    end
+    return out
+end
+addon.QuestMapShapes.QuestsAt = QuestsAt
+
+local MAX_LISTED = 5
+local hoverOwner, hoverShown
+local function HoverOff(where)
+    if hoverOwner and (not where or hoverShown and hoverShown.where == where) then
+        if GameTooltip.GetOwner and GameTooltip:GetOwner() == hoverOwner then GameTooltip:Hide() end
+        hoverShown = nil
+    end
+end
+
+local function HoverOn(where, found)
+    if #found == 0 then return HoverOff(where) end
+    hoverOwner = hoverOwner or CreateFrame("Frame", nil, UIParent)
+    -- a pin or anything else showing its own words keeps the tooltip
+    local ours = GameTooltip.GetOwner and GameTooltip:GetOwner() == hoverOwner
+    if GameTooltip:IsShown() and not ours then hoverShown = nil; return end
+    local key = {}
+    for _, q in ipairs(found) do key[#key + 1] = table.concat(q.info, "/") end
+    key = table.concat(key, "|")
+    if ours and GameTooltip:IsShown() and hoverShown and hoverShown.key == key and hoverShown.where == where then return end
+    GameTooltip:SetOwner(hoverOwner, "ANCHOR_CURSOR")
+    for n = 1, math.min(#found, MAX_LISTED) do
+        local q = found[n]
+        if n > 1 then GameTooltip:AddLine(" ") end
+        local r, g, b = Light(q.colour)
+        GameTooltip:AddLine(q.info[1], r, g, b)                     -- the quest, in its area's colour
+        for i = 2, #q.info do GameTooltip:AddLine(q.info[i], 1, 1, 1, true) end
+    end
+    if #found > MAX_LISTED then GameTooltip:AddLine("+" .. (#found - MAX_LISTED) .. " more", 0.7, 0.7, 0.7) end
+    GameTooltip:AddLine(L("Forever Lazy"), 0.5, 0.5, 0.5)
+    GameTooltip:Show()
+    hoverShown = { key = key, where = where }
+end
+
+-- the mouse, in a frame's own units
+local function Cursor(frame)
+    if not (GetCursorPosition and frame.GetEffectiveScale) then return nil end
+    local x, y = GetCursorPosition()
+    local s = frame:GetEffectiveScale()
+    if not (x and s and s > 0) then return nil end
+    return x / s, y / s
+end
+
+local function HoverWorld()
+    local view = WorldMapFrame and (WorldMapFrame.ScrollContainer or WorldMapFrame)
+    local canvas = WorldMapFrame and WorldMapFrame.GetCanvas and WorldMapFrame:GetCanvas()
+    if not (canvas and canvas.GetLeft and WorldMapFrame:IsShown() and view.IsMouseOver and view:IsMouseOver()) then return HoverOff("world") end
+    local x, y = Cursor(canvas)
+    local left, top = canvas:GetLeft(), canvas:GetTop()
+    if not (x and left and top) then return HoverOff("world") end
+    HoverOn("world", QuestsAt(worldShapes, x - left, y - top))
+end
+
+local function HoverMini()
+    local mm = _G.Minimap
+    if not (mm and mm.IsMouseOver and mm.GetCenter and mm:IsVisible() and mm:IsMouseOver()) then return HoverOff("mini") end
+    local x, y = Cursor(mm)
+    local cx, cy = mm:GetCenter()
+    if not (x and cx) then return HoverOff("mini") end
+    HoverOn("mini", QuestsAt(miniAreas, x - cx, y - cy))
+end
+
+do
+    local hover, since = CreateFrame("Frame"), 0
+    hover:SetScript("OnUpdate", function(_, dt)
+        since = since + (dt or 0)
+        if since < 0.08 then return end
+        since = 0
+        pcall(HoverWorld)
+        pcall(HoverMini)
     end)
 end
 

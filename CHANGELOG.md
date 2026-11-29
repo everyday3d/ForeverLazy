@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.35.1
+
+A `/reload` is enough after updating.
+
+### Fixed
+- **Tracker showing "No quests in your log":** the addon never saw whether you were really in an instance, so it guessed from place names. A spot outdoors named after a dungeon, such as Blackmaw Hold, could empty the tracker.
+- **Hidden quests are no longer called an empty log.** Dungeon quests stay hidden outdoors until you can turn them in, and if nothing else is left the tracker now says so.
+- **Inside a dungeon**, quests your log files under that dungeon's name show, even when the quest data does not say where their targets are.
+- **Meter auto reset** for a new dungeon or raid never fired, for the same reason. With the meter and auto reset on, it now does.
+- **Quest item buttons in the tracker, and gear upgrade buttons,** did nothing when clicked with some key-press settings.
+
+### Changed
+- **Each quest's area on the map has its own colour**, on the world map and the minimap.
+- **Hover anywhere inside an area** to see the quest, what to kill or collect, your progress and what drops the item. Where areas overlap, each quest is listed. Click an area's edge to point the arrow there.
+
+The tracker problem was reproduced with a pretend game. None of this is confirmed in the real game yet, so please report what you see.
+
 ## 0.35.0
 
 A `/reload` is enough after updating.

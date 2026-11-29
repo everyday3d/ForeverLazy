@@ -481,7 +481,7 @@ local function BuildControls(parent)
     Button(content, L("Change the voice"), 116, 150, function() if addon.QuestSoundNextDone then addon.QuestSoundNextDone() end end, true)
 
     Header(content, "Quest map")
-    Label(content, L("Shows where your quests' mobs, items and objects are, on the world map and minimap. Blue area = where you kill or collect, green dot = click it on the ground, yellow ! = quest to pick up, yellow ? = ready to hand in. Hover a pin or the edge of an area for the quest."))
+    Label(content, L("Shows where your quests' mobs, items and objects are, on the world map and minimap. Coloured area = where you kill or collect (a colour for each quest), green dot = click it on the ground, yellow ! = quest to pick up, yellow ? = ready to hand in. Hover a pin or anywhere in an area for the quest."))
     y = y - 22
     Check(content, L("Show quest objectives on the map and minimap"), 16,
         function() return DB().questMap ~= false and DB().questMapObjectives ~= false end,

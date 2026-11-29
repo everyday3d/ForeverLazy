@@ -76,19 +76,30 @@ local function QuestList()
     end
     local here = DungeonIds()
     local kept = {}
+    local hereName = addon.CurrentDungeon and addon.CurrentDungeon()
+    hereName = hereName and hereName:lower():gsub("^the%s+", "")
     for _, e in ipairs(out) do
         local q = e.q
         local isDungeon = api.IsDungeonQuest and api.IsDungeonQuest(q.id, q.complete) or false
         local show
         if here then
-            -- only this dungeon's quests (not the ones for other dungeons)
-            show = here[q.id] and true or false
+            -- only this dungeon's quests (not the ones for other dungeons). A new dungeon's data may not say where the things
+            -- are, so a quest my log files under this dungeon's name counts too
+            show = (here[q.id] or (hereName and q.zone and q.zone:lower():gsub("^the%s+", "") == hereName)) and true or false
         else
             show = q.complete or not isDungeon
         end
         if show then kept[#kept + 1] = e end
     end
-    return kept
+    return kept, #out - #kept
+end
+
+-- what an empty list says: quests I have but am not shown are not "no quests"
+local function EmptyText(hidden, dungeon)
+    if hidden <= 0 then return L("No quests in your log.") end
+    local what = hidden == 1 and "quest is" or "quests are"
+    if dungeon then return string.format("Nothing to do in %s. %d %s hidden while you are in here.", dungeon, hidden, what) end
+    return string.format("Nothing to do out here. %d dungeon %s hidden until you are inside.", hidden, what)
 end
 
 local function LevelColour(level)
@@ -312,7 +323,9 @@ local function BuildRow(i)
     b:SetSize(30, 30)
     b:SetPoint("TOPRIGHT", r, "TOPRIGHT", 0, 0)
     b:SetFrameLevel(r:GetFrameLevel() + 3)
-    b:RegisterForClicks("AnyUp")
+    -- secure buttons fire on the key-down or key-up edge depending on the ActionButtonUseKeyDown setting, so listen for both
+    b:RegisterForClicks("AnyUp", "AnyDown")
+    b:SetAttribute("useOnKeyDown", false)
     b:SetAttribute("type", "macro")
     b.icon = b:CreateTexture(nil, "ARTWORK"); b.icon:SetAllPoints()
     local bhl = b:CreateTexture(nil, "HIGHLIGHT"); bhl:SetAllPoints(); bhl:SetColorTexture(1, 1, 1, 0.25)
@@ -502,7 +515,7 @@ local function Layout()
     local width = math.max(140, win:GetWidth() - 16)
     local fixedHeight = db.pos and db.pos.trackerSize and db.pos.trackerSize.h
     local inCombat = InCombatLockdown and InCombatLockdown()
-    local list = QuestList()
+    local list, hidden = QuestList()
     local byId = {}
     for _, e in ipairs(list) do byId[e.q.id] = e end
 
@@ -514,6 +527,7 @@ local function Layout()
         win.title:SetText(string.format("Quests |cffaaaaaa(%d/%d)|r", #list, maxQuests))
     end
     win.empty:SetWidth(width)
+    if #list == 0 then win.empty:SetText(EmptyText(hidden or 0, inDungeon)) end
     win.empty:SetShown(#list == 0 and not db.trackerCollapsed)
 
     -- by zone: the zone I am in first, then the others in the order their quests come

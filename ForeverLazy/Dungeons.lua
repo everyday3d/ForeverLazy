@@ -116,8 +116,12 @@ end
 -- The dungeon I am inside, by name (nil when I am not in one). The game's instance info is trusted first; when it says "not an
 -- instance" the name of the zone I am standing in is matched against the dungeon list (some dungeons here report no instance type).
 function addon.CurrentDungeon()
-    local name, itype = GetInstanceInfo and GetInstanceInfo()
+    -- (not "GetInstanceInfo and GetInstanceInfo()": that hands back the first value only, so the type was always lost)
+    local name, itype
+    if GetInstanceInfo then name, itype = GetInstanceInfo() end
     if name and (itype == "party" or itype == "raid") then return name end
+    -- out in the open world: a spot named after a dungeon (the ground outside Blackmaw Hold) is not inside it
+    if itype == "none" and not (IsInInstance and IsInInstance()) then return nil end
     if Build() then
         local texts = {}
         for _, fn in ipairs({ GetRealZoneText, GetZoneText, GetMinimapZoneText }) do
@@ -512,7 +516,8 @@ function addon.DungeonHere(auto)
     local name = addon.CurrentDungeon()
     if not name then
         if not auto then
-            local iname, itype = GetInstanceInfo and GetInstanceInfo()
+            local iname, itype
+            if GetInstanceInfo then iname, itype = GetInstanceInfo() end
             Print(L("you are not inside a dungeon") .. string.format(" (the game says: instance '%s', type '%s', zone '%s' / '%s')",
                 tostring(iname), tostring(itype), tostring(GetRealZoneText and GetRealZoneText()), tostring(GetZoneText and GetZoneText())))
         end
@@ -652,7 +657,8 @@ dEv:SetScript("OnEvent", function()
         local db = addon.GetDB()
         if not db or db.dungeonQuestPopup == false then return end
         if not (IsInGroup and IsInGroup()) then return end                      -- only with a group
-        local _, _, _, _, _, _, _, instanceId = GetInstanceInfo and GetInstanceInfo()
+        local instanceId
+        if GetInstanceInfo then instanceId = select(8, GetInstanceInfo()) end
         local name = addon.CurrentDungeon()
         if not name then return end
         local key = tostring(instanceId or name)
