@@ -157,6 +157,7 @@ local function Draw()
     if not hbdp then return end
     Clear()
     if not AnyWanted() then return end
+    if DB().mapMarksHidden then return end                     -- the button on the world map (QuestMap.lua)
     local zones = Zones()
     local markers, seen = {}, {}
     for _, k in ipairs(KINDS) do

@@ -711,9 +711,11 @@ function F.Paint()
     end
 end
 
+-- only while the pole is on. Putting it on is done with the cast key (or double right-click), or the pole key in the game's
+-- key bindings
 local function BarWanted()
-    if Opt("fishSwap") then return true end                          -- the button has to be there to put the pole on
-    return (Opt("fishLure") or Opt("fishSkill") or Opt("fishLog") or Opt("fishCook") or Opt("fishZone") or Opt("fishValue")) and PoleOn()
+    if not PoleOn() then return false end
+    return Opt("fishSwap") or Opt("fishLure") or Opt("fishSkill") or Opt("fishLog") or Opt("fishCook") or Opt("fishZone") or Opt("fishValue")
 end
 
 local pending = false

@@ -280,6 +280,12 @@ end
 -- What is new
 --------------------------------------------------------------------------------
 local NEW = {
+    { "0.37.0", {
+        "MAP: a Hide marks button on the world map hides my markers there and on the minimap; press it again to bring them back.",
+        "FISHING: the fishing bar now shows only while your pole is on. Put it on with your cast key or the pole key (game key bindings, AddOns).",
+        "NEW, each off until you tick it: quest-type colours in a quest giver's window (Quest map), and party messages for finished objectives, accepted and abandoned quests and quest-starting loot (Quest sounds).",
+        "A /reload is enough after 0.36.0. These are not confirmed in game yet: please tell us what you see.",
+    } },
     { "0.36.0", {
         "RESTART THE GAME after updating (not just /reload): there are new files.",
         "A BETTER QUEST MAP: tighter, rounder areas that follow where the mobs are, and ! and ? coloured by kind (blue repeatable, red PvP, purple event). Options, Quest map.",

@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.37.0
+
+Coming from 0.36.0, a `/reload` is enough. From anything older, restart the game.
+
+### New
+- **Hide marks button on the world map:** hides Forever Lazy's quest and service markers on the world map and minimap, and brings them back. Your settings stay as they are. Also `/lazy questmap marks`.
+- **Quest giver window colours** (off until you tick it): the `!` and `?` in an NPC's dialog get the map's colours for repeatable, PvP and event quests. It stays out of the way when Questie does this.
+- **More party messages** (each off until you tick it): a finished objective, a quest accepted, a quest abandoned, and looting an item that starts a quest.
+
+### Changed
+- **The fishing bar shows only while your pole is on**, also with the pole button ticked. To put the pole on, use your cast key or the pole and weapons key (game key bindings, under AddOns).
+- In a dungeon finder group, quest messages now go to instance chat.
+
+These were tested with a pretend game and are not confirmed in the real one yet, so please report what you see.
 ## 0.36.0
 
 **Restart the game** after updating, a `/reload` is not enough: there are new files.

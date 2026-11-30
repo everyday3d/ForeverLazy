@@ -471,6 +471,14 @@ local function BuildControls(parent)
         function() return DB().questSound ~= false end, function(v) DB().questSound = OffFlag(v) end)
     Check(content, L("Announce in party chat when I complete a quest (not every step)"), 16,
         function() return DB().questAnnounce ~= false end, function(v) DB().questAnnounce = OffFlag(v) end)
+    Check(content, L("Also announce each finished objective"), 16,
+        function() return DB().announceProgress == true end, function(v) DB().announceProgress = v or nil end)
+    Check(content, L("Also announce quests I accept"), 16,
+        function() return DB().announceAccepted == true end, function(v) DB().announceAccepted = v or nil end)
+    Check(content, L("Also announce quests I abandon"), 16,
+        function() return DB().announceAbandoned == true end, function(v) DB().announceAbandoned = v or nil end)
+    Check(content, L("Also announce when I loot an item that starts a quest"), 16,
+        function() return DB().announceItems == true end, function(v) DB().announceItems = v or nil end)
     Label(content, L("|cffffd100Step done|r (all its items or kills): a sound effect"))
     y = y - 22
     Button(content, L("Hear it"), 16, 90, function() if addon.QuestSoundTryStep then addon.QuestSoundTryStep() end end, false)
@@ -486,6 +494,9 @@ local function BuildControls(parent)
     Check(content, L("Use Blizzard's quest markers and icons instead of my areas"), 16,
         function() return DB().questMapBlizzard == true end,
         function(v) if addon.QuestMapBlizzardSet then addon.QuestMapBlizzardSet(v) else DB().questMapBlizzard = v or nil end end)
+    Check(content, L("Colour the ! and ? in a quest giver's window by quest type"), 16,
+        function() return DB().dialogIcons == true end,
+        function(v) DB().dialogIcons = v or nil; if addon.QuestDialogPaint then pcall(addon.QuestDialogPaint) end end)
     Check(content, L("Show quest objectives on the map and minimap"), 16,
         function() return DB().questMap ~= false and DB().questMapObjectives ~= false end,
         function(v) DB().questMapObjectives = OffFlag(v); if v then DB().questMap = nil end; if addon.QuestMapRefresh then addon.QuestMapRefresh() end end)
@@ -999,7 +1010,7 @@ local function BuildControls(parent)
     Button(content, L("Open the fishing route (where to fish, what to train)"), 16, 330, function() if addon.FishRoute then addon.FishRoute.Toggle() end end, true)
 
     Header(content, "Fishing bar")
-    Label(content, L("The bar appears with the pole button ticked, or while your pole is on with the lure, skill, zone level, earnings, catch log or cooking ticked. A second key for pole and weapons is in the game's key bindings, under AddOns."))
+    Label(content, L("The bar shows only while your pole is on. To put the pole on, use the cast key, or the pole and weapons key in the game's key bindings, under AddOns."))
     y = y - 36
     Slider(content, L("Fishing bar size"), 0.5, 2, 0.1, "%.1f", function() return tonumber(DB().fishScale) or 1 end,
         function(v) DB().fishScale = v; FishRedraw() end)

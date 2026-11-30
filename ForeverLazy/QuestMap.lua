@@ -7,6 +7,8 @@
 -- are not drawn. Own pins, separate from the route and arrow pins.
 --   /lazy questmap on|off   everything      /lazy questmap objectives|areas|givers on|off
 --   /lazy questmap blizzard on|off          the game's own quest markers and icons (off until ticked)
+--   /lazy questmap marks                    hide or show all my markers (also the button on the world map)
+-- Also here, off until ticked: the ! and ? in a quest giver's dialog window in the same colours as on the map
 local ADDON, ns = ...
 local L = ns.L
 local addon = ns.addon
@@ -1051,6 +1053,11 @@ local drawnAt                   -- where I stood, and when, the last time the pi
 local function Draw(force)
     if not hbdp then return end
     local db = DB() or {}
+    if db.mapMarksHidden then                  -- the button on the world map: out of sight until I press it again
+        lastSig = ""
+        Clear()
+        return
+    end
     local ok, order, areaList, walkers = pcall(Build)
     if not ok then order, areaList, walkers = {}, {}, nil end
     if not Wants("areas") then areaList = {} end
@@ -1593,6 +1600,143 @@ end
 function addon.QuestMapRefresh() lastSig = ""; spawnCache = {}; Later(0, true) end
 
 --------------------------------------------------------------------------------
+-- The button on the world map: all my markers (quest map and service markers, on the minimap too) off and on again,
+-- without touching any setting
+--------------------------------------------------------------------------------
+local markButton
+local function MarkText()
+    return (DB() and DB().mapMarksHidden) and L("Show marks") or L("Hide marks")
+end
+function addon.MapMarksShown() local db = DB(); return not (db and db.mapMarksHidden) end
+function addon.MapMarksToggle()
+    local db = DB()
+    if not db then return end
+    if db.mapMarksHidden then
+        db.mapMarksHidden = nil
+        if db.questMap == false then db.questMap = nil end        -- asking to see them means the quest map is wanted
+    else
+        db.mapMarksHidden = true
+        Clear()
+    end
+    if markButton then markButton:SetText(MarkText()) end
+    addon.QuestMapRefresh()
+    if addon.MapServicesRefresh then addon.MapServicesRefresh() end
+end
+
+local function BuildMarkButton()
+    local wm = _G.WorldMapFrame
+    if markButton or not wm then return end
+    local host = wm.ScrollContainer or wm
+    local b = CreateFrame("Button", nil, wm, "UIPanelButtonTemplate")
+    b:SetSize(96, 22)
+    b:SetPoint("TOPRIGHT", host, "TOPRIGHT", -294, -7)             -- left of the XP button and the search box (UI.lua)
+    b:SetFrameStrata("HIGH")
+    b:SetText(MarkText())
+    b:SetScript("OnClick", function() addon.MapMarksToggle() end)
+    b:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_BOTTOMRIGHT")
+        GameTooltip:AddLine(L("Forever Lazy"), 1, 0.82, 0)
+        GameTooltip:AddLine(L("Hide or show my map markers, here and on the minimap. Your settings stay as they are."), 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    markButton = b
+    addon.MapMarkButton = b
+end
+if WorldMapFrame and WorldMapFrame.HookScript then
+    pcall(WorldMapFrame.HookScript, WorldMapFrame, "OnShow", function()
+        pcall(BuildMarkButton)
+        if markButton then markButton:SetText(MarkText()) end
+    end)
+end
+
+--------------------------------------------------------------------------------
+-- The quest giver's dialog: the ! and ? in the colours of the map (off until ticked). Only the little picture is changed,
+-- the game's buttons stay the game's. The list reuses its buttons as it scrolls, so it is painted again while it is open
+--------------------------------------------------------------------------------
+-- Questie colours these itself: then I keep out of it
+local function QuestieDoesIcons()
+    local q = _G.Questie
+    if not (_G.QuestieLoader and q and q.db and q.db.profile) then return false end
+    return q.db.profile.enableQuestFrameIcons ~= false
+end
+
+local function Untint(icon)
+    if not icon.flTinted then return end
+    icon.flTinted = nil
+    if icon.SetDesaturated then icon:SetDesaturated(false) end
+    icon:SetVertexColor(1, 1, 1, 1)
+end
+
+-- kind: "give" or "turnin"; nil = a quest I am still working on, which keeps the game's own look
+local function PaintIcon(icon, kind, questId)
+    local flavor = kind and questId and questId > 0 and Flavor(questId) or nil
+    if not flavor then return Untint(icon) end
+    local texture, tint = Picture(kind, flavor)
+    icon:SetTexture(texture)
+    local look = tint and FLAVORS[tint]
+    if icon.SetDesaturated then icon:SetDesaturated(look ~= nil) end
+    if look then icon:SetVertexColor(look.colour[1], look.colour[2], look.colour[3], 1) else icon:SetVertexColor(1, 1, 1, 1) end
+    icon.flTinted = true
+end
+
+local function Finished(id)
+    if not (id and C_QuestLog and C_QuestLog.IsComplete) then return false end
+    local ok, v = pcall(C_QuestLog.IsComplete, id)
+    return ok and v and true or false
+end
+
+local painted = {}                              -- every icon I ever changed, to put right when the option goes off
+local function PaintDialogs()
+    local db = DB()
+    local on = db and db.dialogIcons == true and not QuestieDoesIcons()
+    if not on then
+        for icon in pairs(painted) do Untint(icon) end
+        painted = {}
+        return
+    end
+    local function Paint(icon, kind, id) painted[icon] = true; PaintIcon(icon, kind, id) end
+    local panel = _G.GossipFrame and _G.GossipFrame:IsShown() and _G.GossipFrame.GreetingPanel
+    if panel and panel.ScrollBox and panel.ScrollBox.ForEachFrame then
+        panel.ScrollBox:ForEachFrame(function(button)
+            local e = button.GetElementData and button:GetElementData()
+            local id = e and e.info and e.info.questID
+            if not button.Icon then return end
+            if id and e.availableQuestButton then Paint(button.Icon, "give", id)
+            elseif id and e.activeQuestButton then Paint(button.Icon, Finished(id) and "turnin" or nil, id)
+            else Untint(button.Icon) end
+        end)
+    end
+    local greet = _G.QuestFrameGreetingPanel
+    if greet and greet:IsShown() and greet.titleButtonPool then
+        for button in greet.titleButtonPool:EnumerateActive() do
+            if button:IsShown() and button.Icon then
+                local index = button:GetID()
+                if button.isActive == 1 then
+                    local id = GetActiveQuestID and GetActiveQuestID(index)
+                    Paint(button.Icon, Finished(id) and "turnin" or nil, id)
+                elseif GetAvailableQuestInfo then
+                    Paint(button.Icon, "give", (select(5, GetAvailableQuestInfo(index))))
+                else
+                    Untint(button.Icon)
+                end
+            end
+        end
+    end
+end
+addon.QuestDialogPaint = PaintDialogs                                           -- for the offline tests
+do
+    local watch, since = CreateFrame("Frame"), 0
+    watch:SetScript("OnUpdate", function(_, dt)
+        since = since + (dt or 0)
+        if since < 0.15 then return end
+        since = 0
+        local open = (_G.GossipFrame and _G.GossipFrame:IsShown()) or (_G.QuestFrameGreetingPanel and _G.QuestFrameGreetingPanel:IsShown())
+        if open then pcall(PaintDialogs) end
+    end)
+end
+
+--------------------------------------------------------------------------------
 -- /lazy questmap
 --------------------------------------------------------------------------------
 -- a small window with text you can select and copy (Ctrl-A, Ctrl-C)
@@ -1683,7 +1827,11 @@ function addon:HandleExtraCommand(cmd, rest)
         local on = (b == "on" or a == "on")
         local off = (b == "off" or a == "off")
         local function Set(key) if on then db[key] = nil elseif off then db[key] = false end end
-        if a == "blizzard" then
+        if a == "marks" then
+            addon.MapMarksToggle()
+            Print(addon.MapMarksShown() and L("quest map: markers shown") or L("quest map: markers hidden (/lazy questmap marks shows them)"))
+            return true
+        elseif a == "blizzard" then
             addon.QuestMapBlizzardSet(on or (not off and db.questMapBlizzard ~= true))
             Print(db.questMapBlizzard == true and L("quest map: Blizzard's own quest markers and icons") or L("quest map: Forever Lazy's areas and icons"))
             return true

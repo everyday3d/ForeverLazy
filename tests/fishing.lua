@@ -115,10 +115,10 @@ test("the pole button remembers the weapons and gives them back", function()
     db.fishSwap = true
     Event("PLAYER_EQUIPMENT_CHANGED"); RunTimers()
     eq(ForeverLazy_PoleSwap.attrs.macrotext1, "/equipslot [nocombat] 16 item:6256")
-    assert(ForeverLazy_FishBar.shown)
-    eq(ForeverLazy_FishBarSwap.text, "Pole")
+    assert(not (ForeverLazy_FishBar and ForeverLazy_FishBar.shown), "no pole on: no fishing bar, even with the pole button ticked")
     worn = { [16] = POLE }; bags = { [1] = SWORD, [2] = SHIELD }
     Event("PLAYER_EQUIPMENT_CHANGED"); RunTimers()
+    assert(ForeverLazy_FishBar.shown)
     eq(ForeverLazy_PoleSwap.attrs.macrotext1, "/equipslot 16 item:1000\n/equipslot 17 item:2000")
     eq(ForeverLazy_FishBarSwap.text, "Weapons")
     eq(ForeverLazy_Fish.attrs.macrotext1, "/cast Fishing")
@@ -131,7 +131,8 @@ test("nothing secure is touched during a fight, and it catches up afterwards", f
     eq(ForeverLazy_FishBarSwap.text, "Weapons")
     combat = false
     Event("PLAYER_REGEN_ENABLED")
-    eq(ForeverLazy_FishBarSwap.text, "Pole")
+    assert(not ForeverLazy_FishBar.shown, "the pole is off: the bar goes once the fight is over")
+    eq(ForeverLazy_PoleSwap.attrs.macrotext1, "/equipslot [nocombat] 16 item:6256")
 end)
 test("the lure button, and one warning each time it is needed", function()
     db.fishSwap, db.fishLure = nil, true
