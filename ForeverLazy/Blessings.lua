@@ -16,6 +16,11 @@ local function On()
     return d and d.blessPanel == true          -- off until I turn it on
 end
 
+-- This file is shared with the ForeverLazy Blessings addon (tools/sync_blessings.ps1 copies it). ForeverLazy Blessings steps aside while
+-- Forever Lazy is installed (addon.blessQuiet says so) and names its frames its own way (addon.blessFrameNames).
+local function Quiet() return addon.blessQuiet ~= nil and addon.blessQuiet() == true end
+local NAMES = addon.blessFrameNames or { panel = "ForeverLazyBlessings", button = "ForeverLazyBlessButton" }
+
 local REFRESH = 90            -- seconds left on a blessing before it counts as running out
 
 -- what a class gets unless I choose otherwise (the short name of the blessing)
@@ -94,6 +99,24 @@ function addon.BlessingFor(class, available)
     return nil
 end
 
+-- By player instead of by class (ForeverLazy Blessings offers this: addon.blessPlayersOption). For a party or on my own; a raid has
+-- too many names for the panel, so it stays by class there.
+function addon.BlessByPlayer()
+    local db = DB()
+    return addon.blessPlayersOption == true and db ~= nil and db.blessByPlayer == true and not (IsInRaid and IsInRaid())
+end
+
+-- the blessing one group member gets: in by-player mode my choice for that name, else what their class gets
+function addon.BlessingForMember(m, available)
+    if addon.BlessByPlayer() then
+        local db = DB()
+        local mine = m.name and db.blessPlayers and db.blessPlayers[m.name]
+        if mine == "none" then return nil end
+        if mine then return mine end
+    end
+    return addon.BlessingFor(m.class, available)
+end
+
 --------------------------------------------------------------------------------
 -- Who needs what (pure logic, tested offline)
 --------------------------------------------------------------------------------
@@ -106,8 +129,8 @@ function addon.BlessNext(members, available, buffsOf, skip, recent)
     local pick, pickBless, count = nil, nil, 0
     for _, m in ipairs(members) do
         if m.alive ~= false and m.connected ~= false then
-            local bless = addon.BlessingFor(m.class, available)
-            if bless and skip and skip(m.class, Short(bless)) then bless = nil end
+            local bless = addon.BlessingForMember(m, available)
+            if bless and skip and skip(m.class, Short(bless), m) then bless = nil end
             if bless then
                 local short = Short(bless)
                 local buffs = buffsOf(m.unit)
@@ -178,16 +201,47 @@ function addon.BlessDecode(text)
     return map
 end
 
+-- Choices made name by name, as a second small text: "Anna:Might,Bort:none". It goes in a message of its own, so paladins with
+-- an older version (classes only) never see it and keep what they know.
+function addon.BlessEncodeNames(map)
+    local names = {}
+    for n in pairs(map or {}) do names[#names + 1] = n end
+    table.sort(names)
+    local parts = {}
+    for _, n in ipairs(names) do parts[#parts + 1] = n .. ":" .. map[n] end
+    return table.concat(parts, ",")
+end
+
+function addon.BlessDecodeNames(text)
+    local map = {}
+    for name, bless in tostring(text or ""):gmatch("([^,:|]+):(%a+)") do map[name] = bless end
+    return map
+end
+
+-- what another paladin gives one player: what they said for that name, else what they give the class
+function addon.BlessTheyGive(o, class, player)
+    local named = player and o.players and o.players[player]
+    if named then
+        if named == "none" then return nil end
+        return named
+    end
+    return o.map and o.map[class]
+end
+
 -- Two paladins who both give the same blessing to a class would only waste mana, so the one who comes first in the alphabet
 -- casts it and the other skips that class. Both clients work this out the same way, so no talking is needed.
--- others: { [name] = { map = { CLASS = "Might" } } }. Returns the name of the paladin who covers it, or nil when I cast it.
-function addon.BlessCovered(class, short, me, others)
+-- others: { [name] = { map = { CLASS = "Might" }, players = { Name = "Might" }, byName = they understand names } }
+-- player: whom it is for, when known. wholeClass == false: I give this to that player but not to their whole class, which a
+-- paladin who only understands classes can not know; they will cast it anyway, so I leave it to them.
+-- Returns the name of the paladin who covers it, or nil when I cast it.
+function addon.BlessCovered(class, short, me, others, player, wholeClass)
     local mine = (me or ""):lower()
     local best
     for name, o in pairs(others or {}) do
         local n = name:lower()
         -- a paladin who is dead, offline or too far away can not do it: then I cast it (o.active == false)
-        if o.active ~= false and o.map and o.map[class] == short and n < mine and (not best or n < best:lower()) then best = name end
+        local first = n < mine or (wholeClass == false and not o.byName)
+        if o.active ~= false and first and addon.BlessTheyGive(o, class, player) == short and (not best or n < best:lower()) then best = name end
     end
     return best
 end
@@ -297,8 +351,24 @@ local function Cycle(class, step)
     if addon.BlessingsRefresh then addon.BlessingsRefresh() end
 end
 
+local function CyclePlayer(name, class, step)
+    local db = DB()
+    db.blessPlayers = db.blessPlayers or {}
+    local avail = addon.BlessingsAvailable()
+    local cur = db.blessPlayers[name] or addon.BlessingFor(class, avail) or "none"
+    local list = { "none" }
+    for _, f in ipairs(avail) do list[#list + 1] = f end
+    local idx = 1
+    for i, v in ipairs(list) do if v == cur then idx = i end end
+    idx = ((idx - 1 + step) % #list) + 1
+    db.blessPlayers[name] = list[idx]
+    lastSig = ""
+    if addon.BlessSend then addon.BlessSend("U") end
+    if addon.BlessingsRefresh then addon.BlessingsRefresh() end
+end
+
 local function Build()
-    local f = CreateFrame("Frame", "ForeverLazyBlessings", UIParent)
+    local f = CreateFrame("Frame", NAMES.panel, UIParent)
     f:SetSize(190, 60)
     f:SetFrameStrata("MEDIUM")
     f:SetClampedToScreen(true)
@@ -326,7 +396,7 @@ local function Build()
         Print(L("blessings: panel closed. /lazy blessings brings it back."))
     end)
     -- the one button (secure: its target is set between fights)
-    local b = CreateFrame("Button", "ForeverLazyBlessButton", f, "SecureActionButtonTemplate")
+    local b = CreateFrame("Button", NAMES.button, f, "SecureActionButtonTemplate")
     b:SetSize(180, 26)
     b:SetPoint("TOPLEFT", 5, -18)
     -- secure buttons fire on the key-down or key-up edge depending on the ActionButtonUseKeyDown setting, so listen for both
@@ -347,7 +417,8 @@ local function Build()
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         GameTooltip:AddLine(L("One button for the whole group"), 1, 0.82, 0)
         GameTooltip:AddLine(L("Click: bless the next player who needs it."), 1, 1, 1)
-        GameTooltip:AddLine(L("Click a class below to bless it; right-click a class to choose its blessing."), 0.6, 0.6, 0.6)
+        GameTooltip:AddLine(addon.BlessByPlayer() and L("Click a name below to bless that player; right-click a name to choose their blessing.")
+            or L("Click a class below to bless it; right-click a class to choose its blessing."), 0.6, 0.6, 0.6)
         GameTooltip:Show()
     end)
     b:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -388,23 +459,30 @@ local function Row(i)
     -- left-click is the secure cast set up in Refresh; right-click (on the release only) cycles the blessing, shift-right-click goes back
     r:HookScript("OnClick", function(self, mouse, down)
         if down or mouse ~= "RightButton" then return end
-        if self.class then Cycle(self.class, IsShiftKeyDown() and -1 or 1) end
+        local step = IsShiftKeyDown() and -1 or 1
+        if self.player then CyclePlayer(self.player, self.class, step)
+        elseif self.class then Cycle(self.class, step) end
     end)
     r:HookScript("PostClick", function(self, mouse, down)
         if mouse == "LeftButton" and not down and addon.BlessNoteCast then addon.BlessNoteCast(self:GetAttribute("pickunit"), self:GetAttribute("pickspell")) end
     end)
     r:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:AddLine(self.shiftTarget and string.format(L("Click: bless %s (the next of this class who needs it)."), self.shiftTarget) or L("Click: bless the next of this class who needs it (nobody does right now)."), 0.6, 1, 0.6, true)
-        GameTooltip:AddLine(L("Right-click: the next blessing for this class. Shift-right-click: the one before."), 1, 1, 1, true)
+        if self.player then
+            GameTooltip:AddLine(self.shiftTarget and string.format(L("Click: bless %s."), self.shiftTarget) or string.format(L("No blessing from you for %s right now."), self.player), 0.6, 1, 0.6, true)
+            GameTooltip:AddLine(L("Right-click: the next blessing for this player. Shift-right-click: the one before."), 1, 1, 1, true)
+        else
+            GameTooltip:AddLine(self.shiftTarget and string.format(L("Click: bless %s (the next of this class who needs it)."), self.shiftTarget) or L("Click: bless the next of this class who needs it (nobody does right now)."), 0.6, 1, 0.6, true)
+            GameTooltip:AddLine(L("Right-click: the next blessing for this class. Shift-right-click: the one before."), 1, 1, 1, true)
+        end
         -- what the other paladins in the group give this class
         local o = addon.BlessLastOthers and addon.BlessLastOthers() or {}
         for name, e in pairs(o) do
-            local b = self.class and e.map and e.map[self.class]
+            local b = self.class and addon.BlessTheyGive(e, self.class, self.player)
             GameTooltip:AddLine(string.format("%s: %s", name, b or L("none")), 0.6, 0.8, 1)
         end
         if self.coveredBy then
-            GameTooltip:AddLine(string.format(L("%s gives this blessing to this class, so your button skips them."), self.coveredBy), 0.8, 0.8, 0.5, true)
+            GameTooltip:AddLine(string.format(self.player and L("%s gives this blessing to their class, so your button skips them.") or L("%s gives this blessing to this class, so your button skips them."), self.coveredBy), 0.8, 0.8, 0.5, true)
         end
         GameTooltip:Show()
     end)
@@ -429,6 +507,7 @@ end
 -- Talking to the other paladins in the group
 --------------------------------------------------------------------------------
 local PREFIX = "FLBLS"
+local NAMES_PREFIX = "FLBLSP"     -- choices by player name; sent by everyone who understands them, empty when going by class
 local others = {}                 -- paladin name -> { map = { CLASS = "Might" }, t = time heard }
 local lastOthers = {}             -- the ones that are in the group right now (set by Refresh)
 
@@ -467,19 +546,45 @@ local function MyClaims(avail)
         local b = addon.BlessingFor(class, avail)
         if b then map[class] = Short(b) end
     end
+    if addon.BlessByPlayer() then
+        local gets, mixed = {}, {}
+        for _, m in ipairs(Members(avail[1])) do
+            if m.class then
+                local b = addon.BlessingForMember(m, avail)
+                local s = b and Short(b) or "none"
+                if gets[m.class] and gets[m.class] ~= s then mixed[m.class] = true end
+                gets[m.class] = s
+            end
+        end
+        for class, s in pairs(gets) do map[class] = (not mixed[class] and s ~= "none") and s or nil end
+    end
+    return map
+end
+
+local function MyNameClaims(avail)
+    local map = {}
+    if addon.BlessByPlayer() then
+        for _, m in ipairs(Members(avail[1])) do
+            if m.name then
+                local b = addon.BlessingForMember(m, avail)
+                map[m.name] = b and Short(b) or "none"
+            end
+        end
+    end
     return map
 end
 
 -- kind "H": hello (I joined or the group changed, please tell me yours); "U": here is mine
 function addon.BlessSend(kind)
     local db = DB()
-    if not db or db.blessShare == false then return end
+    if Quiet() or not db or db.blessShare == false then return end
     if not IsPaladin() or not (IsInGroup and IsInGroup()) then return end
     if not addon.SendCommMessage then return end
     local avail = addon.BlessingsAvailable()
     if #avail == 0 then return end
     local channel = (IsInRaid and IsInRaid()) and "RAID" or "PARTY"
     pcall(addon.SendCommMessage, addon, PREFIX, "1|" .. kind .. "|" .. addon.BlessEncode(MyClaims(avail)), channel)
+    pcall(addon.SendCommMessage, addon, NAMES_PREFIX, "1|" .. addon.BlessEncodeNames(MyNameClaims(avail)), channel)
 end
 
 function addon:OnBlessSync(prefix, message, distribution, sender)
@@ -488,11 +593,26 @@ function addon:OnBlessSync(prefix, message, distribution, sender)
     if who == UnitName("player") then return end
     local ver, kind, body = message:match("^(%d+)|(%a)|(.*)$")
     if not ver then return end
-    others[who] = { map = addon.BlessDecode(body), t = GetTime and GetTime() or 0 }
+    local o = others[who] or {}
+    o.map, o.t = addon.BlessDecode(body), GetTime and GetTime() or 0
+    others[who] = o
     if kind == "H" then addon.BlessSend("U") end
     if addon.BlessingsRefresh then pcall(addon.BlessingsRefresh) end
 end
 if addon.RegisterComm then pcall(addon.RegisterComm, addon, PREFIX, "OnBlessSync") end
+
+function addon:OnBlessNames(prefix, message, distribution, sender)
+    if prefix ~= NAMES_PREFIX or type(message) ~= "string" or #message > 250 then return end
+    local who = (sender or "?"):match("^([^%-]+)") or sender
+    if who == UnitName("player") then return end
+    local body = message:match("^%d+|(.*)$")
+    if not body then return end
+    local o = others[who] or { map = {}, t = GetTime and GetTime() or 0 }
+    o.players, o.byName = addon.BlessDecodeNames(body), true
+    others[who] = o
+    if addon.BlessingsRefresh then pcall(addon.BlessingsRefresh) end
+end
+if addon.RegisterComm then pcall(addon.RegisterComm, addon, NAMES_PREFIX, "OnBlessNames") end
 
 local helloPending
 local function HelloSoon()
@@ -510,13 +630,14 @@ local function OthersNow(members)
         local o = m.class == "PALADIN" and m.name and others[m.name]
         if o and m.name ~= UnitName("player") then
             -- active: alive, online and near enough to reach people with me (if not, the blessing falls back to my button)
-            out[m.name] = { map = o.map, t = o.t, active = m.alive ~= false and m.connected ~= false and m.inRange ~= false }
+            out[m.name] = { map = o.map, players = o.players, byName = o.byName, t = o.t,
+                active = m.alive ~= false and m.connected ~= false and m.inRange ~= false }
         end
     end
     return out
 end
 
--- one click: for every class in the group, take a blessing the other paladins are not giving it
+-- one click: for every class in the group (or every player, by player), take a blessing the other paladins are not giving it
 function addon.BlessSplit()
     local db = DB()
     if not db then return false end
@@ -524,17 +645,47 @@ function addon.BlessSplit()
     if #avail == 0 then return false end
     local shorts, fullOf = {}, {}
     for _, f in ipairs(avail) do local s = Short(f); shorts[#shorts + 1] = s; fullOf[s] = f end
-    db.blessings = db.blessings or {}
+    local byPlayer = addon.BlessByPlayer()
+    local members = Members(avail[1])
     local changed = 0
-    for _, m in ipairs(Members(avail[1])) do
-        local class = m.class
-        if class and not (db.blessings[class] == "none") then
-            local taken = {}
-            for _, o in pairs(lastOthers) do if o.map and o.map[class] then taken[o.map[class]] = true end end
-            local pickShort = addon.BlessSplitFor(shorts, taken, DEFAULT[class])
-            if pickShort and fullOf[pickShort] and db.blessings[class] ~= fullOf[pickShort] then
-                db.blessings[class] = fullOf[pickShort]
-                changed = changed + 1
+    -- what the others give this class, or this one player
+    local function Taken(class, only)
+        local taken = {}
+        for _, o in pairs(lastOthers) do
+            if only then
+                local s = addon.BlessTheyGive(o, class, only)
+                if s then taken[s] = true end
+            else
+                if o.map and o.map[class] then taken[o.map[class]] = true end
+                for _, m in ipairs(members) do
+                    local s = m.class == class and addon.BlessTheyGive(o, class, m.name)
+                    if s then taken[s] = true end
+                end
+            end
+        end
+        return taken
+    end
+    local function Take(store, key, class, only)
+        local pickShort = addon.BlessSplitFor(shorts, Taken(class, only), DEFAULT[class])
+        if pickShort and fullOf[pickShort] and store[key] ~= fullOf[pickShort] then
+            store[key] = fullOf[pickShort]
+            changed = changed + 1
+        end
+    end
+    if byPlayer then
+        db.blessPlayers = db.blessPlayers or {}
+        for _, m in ipairs(members) do
+            -- someone I give nothing stays that way
+            if m.class and m.name and addon.BlessingForMember(m, avail) then Take(db.blessPlayers, m.name, m.class, m.name) end
+        end
+    else
+        db.blessings = db.blessings or {}
+        local done = {}
+        for _, m in ipairs(members) do
+            local class = m.class
+            if class and not done[class] and db.blessings[class] ~= "none" then
+                done[class] = true
+                Take(db.blessings, class, class)
             end
         end
     end
@@ -542,11 +693,15 @@ function addon.BlessSplit()
     if addon.BlessingsRefresh then addon.BlessingsRefresh() end
     return changed
 end
-
 local function Refresh()
     local db = DB()
     if not db then return end
     addon.blessWhy = nil
+    if Quiet() then
+        addon.blessWhy = "Forever Lazy is installed, so its own blessing panel is in charge"
+        if frame then frame:Hide() end
+        return
+    end
     if not On() then addon.blessWhy = "the panel is switched off (/lazy blessings turns it on)"
     elseif not IsPaladin() then addon.blessWhy = "you are not a paladin"
     elseif not (IsInGroup and IsInGroup() or db.blessSolo == true) then addon.blessWhy = "you are not in a group (/lazy blessings solo shows it when you are alone)" end
@@ -571,40 +726,67 @@ local function Refresh()
     local members = Members(avail[1])
     lastOthers = OthersNow(members)
     local myName = UnitName("player")
-    local function Covered(class, short) return addon.BlessCovered(class, short, myName, lastOthers) end
-    local pick, bless, count = addon.BlessNext(members, avail, BuffsOf, function(class, short) return Covered(class, short) ~= nil end, addon.BlessRecently)
+    local myClasses = MyClaims(avail)
+    local function Covered(m, short) return addon.BlessCovered(m.class, short, myName, lastOthers, m.name, myClasses[m.class] == short) end
+    local function Skip(_, short, m) return Covered(m, short) ~= nil end
+    local pick, bless, count = addon.BlessNext(members, avail, BuffsOf, Skip, addon.BlessRecently)
     -- the class rows: the classes that are in the group
     local present, seen = {}, {}
     for _, m in ipairs(members) do if m.class and not seen[m.class] then seen[m.class] = true end end
     for _, c in ipairs(CLASS_ORDER) do if seen[c] then present[#present + 1] = c end end
     for c in pairs(seen) do local known = false; for _, p in ipairs(present) do if p == c then known = true end end; if not known then present[#present + 1] = c end end
-    for i = 1, math.max(#present, #rows) do
-        local r = present[i] and Row(i) or rows[i]
+    -- one row for each class in the group, or for each player in by-player mode
+    local byPlayer = addon.BlessByPlayer()
+    local lines = {}
+    if byPlayer then
+        for _, m in ipairs(members) do if m.class and m.name then lines[#lines + 1] = { class = m.class, member = m } end end
+    else
+        for _, c in ipairs(present) do lines[#lines + 1] = { class = c } end
+    end
+    for i = 1, math.max(#lines, #rows) do
+        local r = lines[i] and Row(i) or rows[i]
         if r then
-            if present[i] then
-                r.class = present[i]
-                local cr, cg, cb = ClassColor(present[i])
-                r.cls:SetText(ClassName(present[i]))
+            if lines[i] then
+                local class, one = lines[i].class, lines[i].member
+                r.class = class
+                r.player = one and one.name or nil
+                local cr, cg, cb = ClassColor(class)
+                r.cls:SetText(one and one.name or ClassName(class))
                 r.cls:SetTextColor(cr, cg, cb)
-                local b = addon.BlessingFor(present[i], avail)
-                local who = b and Covered(present[i], Short(b))
+                local b
+                if one then b = addon.BlessingForMember(one, avail) else b = addon.BlessingFor(class, avail) end
+                -- a class row is another paladin's only when every one of that class is
+                local who, ofClass = nil, {}
+                if one then who = b and Covered(one, Short(b))
+                else
+                    local all = true
+                    for _, m in ipairs(members) do
+                        if m.class == class then
+                            ofClass[#ofClass + 1] = m
+                            local by = b and Covered(m, Short(b))
+                            if by then who = who or by else all = false end
+                        end
+                    end
+                    if not all then who = nil end
+                end
                 r.coveredBy = who
                 r.shiftTarget = nil
-                r:SetAttribute("type1", nil); r:SetAttribute("pickunit", nil); r:SetAttribute("pickspell", nil)
+                r:SetAttribute("type1", nil); r:SetAttribute("macrotext1", nil); r:SetAttribute("pickunit", nil); r:SetAttribute("pickspell", nil)
                 if who then
                     r.bless:SetText("|cff888888" .. Short(b) .. " (" .. who .. ")|r")           -- another paladin gives this one
                 elseif b then
                     -- how this class is doing: who needs it, else the shortest time left
                     local short = Short(b)
-                    local total, missing, minLeft = addon.BlessClassState(members, present[i], short, BuffsOf, addon.BlessRecently)
+                    local total, missing, minLeft = addon.BlessClassState(one and { one } or members, class, short, BuffsOf, addon.BlessRecently)
                     local extra = ""
-                    if missing > 0 then extra = string.format("  |cffff6060%d %s|r", missing, L("need it"))
+                    if missing > 0 then extra = one and string.format("  |cffff6060%s|r", L("needed")) or string.format("  |cffff6060%d %s|r", missing, L("need it"))
                     elseif total > 0 and minLeft then extra = string.format("  |cff%s%s|r", minLeft <= 120 and "ffcc33" or "66dd66", addon.BlessTimeText(minLeft)) end
                     r.bless:SetText(short .. extra)
                     -- left-click casts it on the next of this class who needs it
-                    local ofClass = {}
-                    for _, m in ipairs(members) do if m.class == present[i] then ofClass[#ofClass + 1] = m end end
-                    local cp, cb = addon.BlessNext(ofClass, avail, BuffsOf, nil, addon.BlessRecently)
+                    -- a player's row always casts on that player, so I can renew a blessing early
+                    local cp, cb
+                    if one then cp, cb = one, b
+                    else cp, cb = addon.BlessNext(ofClass, avail, BuffsOf, Skip, addon.BlessRecently) end
                     if cp and cb then
                         r:SetAttribute("type1", "macro")
                         r:SetAttribute("macrotext1", "/cast [@" .. tostring(cp.unit) .. ",help,nodead] " .. cb)
@@ -621,27 +803,28 @@ local function Refresh()
         end
     end
     local hasOthers = next(lastOthers) ~= nil
-    frame:SetHeight(48 + #present * 19 + (hasOthers and 22 or 0))
+    local canSplit = hasOthers
+    frame:SetHeight(48 + #lines * 19 + (canSplit and 22 or 0))
     -- with another paladin in the group: one click gives every class a blessing the others are not giving
-    if hasOthers then
+    if canSplit then
         if not frame.split then
             local sb = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
             sb:SetSize(180, 18)
             sb:SetText(L("Split with the other paladins"))
             sb:SetScript("OnClick", function()
                 local n = addon.BlessSplit()
-                Print(n and n > 0 and string.format(L("blessings: %d classes changed so you do not repeat the other paladins"), n) or L("blessings: nothing to change, you already give different blessings"))
+                Print(n and n > 0 and string.format(addon.BlessByPlayer() and L("blessings: %d players changed so you do not repeat the other paladins") or L("blessings: %d classes changed so you do not repeat the other paladins"), n) or L("blessings: nothing to change, you already give different blessings"))
             end)
             sb:SetScript("OnEnter", function(self)
                 GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-                GameTooltip:AddLine(L("Picks, for each class, a blessing the other paladins are not giving it."), 1, 1, 1, true)
+                GameTooltip:AddLine(addon.BlessByPlayer() and L("Picks, for each player, a blessing the other paladins are not giving them.") or L("Picks, for each class, a blessing the other paladins are not giving it."), 1, 1, 1, true)
                 GameTooltip:Show()
             end)
             sb:SetScript("OnLeave", function() GameTooltip:Hide() end)
             frame.split = sb
         end
         frame.split:ClearAllPoints()
-        frame.split:SetPoint("TOPLEFT", frame, "TOPLEFT", 5, -48 - #present * 19)
+        frame.split:SetPoint("TOPLEFT", frame, "TOPLEFT", 5, -48 - #lines * 19)
         frame.split:Show()
     elseif frame.split then
         frame.split:Hide()
@@ -668,13 +851,13 @@ local function Refresh()
         -- "everyone is blessed" is only true when somebody has a blessing chosen: with every class set to none there is nothing to do
         local assigned, covered = 0, 0
         for _, m in ipairs(members) do
-            local b = addon.BlessingFor(m.class, avail)
+            local b = addon.BlessingForMember(m, avail)
             if b then
-                if Covered(m.class, Short(b)) then covered = covered + 1 else assigned = assigned + 1 end
+                if Covered(m, Short(b)) then covered = covered + 1 else assigned = assigned + 1 end
             end
         end
         if assigned == 0 and covered > 0 then button.text:SetText(L("the other paladins have everyone"))
-        elseif assigned == 0 then button.text:SetText(L("no blessing chosen: right-click a class below"))
+        elseif assigned == 0 then button.text:SetText(byPlayer and L("no blessing chosen: right-click a name below") or L("no blessing chosen: right-click a class below"))
         else button.text:SetText(count > 0 and L("someone is out of range") or L("everyone is blessed")) end
         button.bg:SetColorTexture(0.2, 0.2, 0.2, 0.9)
     end
@@ -741,7 +924,7 @@ function addon.BlessingsDebug()
         .. "  C_Spell.IsSpellInRange=" .. tostring(C_Spell and C_Spell.IsSpellInRange ~= nil))
     Add("")
     for _, m in ipairs(Members(avail[1])) do
-        local b = addon.BlessingFor(m.class, avail)
+        local b = addon.BlessingForMember(m, avail)
         Add(string.format("%s (%s, %s): gets %s, in range %s", tostring(m.name), tostring(m.class), m.alive and "alive" or "dead", b and Short(b) or "none", tostring(m.inRange)))
         local buffs = BuffsOf(m.unit)
         if not buffs then Add("     buffs cannot be read")
@@ -760,6 +943,8 @@ function addon.BlessingsDebug()
     for name, e in pairs(lastOthers) do
         any = true
         Add("   " .. name .. " gives: " .. addon.BlessEncode(e.map))
+        if e.players and next(e.players) then Add("   " .. name .. " by player: " .. addon.BlessEncodeNames(e.players)) end
+        if not e.byName then Add("   " .. name .. " has a version that shares by class only") end
     end
     if not any then Add("   no other paladin has told us what they give (they need Forever Lazy too)") end
     addon.ReportWindow(L("Forever Lazy: blessings"), lines)
@@ -779,14 +964,26 @@ function addon.BlessTeam()
     for _, m in ipairs(members) do if m.class and not seen[m.class] then seen[m.class] = true; classes[#classes + 1] = m.class end end
     lines[#lines + 1] = "Paladins: " .. table.concat(names, ", ") .. ((#names == 1) and "   (no other paladin has told us theirs)" or "")
     lines[#lines + 1] = ""
-    for _, class in ipairs(classes) do
+    -- one line a class, or one a player when anybody is choosing by name
+    local byName = addon.BlessByPlayer()
+    for _, o in pairs(others) do if o.players and next(o.players) then byName = true end end
+    local entries = {}
+    if byName then
+        for _, m in ipairs(members) do if m.class and m.name then entries[#entries + 1] = { label = m.name, class = m.class, member = m } end end
+    else
+        for _, class in ipairs(classes) do entries[#entries + 1] = { label = ClassName(class), class = class } end
+    end
+    for _, e in ipairs(entries) do
         local parts, gaps = {}, true
         for _, n in ipairs(names) do
-            local b = rowsBy[n] and rowsBy[n][class]
+            local b
+            if others[n] then b = addon.BlessTheyGive(others[n], e.class, e.member and e.member.name)
+            elseif e.member then local full = addon.BlessingForMember(e.member, avail); b = full and Short(full)
+            else b = rowsBy[n] and rowsBy[n][e.class] end
             if b then gaps = false end
             parts[#parts + 1] = n .. ": " .. (b or "-")
         end
-        lines[#lines + 1] = string.format("%-12s %s%s", ClassName(class), table.concat(parts, "    "), gaps and "     <- nobody blesses this class" or "")
+        lines[#lines + 1] = string.format("%-12s %s%s", e.label, table.concat(parts, "    "), gaps and "     <- nobody blesses them" or "")
     end
     addon.ReportWindow(L("Forever Lazy: paladin blessings in the group"), lines)
 end
@@ -800,12 +997,16 @@ function addon:HandleExtraCommand(cmd, rest)
         if a == "debug" then db.blessDebug = nil; addon.blessClickDebug = true; addon.BlessingsDebug(); return true end
         if a == "on" then db.blessPanel = true; Print(L("blessings: panel on (it shows for a paladin in a group, or when alone after /lazy blessings solo)"))
         elseif a == "off" then db.blessPanel = false; Print(L("blessings: panel off"))
-        elseif a == "reset" then db.blessings = nil; Print(L("blessings: back to the usual choices (Might for fighters, Wisdom for casters)"))
+        elseif a == "players" and addon.blessPlayersOption then
+            db.blessByPlayer = not db.blessByPlayer or nil
+            Print(db.blessByPlayer and L("blessings: a blessing for each player (a raid still goes by class)") or L("blessings: a blessing for each class"))
+            if addon.BlessSend then addon.BlessSend("U") end
+        elseif a == "reset" then db.blessings = nil; db.blessPlayers = nil; Print(L("blessings: back to the usual choices (Might for fighters, Wisdom for casters)"))
         elseif a == "share off" then db.blessShare = false; Print(L("blessings: not sharing with other paladins (each paladin then casts what they chose)"))
         elseif a == "share on" or a == "share" then db.blessShare = nil; Print(L("blessings: sharing with other paladins who have Forever Lazy (the one first in the alphabet casts a blessing two paladins both chose)")); addon.BlessSend("H")
         elseif a == "split" then
             local n = addon.BlessSplit()
-            Print(n and n > 0 and string.format(L("blessings: %d classes changed so you do not repeat the other paladins"), n) or L("blessings: nothing to change (no other paladin has told us theirs, or you already give different blessings)"))
+            Print(n and n > 0 and string.format(addon.BlessByPlayer() and L("blessings: %d players changed so you do not repeat the other paladins") or L("blessings: %d classes changed so you do not repeat the other paladins"), n) or L("blessings: nothing to change (no other paladin has told us theirs, or you already give different blessings)"))
         elseif a == "team" then addon.BlessTeam(); return true
         elseif a == "solo" then db.blessSolo = not db.blessSolo or nil; Print(L("blessings: the panel also shows when you are alone: ") .. tostring(db.blessSolo == true))
         else

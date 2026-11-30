@@ -14,7 +14,7 @@ local ICON = {
     turnin = "Interface\\GossipFrame\\ActiveQuestIcon",
 }
 -- my body is a tombstone (our own drawing, tools/build_tombstone.lua)
-local TOMBSTONE = "Interface\\AddOns\\ForeverLazy\\media\\tombstone.tga"
+local TOMBSTONE = "Interface\\AddOns\\" .. ADDON .. "\\media\\tombstone.tga"
 -- facing is measured as the game does it: 0 is north and it grows to the left (west is a quarter turn)
 local DIRECTIONS = { { "N", 0 }, { "W", math.pi / 2 }, { "S", math.pi }, { "E", 3 * math.pi / 2 } }
 local CLOSE = 12          -- markers this near each other on the bar share a tooltip
@@ -287,6 +287,12 @@ function addon.CompassDraw(bar, drawn, facing, px, py)
             m.icon:SetTexCoord(0, 1, 0, 1)
             m.icon:Show()
             m:SetSize(16, 18)
+        end
+        -- a lesser quest (ForeverLazyCompass): a thin tick, so it never buries what matters
+        if info and info.kind == "more" then
+            m.icon:Hide()
+            m.tex:SetColorTexture(s[4][1], s[4][2], s[4][3], 0.85)
+            m:SetSize(4, 18)
         end
         -- the tombstone does not wait for the icons option: it is the only thing on the bar then
         if info and info.kind == "corpse" then

@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.36.0
+
+**Restart the game** after updating, a `/reload` is not enough: there are new files.
+
+### New
+- **Quest types on the map:** `!` and `?` are coloured by kind. Blue is repeatable (also daily and weekly), red is PvP, purple is a world event. A tick adds quests that are too low for you, in grey.
+- **Blizzard's quest markers and icons** (off until you tick it): the game's own quest objective markers in place of our areas and ground dots, with the game's own `!` and `?`. Unticking puts the game's setting back.
+- **Walking routes** (off until you tick it): lines where walking creatures go, red for quest targets, yellow for hand-ins and quest givers.
+- **Service markers** (each off until you tick it): flight masters, innkeepers, repair vendors, mailboxes, bankers, auctioneers, your class trainer, profession trainers and stable masters on the map and minimap. Click one to point the arrow there.
+- **Search** (`/lazy find`) now finds **creatures, objects and items** as well as quests. For an item it points at the nearest known vendor, creature that drops it or object that holds it.
+- **Tracker:** timed quests show the time left. Sort by my plan (as before), zone, level, closest to done or newest first.
+- **Tracked achievements and recipes** can be listed on the tracker (each off until you tick it), recipes with the materials you still need.
+- **Paladins:** Forever Lazy now understands blessings that ForeverLazy Blessings shares player by player.
+- **ForeverLazy Compass:** with it installed there is one shared compass bar. Forever Lazy gives it your next stop and chooses the quest markers.
+
+### Changed
+- **Quest areas are tighter and rounder.** They curve around where the mobs are, leave out much more empty ground, and places far apart get areas of their own.
+- Where compass markers meet, the more important one is on top.
+
+Much of this was tested with a pretend game and not confirmed in the real one yet, so please report what you see. In particular, what Blizzard's markers, achievements and recipes show on WoW Forever has not been checked.
 ## 0.35.1
 
 A `/reload` is enough after updating.

@@ -319,44 +319,6 @@ end
 -- Compass bar
 --------------------------------------------------------------------------------
 local compass
-local function MakeCompass()
-    local f = CreateFrame("Frame", "ForeverLazy_Compass", UIParent)
-    f:SetSize(360, 18)
-    f:SetFrameStrata("MEDIUM")
-    f:SetClampedToScreen(true)
-    f:SetMovable(true)
-    f:EnableMouse(true)
-    f:RegisterForDrag("LeftButton")
-    f:SetScript("OnDragStart", function(self) if not (addon.CompassLocked and addon.CompassLocked()) then self:StartMoving() end end)
-    f:SetScript("OnDragStop", function(self)
-        self:StopMovingOrSizing()
-        local point, _, _, x, y = self:GetPoint()
-        DB().pos.compass = { point = point, x = x, y = y }
-    end)
-    local bg = f:CreateTexture(nil, "BACKGROUND")
-    bg:SetAllPoints(); bg:SetColorTexture(0, 0, 0, 0.45)
-    local tick = f:CreateTexture(nil, "ARTWORK")
-    tick:SetSize(2, 18); tick:SetPoint("CENTER"); tick:SetColorTexture(1, 1, 1, 0.5)
-    f.markers = {}
-    for i = 1, 8 do
-        local m = CreateFrame("Frame", nil, f)
-        m:SetSize(10, 18)
-        m.tex = m:CreateTexture(nil, "OVERLAY")
-        m.tex:SetAllPoints()
-        m.icon = m:CreateTexture(nil, "OVERLAY")
-        m.icon:SetSize(16, 16)
-        m.icon:SetPoint("CENTER")
-        m.icon:Hide()
-        m.letter = m:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-        m.letter:SetPoint("CENTER", 0, 0)
-        m.letter:SetShadowOffset(1, -1)
-        m:Hide()
-        f.markers[i] = m
-    end
-    f:Hide()
-    return f
-end
-
 -- the marker my partner gets on the compass (raid target icons: 1 star, 2 circle, 3 diamond, 4 triangle, 5 moon)
 local function PartnerIcon() return (DB() and DB().compassIcon) or 3 end
 
@@ -842,52 +804,51 @@ local function UpdateCompass(dt)
     -- as a ghost the only thing to find is my body (CompassCorpse is nil while I am alive)
     local body = normal and addon.CompassCorpse and addon.CompassCorpse() or nil
     if addon.CompassTargetText then addon.CompassTargetText(compass, body and body.stop or (normal and addon.CompassTarget() or nil), px, py, pinst) end
-    if not px or not facing then
-        for _, m in ipairs(compass.markers) do m:Hide() end
-        return
-    end
-    local drawn = {}
-    local half = compass:GetWidth() / 2 - 8
-    local n = 0
     local sources = body and { body.source } or (normal and CompassSources() or {})
     if partner and not body then sources[#sources + 1] = partner end
-    for _, s in ipairs(sources) do
-        if s[1] == pinst and n < #compass.markers then
-            local angle = hbd:GetWorldVector(pinst, px, py, s[2], s[3])
-            if angle then
-                local rel = (angle - facing + math.pi) % (2 * math.pi) - math.pi
-                if math.abs(rel) <= math.pi / 2 then
-                    n = n + 1
-                    local m = compass.markers[n]
-                    m:ClearAllPoints()
-                    m:SetPoint("CENTER", compass, "CENTER", -rel / (math.pi / 2) * half, 0)
-                    drawn[#drawn + 1] = { marker = m, source = s, offset = -rel / (math.pi / 2) * half }
-                    m.icon:Hide()
-                    m.letter:SetText("")
-                    if s[6] then
-                        -- a person: a raid target marker instead of a block
-                        m.tex:SetColorTexture(0, 0, 0, 0)
-                        m.icon:SetTexture("Interface\\TargetingFrame\\UI-RaidTargetingIcons")
-                        if SetRaidTargetIconTexture then SetRaidTargetIconTexture(m.icon, s[6]) end
-                        m.icon:Show()
-                        m:SetSize(16, 18)
-                    elseif s[5] then
-                        m.tex:SetColorTexture(0, 0, 0, 0)
-                        m.letter:SetText(s[5])
-                        m.letter:SetTextColor(s[4][1], s[4][2], s[4][3])
-                        m:SetSize(14, 18)
-                    else
-                        m.tex:SetColorTexture(unpack(s[4]))
-                        m:SetSize(10, 18)
-                    end
-                    m:Show()
-                end
-            end
-        end
-    end
-    for i = n + 1, #compass.markers do compass.markers[i]:Hide() end
-    if addon.CompassDraw then addon.CompassDraw(compass, drawn, facing, px, py) end
+    addon.CompassPlace(compass, sources, pinst, px, py, facing)
 end
+
+-- With the ForeverLazyCompass addon installed there is one bar, and it is that addon's: Forever Lazy hands it what it knows
+-- (my plan's next stop, my friend and partner, my body) and makes no bar of its own.
+local provider = {
+    covers = { quests = true },          -- the plan chooses what is on the bar: no second set of quest markers
+    Sources = function()
+        local db = DB()
+        if not db then return {} end
+        local out = CompassSources()
+        local partner = DuoPartnerSource()
+        if partner then out[#out + 1] = partner end
+        return out
+    end,
+    Target = function()
+        local wp = addon.CompassTarget()
+        if not wp then return nil end
+        local name = wp.name or wp.label
+        if ns.LocalizeLabel and name then name = ns.LocalizeLabel(name) end
+        local detail = wp.detail
+        if addon.WaypointDetail then
+            local ok, d = pcall(addon.WaypointDetail, wp)
+            if ok and d then detail = d end
+        end
+        return { instance = wp.instance, x = wp.x, y = wp.y, name = name, detail = detail }
+    end,
+    Body = function() return addon.CompassCorpse and addon.CompassCorpse() or nil end,
+    -- how the compass is set up here, for ForeverLazyCompass to start from (it asks once)
+    Settings = function()
+        local db = addon.CompassSettings()
+        if not db then return nil end
+        local out = { pos = db.pos and db.pos.compass, units = db.units }
+        for _, key in ipairs({ "compassDirections", "compassDistance", "compassIcons", "compassText", "compassScale", "compassLocked",
+                               "compassHideCombat", "compassHideResting", "compassHideTaxi", "compassHideInstance" }) do
+            out[key] = db[key]
+        end
+        return out
+    end,
+}
+addon.CompassProvider = provider
+-- known as soon as the files load (ForeverLazyCompass is an optional dependency, so it is there first): the options page asks
+if _G.ForeverLazyCompass and _G.ForeverLazyCompass.Register then addon.compassHost = _G.ForeverLazyCompass end
 
 --------------------------------------------------------------------------------
 -- Style / layout hooks for the extra frames
@@ -2518,7 +2479,11 @@ setup:SetScript("OnEvent", function()
     followArrow:SetScript("OnMouseUp", function(_, button)
         if button == "RightButton" then addon:OpenFollowMenu() end
     end)
-    compass = MakeCompass()
+    if addon.compassHost then
+        addon.compassHost.Register("ForeverLazy", provider)
+    else
+        compass = addon.CompassMake("ForeverLazy_Compass")
+    end
     addon:ApplyAll()
 end)
 

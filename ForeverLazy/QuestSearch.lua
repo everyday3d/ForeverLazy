@@ -1,6 +1,10 @@
--- Quest search: type part of a quest's name, see the quests that match, hover for the details, click one to point the arrow
--- at it (where to pick it up, where to hand it in, or the next thing to do for it).
---   /lazy find <text>     open the search (also in the options)     shift-click a row: put the quest link in chat
+-- Search: type part of a name, see what matches, hover for the details, click one to point the arrow at it. Four kinds:
+--   quests      where to pick it up, where to hand it in, or the next thing to do for it
+--   creatures   anyone in the world, mobs and townspeople: the nearest place they are
+--   objects     things on the ground (chests, plants, ore, books ...)
+--   items       the nearest place to get one: a vendor who sells it, a creature that drops it, or a thing that holds it
+--   /lazy find <text>     open the search (also in the options)     shift-click a quest: put its link in chat
+--   /lazy find creature|object|item <text>
 local ADDON, ns = ...
 local L = ns.L
 local addon = ns.addon
@@ -52,9 +56,186 @@ end
 addon.QuestPointAt = PointAt
 
 --------------------------------------------------------------------------------
+-- Creatures, objects and items (no window needed: tests/thingsearch.lua)
+--------------------------------------------------------------------------------
+local MAX_RESULTS = 400
+local MAX_SOURCES = 40          -- creatures or objects looked at for one way of getting an item
+
+-- every name of one kind, each once, with all the ids that carry it. Read from the records' text without taking them apart,
+-- which is quick enough to do the first time I search
+local indexes = {}
+local function Index(kind)
+    if indexes[kind] then return indexes[kind] end
+    local list, byName = {}, {}
+    for id, text in pairs(ns.dataset[kind] or {}) do
+        local name = text:match('^{"(.-)",') or text:match('^{"(.-)"}')
+        if name and name ~= "" then
+            if name:find("\\", 1, true) then name = name:gsub('\\(.)', "%1") end
+            local e = byName[name]
+            if not e then
+                e = { thing = true, kind = kind, name = name, lname = name:lower(), ids = {} }
+                byName[name] = e
+                list[#list + 1] = e
+            end
+            e.ids[#e.ids + 1] = id
+        end
+    end
+    for _, e in ipairs(list) do table.sort(e.ids) end
+    indexes[kind] = list
+    return list
+end
+
+-- what matches q, best first: the whole name, then names that start with it, then a word in the name, then anywhere
+local function Find(kind, q)
+    q = (q or ""):lower()
+    local out = {}
+    if #q < 2 then return out end
+    for _, e in ipairs(Index(kind)) do
+        local at = e.lname:find(q, 1, true)
+        if at then
+            e.rank = e.lname == q and 0 or at == 1 and 1 or e.lname:find(" " .. q, 1, true) and 2 or 3
+            out[#out + 1] = e
+        end
+    end
+    table.sort(out, function(a, b) if a.rank ~= b.rank then return a.rank < b.rank end return a.name < b.name end)
+    for i = #out, MAX_RESULTS + 1, -1 do out[i] = nil end
+    return out
+end
+
+local function Friendly(npcId)
+    local QDB = api.GetQuestie and api.GetQuestie()
+    if not (QDB and QDB.IsFriendlyToPlayer) then return true end
+    return QDB.IsFriendlyToPlayer(data.Field("npcs", npcId, "friendlyToFaction"))
+end
+
+-- the ways to get an item: { { how = "Sold by", store = "npcs", ids = { ... } }, ... } (vendors of the other side left out)
+local WAYS = { { field = "vendors", how = "Sold by", store = "npcs", friendly = true },
+               { field = "npcDrops", how = "Drops from", store = "npcs" },
+               { field = "objectDrops", how = "Found in", store = "objects" } }
+local function Ways(e)
+    local out = {}
+    for _, way in ipairs(WAYS) do
+        local ids, seen = {}, {}
+        for _, itemId in ipairs(e.ids) do
+            local from = data.Field("items", itemId, way.field)
+            for _, id in pairs(type(from) == "table" and from or {}) do
+                if #ids < MAX_SOURCES and not seen[id] and (not way.friendly or Friendly(id)) then seen[id] = true; ids[#ids + 1] = id end
+            end
+        end
+        if #ids > 0 then out[#out + 1] = { how = way.how, store = way.store, ids = ids } end
+    end
+    return out
+end
+
+-- every known place for a result: { spot = { instance, x, y, uiMapId, zx, zy, area }, what = "words for the arrow" }
+local function Places(e)
+    local out = {}
+    local function Add(store, ids, how)
+        local fn = store == "npcs" and api.AddNpcs or api.AddObjects
+        if not fn then return end
+        for n, id in ipairs(ids) do
+            if n > MAX_SOURCES then break end
+            local spots = {}
+            pcall(fn, spots, { id })
+            local who = how and data.Field(store, id, "name")
+            for _, s in ipairs(spots) do
+                out[#out + 1] = { spot = s, what = how and (e.name .. " - " .. how:lower() .. " " .. tostring(who or "?")) or e.name }
+            end
+        end
+    end
+    if e.kind == "items" then
+        for _, way in ipairs(Ways(e)) do Add(way.store, way.ids, way.how) end
+    else
+        Add(e.kind, e.ids)
+    end
+    return out
+end
+
+-- the nearest of them on my continent, else any (a vendor before a drop at the same distance: they are listed first)
+local function Best(places, px, py, pinst)
+    local best, bd
+    for _, p in ipairs(places) do
+        local s = p.spot
+        local d = (px and s.instance == pinst) and ((s.x - px) ^ 2 + (s.y - py) ^ 2) or 1e18
+        if not bd or d < bd then best, bd = p, d end
+    end
+    return best
+end
+
+local function Levels(e)
+    local lo, hi
+    for _, id in ipairs(e.ids) do
+        local a, b = tonumber(data.Field("npcs", id, "minLevel")), tonumber(data.Field("npcs", id, "maxLevel"))
+        if a and a > 0 then
+            lo = lo and math.min(lo, a) or a
+            hi = math.max(hi or 0, b or a)
+        end
+    end
+    if not lo then return nil end
+    return lo == hi and tostring(lo) or (lo .. "-" .. hi)
+end
+
+local function MapName(id)
+    local m = id and C_Map and C_Map.GetMapInfo and C_Map.GetMapInfo(id)
+    return m and m.name or nil
+end
+
+-- the tooltip's lines under the name
+local function Details(e)
+    local out = {}
+    if e.kind == "npcs" then
+        local sub = data.Field("npcs", e.ids[1], "subName")
+        if sub and sub ~= "" then out[#out + 1] = sub end
+        local lv = Levels(e)
+        if lv then out[#out + 1] = "Level " .. lv end
+    elseif e.kind == "items" then
+        for _, way in ipairs(Ways(e)) do
+            local names, seen = {}, {}
+            for _, id in ipairs(way.ids) do
+                local n = data.Field(way.store, id, "name")
+                if n and not seen[n] then seen[n] = true; names[#names + 1] = n end
+                if #names >= 4 then break end
+            end
+            if #names > 0 then out[#out + 1] = way.how .. ": " .. table.concat(names, ", ") .. (#way.ids > #names and " ..." or "") end
+        end
+    end
+    local zones, seen = {}, {}
+    for _, p in ipairs(Places(e)) do
+        local z = MapName(p.spot.uiMapId)
+        if z and not seen[z] then seen[z] = true; zones[#zones + 1] = z end
+    end
+    if #zones > 0 then
+        local more = #zones > 4
+        while #zones > 4 do table.remove(zones) end
+        out[#out + 1] = "In: " .. table.concat(zones, ", ") .. (more and " ..." or "")
+    else
+        out[#out + 1] = "No place known"
+    end
+    return out
+end
+addon.ThingSearch = { Index = Index, Find = Find, Ways = Ways, Places = Places, Best = Best, Details = Details }
+
+local function PointAtThing(e)
+    local hbd = api.hbd
+    local px, py, pinst; if hbd then px, py, pinst = hbd:GetPlayerWorldPosition() end
+    local best = Best(Places(e), px, py, pinst)
+    if not best then Print(L("no place known for ") .. tostring(e.name)) return end
+    local db = DB()
+    for i = #db.waypoints, 1, -1 do
+        if db.waypoints[i].questMapPin then table.remove(db.waypoints, i) end
+    end
+    local s = best.spot
+    addon:AddWaypointZone(s.uiMapId, s.zx, s.zy, best.what)
+    if db.waypoints[1] then db.waypoints[1].questMapPin = true; db.waypoints[1].area = s.area end
+    if addon.RefreshOptions then addon.RefreshOptions() end
+end
+
+--------------------------------------------------------------------------------
 -- The window
 --------------------------------------------------------------------------------
 local results, offset = {}, 0
+local MODES = { { key = "quests", label = "Quests" }, { key = "npcs", label = "Creatures" }, { key = "objects", label = "Objects" }, { key = "items", label = "Items" } }
+local mode = "quests"
 
 local function Status(e)
     if addon.QuestCompleted(e.id) then return "|cff888888done|r" end
@@ -68,7 +249,13 @@ local function Render()
     for i = 1, ROWS do
         local row = win.rows[i]
         local e = results[offset + i]
-        if e then
+        if e and e.thing then
+            local lv = e.kind == "npcs" and Levels(e)
+            row.fs:SetText(lv and string.format("|cffcccccc[%s]|r %s", lv, e.name) or e.name)
+            row.st:SetText("")
+            row.entry = e
+            row:Show()
+        elseif e then
             local zone = (e.zone and e.zone > 0) and (addon.AreaLabel(e.zone) or (C_Map and C_Map.GetAreaInfo and C_Map.GetAreaInfo(e.zone))) or nil
             row.fs:SetText(string.format("|cffcccccc[%d]|r %s  |cff888888%s|r", e.level or 0, e.name, zone and (" - " .. zone) or ""))
             row.st:SetText(Status(e))
@@ -80,8 +267,9 @@ local function Render()
         end
     end
     local _, done, frac = addon.QuestIndex()
+    if mode ~= "quests" then done = true end
     local text
-    if #results == 0 then text = "no quests match" else text = string.format("%d match%s", #results, #results == 1 and "" or "es") end
+    if #results == 0 then text = mode == "quests" and "no quests match" or "nothing matches" else text = string.format("%d match%s", #results, #results == 1 and "" or "es") end
     if #results > ROWS then text = text .. string.format("  (showing %d-%d, scroll for more)", offset + 1, math.min(#results, offset + ROWS)) end
     if not done then text = text .. string.format("  |cff888888(still reading the quest list: %d%%)|r", math.floor(frac * 100)) end
     win.count:SetText(text)
@@ -90,8 +278,13 @@ end
 local function Search()
     if not win then return end
     local q = (win.edit:GetText() or ""):lower():gsub("^%s+", ""):gsub("%s+$", "")
-    local index = addon.QuestIndex()
     results, offset = {}, 0
+    if mode ~= "quests" then
+        results = Find(mode, q)
+        Render()
+        return
+    end
+    local index = addon.QuestIndex()
     if #q >= 2 then
         local lvl = tonumber(q)
         for _, e in ipairs(index) do
@@ -106,6 +299,14 @@ local function Search()
         end)
     end
     Render()
+end
+
+local function SetMode(key)
+    mode = key
+    if not win then return end
+    for _, b in ipairs(win.modes or {}) do b:SetEnabled(b.key ~= mode) end          -- the one in use is greyed
+    win.hint:SetText(mode == "quests" and L("click: point the arrow   shift-click: link") or L("click: point the arrow"))
+    Search()
 end
 
 local function ChatLink(e)
@@ -124,7 +325,17 @@ local function Build()
     bg:SetAllPoints(); bg:SetColorTexture(0.05, 0.05, 0.08, 0.96)
     f.title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
     f.title:SetPoint("TOPLEFT", 14, -12)
-    f.title:SetText(L("Find a quest"))
+    f.title:SetText(L("Find"))
+    f.modes = {}
+    for i, m in ipairs(MODES) do
+        local b = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        b:SetSize(86, 20)
+        b:SetPoint("TOPLEFT", 90 + (i - 1) * 90, -10)
+        b:SetText(L(m.label))
+        b.key = m.key
+        b:SetScript("OnClick", function() SetMode(m.key) end)
+        f.modes[i] = b
+    end
     local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
     close:SetPoint("TOPRIGHT", 2, 2)
     local edit = CreateFrame("EditBox", "ForeverLazy_QuestSearchBox", f, "InputBoxTemplate")
@@ -156,14 +367,16 @@ local function Build()
             if not e then return end
             GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
             GameTooltip:AddLine(e.name, 1, 0.82, 0)
-            for _, l in ipairs(addon.QuestInfoLines(e.id)) do GameTooltip:AddLine(l, 1, 1, 1) end
+            for _, l in ipairs(e.thing and Details(e) or addon.QuestInfoLines(e.id)) do GameTooltip:AddLine(l, 1, 1, 1, e.thing) end
             GameTooltip:Show()
         end)
         r:SetScript("OnLeave", function() GameTooltip:Hide() end)
         r:SetScript("OnClick", function(self)
             local e = self.entry
             if not e then return end
-            if IsShiftKeyDown() then
+            if e.thing then
+                PointAtThing(e)
+            elseif IsShiftKeyDown() then
                 if ChatEdit_InsertLink then ChatEdit_InsertLink(ChatLink(e)) end
             else
                 PointAt(e.id, e.name)
@@ -198,11 +411,12 @@ local function Build()
     return f
 end
 
-function addon.QuestSearchOpen(text)
+function addon.QuestSearchOpen(text, kind)
     win = win or Build()
     win:Show()
     addon.QuestIndex()
-    if text and text ~= "" then win.edit:SetText(text) else Search() end
+    SetMode(kind or "quests")
+    if text and text ~= "" then win.edit:SetText(text); Search() end
     win.edit:SetFocus()
 end
 
@@ -210,7 +424,11 @@ local prev = addon.HandleExtraCommand
 function addon:HandleExtraCommand(cmd, rest)
     local c = (cmd or ""):lower()
     if c == "find" or c == "search" or c == "qfind" then
-        addon.QuestSearchOpen((rest or ""):gsub("^%s+", ""):gsub("%s+$", ""))
+        local text = (rest or ""):gsub("^%s+", ""):gsub("%s+$", "")
+        local word, after = text:match("^(%a+)%s*(.*)$")
+        local kinds = { creature = "npcs", npc = "npcs", mob = "npcs", object = "objects", item = "items" }
+        local kind = word and kinds[word:lower()]
+        addon.QuestSearchOpen(kind and after or text, kind)
         return true
     end
     if prev then return prev(self, cmd, rest) end

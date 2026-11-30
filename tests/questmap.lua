@@ -81,6 +81,29 @@ test("mobs spread over a patch are one big area, with all of them inside its out
     for _, p in ipairs(pts) do assert(Inside(c, p.zx, p.zy), "outside: " .. p.zx .. "," .. p.zy) end
     assert(#c >= 12 and #c <= 90, "corners: " .. #c)
 end)
+test("a bent patch gets a bent area: the empty ground inside the bend is left out, and the shading fits the outline", function()
+    local pts = {}
+    for i = 0, 8 do                                   -- a U: down the left, along the bottom, up the right
+        pts[#pts + 1] = At(0.30, 0.30 + i * 0.03)
+        pts[#pts + 1] = At(0.46, 0.30 + i * 0.03)
+        pts[#pts + 1] = At(0.30 + i * 0.02, 0.54)
+    end
+    local g = Sh.Groups(pts)
+    assert(#g == 1, "areas: " .. #g)
+    local c = Sh.Outline(g[1])
+    for _, p in ipairs(pts) do assert(Inside(c, p.zx, p.zy), "outside: " .. p.zx .. "," .. p.zy) end
+    assert(not Inside(c, 0.38, 0.36), "the middle of the bend is shaded")
+    local flat, whole, filled = {}, 0, 0
+    for i, p in ipairs(c) do flat[i] = { p[1] * 1.5, p[2] } end
+    for i = 1, #flat do local a, b = flat[i], flat[i % #flat + 1]; whole = whole + a[1] * b[2] - b[1] * a[2] end
+    for _, t in ipairs(Sh.Triangulate(flat)) do
+        local a, b, d = flat[t[1]], flat[t[2]], flat[t[3]]
+        local one = (b[1] - a[1]) * (d[2] - a[2]) - (b[2] - a[2]) * (d[1] - a[1])
+        assert(one > -1e-12, "a triangle goes the wrong way round")
+        filled = filled + one
+    end
+    assert(whole > 0 and math.abs(filled - whole) < whole * 0.001, "filled " .. filled .. " of " .. whole)
+end)
 test("two places far apart get an outline each, and a lone stray gets none", function()
     local pts = {}
     for i = 1, 10 do pts[#pts + 1] = At(0.1 + i * 0.005, 0.1); pts[#pts + 1] = At(0.7 + i * 0.005, 0.7) end

@@ -2,7 +2,11 @@
 --   quests in the order of my plan (the one I am on first), then the rest of my log
 --   each with its level colour, XP, live objectives, and what to do when it is finished (turn it in to whom, where)
 --   left-click: do this quest next (the arrow follows)   shift-click: link it in chat   right-click: more
---   a quest item button sits on the quest row
+--   a quest item button sits on the quest row; a timed quest shows the time it has left
+--   sorting (right-click the title, or /lazy tracker sort plan|zone|level|ready|new): my plan (the usual), by zone, by level,
+--   closest to done, or newest first
+--   tracked achievements and tracked profession recipes (what I track in the game's own windows) can be listed under the
+--   quests: each off until ticked (options, Quest tracker). Left-click opens it, right-click for more
 -- Options: use it (and hide WoW's tracker), no background, text size (A- / A+), drag the corner to resize.
 -- Questie's tracker is another addon: turn it off in Questie's own options.
 --   /lazy tracker [on|off]
@@ -109,6 +113,275 @@ local function LevelColour(level)
     end
     return "|cffffffff"
 end
+
+--------------------------------------------------------------------------------
+-- Timed quests
+--------------------------------------------------------------------------------
+-- seconds left on every timed quest: { [id] = seconds }
+local function Timers()
+    local out = {}
+    if C_QuestLog and C_QuestLog.GetQuestTimers then
+        local ok, list = pcall(C_QuestLog.GetQuestTimers)
+        if ok and type(list) == "table" then
+            for _, t in ipairs(list) do
+                if type(t) == "table" and t.questID and tonumber(t.questTimer) then out[t.questID] = tonumber(t.questTimer) end
+            end
+            return out
+        end
+    end
+    if C_QuestLog and C_QuestLog.GetTimeAllowed and api.ReadQuestLog then
+        for _, q in ipairs(api.ReadQuestLog()) do
+            local ok, total, gone = pcall(C_QuestLog.GetTimeAllowed, q.id)
+            if ok and tonumber(total) and tonumber(gone) and total > 0 then out[q.id] = math.max(0, total - gone) end
+        end
+    end
+    return out
+end
+
+local function TimerLine(seconds)
+    seconds = math.max(0, math.floor(seconds))
+    local clock = seconds >= 3600 and string.format("%d:%02d:%02d", math.floor(seconds / 3600), math.floor(seconds / 60) % 60, seconds % 60)
+        or string.format("%d:%02d", math.floor(seconds / 60), seconds % 60)
+    -- red in the last minute
+    return (seconds < 60 and "|cffff4040" or "|cff80d8ff") .. "Time left: " .. clock .. "|r"
+end
+
+--------------------------------------------------------------------------------
+-- Sorting
+--------------------------------------------------------------------------------
+local SORTS = {
+    { key = "plan",  label = "My plan" },
+    { key = "zone",  label = "By zone", flat = false },
+    { key = "level", label = "By level",       flat = true },
+    { key = "ready", label = "Closest to done", flat = true },
+    { key = "new",   label = "Newest first",   flat = true },
+}
+local function SortInfo(key)
+    for _, s in ipairs(SORTS) do if s.key == key then return s end end
+    return SORTS[1]
+end
+
+-- when each quest was picked up, for "newest first". Kept for each character; quests from before this are listed after
+local function Accepted()
+    local db = DB()
+    if not db then return {} end
+    local who = (UnitName and UnitName("player") or "?") .. "-" .. (GetRealmName and GetRealmName() or "?")
+    db.trackerAccepted = db.trackerAccepted or {}
+    db.trackerAccepted[who] = db.trackerAccepted[who] or {}
+    return db.trackerAccepted[who]
+end
+
+-- how far along a quest is, 0 to 1
+local function Progress(q)
+    if q.complete then return 1 end
+    if not (C_QuestLog and C_QuestLog.GetQuestObjectives) then return 0 end
+    local ok, objs = pcall(C_QuestLog.GetQuestObjectives, q.id)
+    if not (ok and type(objs) == "table") or #objs == 0 then return 0 end
+    local sum = 0
+    for _, o in ipairs(objs) do
+        local have, need = tonumber(o.numFulfilled), tonumber(o.numRequired)
+        if o.finished then sum = sum + 1
+        elseif have and need and need > 0 then sum = sum + math.min(1, have / need) end
+    end
+    -- finished objectives are not the same as ready to hand in, which comes first
+    return math.min(0.999, sum / #objs)
+end
+
+-- the list (already in plan order) as the groups to show, each under its own heading: { { zone = heading, quests = {} } }
+--   progress(q) -> 0..1      accepted = { [id] = when }
+local function Group(list, mode, here, progress, accepted)
+    local info = SortInfo(mode)
+    local order = {}
+    for i, e in ipairs(list) do order[i] = { e = e, i = i } end
+    local function By(value)
+        table.sort(order, function(a, b)
+            local x, y = value(a.e), value(b.e)
+            if x ~= y then return x < y end
+            return a.i < b.i                                   -- equals stay in plan order
+        end)
+    end
+    if info.key == "level" or info.key == "zone" then By(function(e) return e.q.level or 0 end)
+    elseif info.key == "ready" then
+        local done = {}
+        for _, e in ipairs(list) do done[e] = progress(e.q) end
+        By(function(e) return -done[e] end)
+    elseif info.key == "new" then By(function(e) return -(accepted[e.q.id] or 0) end) end
+    local groups, byZone = {}, {}
+    for _, o in ipairs(order) do
+        local z = info.flat and info.label or o.e.q.zone or "Other"
+        local g = byZone[z]
+        if not g then g = { zone = z, quests = {} }; byZone[z] = g; groups[#groups + 1] = g end
+        g.quests[#g.quests + 1] = o.e
+    end
+    if info.key == "zone" then table.sort(groups, function(a, b) return a.zone < b.zone end) end
+    -- my zone first
+    for i, g in ipairs(groups) do
+        if g.zone == here and i > 1 then table.remove(groups, i); table.insert(groups, 1, g); break end
+    end
+    return groups
+end
+addon.TrackerRules = { Group = Group, Timers = Timers, TimerLine = TimerLine, Progress = Progress, SORTS = SORTS }   -- tests
+
+function addon.TrackerSortLabel() return SortInfo(DB() and DB().trackerSort).label end
+function addon.TrackerSortSet(key)
+    local db = DB()
+    if not db then return end
+    key = SortInfo(key).key
+    db.trackerSort = key ~= "plan" and key or nil
+    dirty = true
+end
+function addon.TrackerSortMenu()
+    if not addon.ShowMenu then return end
+    local items, now = {}, SortInfo(DB() and DB().trackerSort).key
+    for _, s in ipairs(SORTS) do
+        items[#items + 1] = { text = (s.key == now and "|cff55ff55> |r" or "   ") .. s.label, fn = function() addon.TrackerSortSet(s.key) end }
+    end
+    addon.ShowMenu(items, "Sort the quests")
+end
+
+--------------------------------------------------------------------------------
+-- Achievements and recipes I track in the game's own windows. Each client has these in its own place, so every call is
+-- looked for first; what the client lacks simply shows nothing
+--------------------------------------------------------------------------------
+local MAX_CRITERIA, MAX_EXTRA = 6, 10
+
+local function ContentTracking()
+    return C_ContentTracking and C_ContentTracking.GetTrackedIDs and Enum and Enum.ContentTrackingType and C_ContentTracking or nil
+end
+
+local function AchievementsSupported()
+    return GetAchievementInfo ~= nil and (ContentTracking() ~= nil or GetTrackedAchievements ~= nil)
+end
+
+-- { { kind = "achievement", id =, name =, lines = { text, ... } }, ... }
+local function Achievements()
+    local out = {}
+    if not AchievementsSupported() then return out end
+    local ids
+    local ct = ContentTracking()
+    if ct then
+        local ok, list = pcall(ct.GetTrackedIDs, Enum.ContentTrackingType.Achievement)
+        ids = ok and list or nil
+    end
+    if not ids and GetTrackedAchievements then ids = { GetTrackedAchievements() } end
+    for _, id in ipairs(ids or {}) do
+        if #out >= MAX_EXTRA then break end
+        local ok, _, name, _, completed, _, _, _, description = pcall(GetAchievementInfo, id)
+        if ok and name then
+            local open, done = {}, 0
+            local count = GetAchievementNumCriteria and GetAchievementNumCriteria(id) or 0
+            for i = 1, count do
+                local okC, text, _, finished, have, need = pcall(GetAchievementCriteriaInfo, id, i)
+                if okC then
+                    if finished then done = done + 1
+                    else
+                        local counted = tonumber(need) and need > 1 and string.format(": %d/%d", tonumber(have) or 0, need) or ""
+                        local words = (text and text ~= "") and text or description or "Progress"
+                        open[#open + 1] = "- " .. words .. counted
+                    end
+                end
+            end
+            local lines = {}
+            for i = 1, math.min(MAX_CRITERIA, #open) do lines[#lines + 1] = open[i] end
+            if #open > MAX_CRITERIA then lines[#lines + 1] = "+" .. (#open - MAX_CRITERIA) .. " more" end
+            if count > 1 and done > 0 then lines[#lines + 1] = "|cff55ff55" .. done .. " of " .. count .. " done|r" end
+            if #lines == 0 and description and description ~= "" then lines[1] = "- " .. description end
+            if completed then lines = { "|cff55ff55Done|r" } end
+            out[#out + 1] = { kind = "achievement", id = id, name = name, lines = lines }
+        end
+    end
+    return out
+end
+
+local function RecipesSupported()
+    return C_TradeSkillUI ~= nil and C_TradeSkillUI.GetRecipesTracked ~= nil and C_TradeSkillUI.GetRecipeSchematic ~= nil
+end
+
+-- how many of any of these items I can craft with
+local function Have(reagents)
+    local n = 0
+    for _, r in ipairs(reagents) do
+        if r.itemID then
+            if ItemUtil and ItemUtil.GetCraftingReagentCount then n = n + (ItemUtil.GetCraftingReagentCount(r.itemID) or 0)
+            elseif GetItemCount then n = n + (GetItemCount(r.itemID, true) or 0) end
+        end
+    end
+    return n
+end
+
+local function Recipes()
+    local out = {}
+    if not RecipesSupported() then return out end
+    local ok, ids = pcall(C_TradeSkillUI.GetRecipesTracked, false)
+    for _, id in ipairs(ok and ids or {}) do
+        if #out >= MAX_EXTRA then break end
+        local okS, s = pcall(C_TradeSkillUI.GetRecipeSchematic, id, false)
+        if okS and s and s.name then
+            local lines, ready = {}, true
+            for _, slot in ipairs(s.reagentSlotSchematics or {}) do
+                local first = slot.reagents and slot.reagents[1]
+                local need = tonumber(slot.quantityRequired) or 0
+                if slot.required ~= false and first and need > 0 then
+                    local name, have
+                    if first.itemID then
+                        name = (C_Item and C_Item.GetItemNameByID and C_Item.GetItemNameByID(first.itemID)) or (GetItemInfo and GetItemInfo(first.itemID))
+                        if not name and C_Item and C_Item.RequestLoadItemDataByID then C_Item.RequestLoadItemDataByID(first.itemID) end
+                        have = Have(slot.reagents)
+                    elseif first.currencyID and C_CurrencyInfo and C_CurrencyInfo.GetCurrencyInfo then
+                        local c = C_CurrencyInfo.GetCurrencyInfo(first.currencyID)
+                        name, have = c and c.name, c and c.quantity or 0
+                    end
+                    if have then
+                        if have < need then ready = false end
+                        lines[#lines + 1] = string.format("%s- %s: %d/%d|r", have >= need and "|cff55ff55" or "|cffffffff", name or "...", have, need)
+                    end
+                end
+            end
+            if ready and #lines > 0 then table.insert(lines, 1, "|cff55ff55I have everything for one|r") end
+            out[#out + 1] = { kind = "recipe", id = id, name = s.name, lines = lines }
+        end
+    end
+    return out
+end
+
+-- the sections to show under the quests: { { zone = heading, entries = {} }, ... }
+local function Extras()
+    local db, out = DB(), {}
+    if db and db.trackerAchievements == true then
+        local list = Achievements()
+        if #list > 0 then out[#out + 1] = { zone = "Achievements", entries = list } end
+    end
+    if db and db.trackerRecipes == true then
+        local list = Recipes()
+        if #list > 0 then out[#out + 1] = { zone = "Recipes", entries = list } end
+    end
+    return out
+end
+
+local function ExtraOpen(e)
+    if e.kind == "achievement" then
+        if InCombatLockdown and InCombatLockdown() then return end
+        if not AchievementFrame and AchievementFrame_LoadUI then pcall(AchievementFrame_LoadUI) end
+        if OpenAchievementFrameToAchievement then pcall(OpenAchievementFrameToAchievement, e.id) end
+    elseif C_TradeSkillUI and C_TradeSkillUI.OpenRecipe then
+        pcall(C_TradeSkillUI.OpenRecipe, e.id)
+    end
+end
+
+local function ExtraStop(e)
+    if e.kind == "achievement" then
+        local ct = ContentTracking()
+        if ct and ct.StopTracking then
+            pcall(ct.StopTracking, Enum.ContentTrackingType.Achievement, e.id, Enum.ContentTrackingStopType and Enum.ContentTrackingStopType.Manual)
+        elseif RemoveTrackedAchievement then pcall(RemoveTrackedAchievement, e.id) end
+    elseif C_TradeSkillUI and C_TradeSkillUI.SetRecipeTracked then
+        pcall(C_TradeSkillUI.SetRecipeTracked, e.id, false, false)
+    end
+    dirty = true
+end
+
+addon.TrackerExtras = { Achievements = Achievements, Recipes = Recipes, Sections = Extras, Stop = ExtraStop,
+    AchievementsSupported = AchievementsSupported, RecipesSupported = RecipesSupported }                -- tests
 
 -- title text and body text of one quest
 local function Describe(e, first)
@@ -277,7 +550,10 @@ local function ApplyLook()
         local font, size = fs:GetFont()
         if font then fs:SetFont(font, size, flags) end
     end
-    for _, r in ipairs(rows) do
+    local lines = {}
+    for _, r in ipairs(rows) do lines[#lines + 1] = r end
+    for _, r in pairs(win.extraRows or {}) do lines[#lines + 1] = r end
+    for _, r in ipairs(lines) do
         for _, fs in ipairs({ r.title, r.body }) do
             local font, size = fs:GetFont()
             if font then fs:SetFont(font, size, flags) end
@@ -388,6 +664,7 @@ local function Build()
                     { text = (db.trackerCollapsed and "Restore the tracker" or "Minimize the tracker"), fn = function() db.trackerCollapsed = not db.trackerCollapsed; dirty = true; if addon.RefreshOptions then addon.RefreshOptions() end end },
                     { text = (db.trackerNoBg and "Show the background" or "No background"), fn = function() db.trackerNoBg = not db.trackerNoBg; ApplyLook(); if addon.RefreshOptions then addon.RefreshOptions() end end },
                     { text = (db.trackerCompact and "Show every quest's objectives" or "Compact: objectives only for the quest I am on"), fn = function() db.trackerCompact = not db.trackerCompact; dirty = true; if addon.RefreshOptions then addon.RefreshOptions() end end },
+                    { text = "Sort: " .. addon.TrackerSortLabel() .. " (change...)", fn = function() addon.TrackerSortMenu() end },
                     { text = "Hide WoW's own tracker: " .. ((db.trackerHideBlizzard ~= false) and "on" or "off"), fn = function() addon.TrackerSet(true, db.trackerHideBlizzard == false) end },
                     { text = "Size and place back to the default", fn = function() addon:HandleExtraCommand("tracker", "reset") end },
                     { text = "Switch this tracker off", fn = function() addon.TrackerSet(false) end },
@@ -508,6 +785,41 @@ local function Header(i)
     return h
 end
 
+-- rows for achievements and recipes: plain buttons, apart from the quests' rows
+local extraRows = {}
+local function ExtraRow(i)
+    local r = extraRows[i]
+    if r then return r end
+    r = CreateFrame("Button", nil, win.content)
+    r:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    r:RegisterForDrag("LeftButton")
+    r:SetScript("OnDragStart", function() if not DB().locked then win:StartMoving() end end)
+    r:SetScript("OnDragStop", function() local h = win:GetScript("OnDragStop"); if h then h(win) end end)
+    r.title = r:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    r.title:SetJustifyH("LEFT")
+    r.title:SetPoint("TOPLEFT", 0, 0)
+    r.body = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    r.body:SetJustifyH("LEFT"); r.body:SetJustifyV("TOP")
+    local hl = r:CreateTexture(nil, "HIGHLIGHT")
+    hl:SetAllPoints(); hl:SetColorTexture(1, 1, 1, 0.06)
+    r:SetScript("OnClick", function(self, button)
+        local e = self.entry
+        if not e then return end
+        if button == "RightButton" then
+            if addon.ShowMenu then
+                addon.ShowMenu({ { text = "Open", fn = function() ExtraOpen(e) end },
+                                 { text = "Stop tracking it", fn = function() ExtraStop(e) end } }, e.name)
+            end
+        else
+            ExtraOpen(e)
+        end
+    end)
+    r:Hide()
+    extraRows[i] = r
+    win.extraRows = extraRows
+    return r
+end
+
 local function Layout()
     local db = DB()
     if not (db and win) then return end
@@ -528,22 +840,18 @@ local function Layout()
     end
     win.empty:SetWidth(width)
     if #list == 0 then win.empty:SetText(EmptyText(hidden or 0, inDungeon)) end
-    win.empty:SetShown(#list == 0 and not db.trackerCollapsed)
+    local extras = Extras()
+    win.empty:SetShown(#list == 0 and #extras == 0 and not db.trackerCollapsed)
 
-    -- by zone: the zone I am in first, then the others in the order their quests come
+    -- usually by zone, the zone I am in first, then the others in the order their quests come; or as I asked to sort them
     local here = GetRealZoneText and GetRealZoneText() or ""
-    local groups, byZone = {}, {}
     local curId
     for _, e in ipairs(list) do
-        if e.inPlan and not curId then curId = e.q.id end
-        local z = e.q.zone or "Other"
-        local g = byZone[z]
-        if not g then g = { zone = z, quests = {} }; byZone[z] = g; groups[#groups + 1] = g end
-        g.quests[#g.quests + 1] = e
+        if e.inPlan then curId = e.q.id; break end
     end
-    for i, g in ipairs(groups) do
-        if g.zone == here and i > 1 then table.remove(groups, i); table.insert(groups, 1, g); break end
-    end
+    local groups = Group(list, db.trackerSort, here, Progress, Accepted())
+    local timers = Timers()
+    win.timed = next(timers) ~= nil                      -- then the clock has to tick every second
 
     -- who sits in which row, in the order they are shown: only reassigned out of combat (the item buttons are secure)
     if not inCombat then
@@ -573,6 +881,9 @@ local function Layout()
                     local head, body = Describe(e, cur)
                     -- compact: only the quest I am on shows its objectives; the others are one line (finished ones keep their line)
                     if db.trackerCompact and not cur and not e.q.complete then body = "" end
+                    -- the clock shows whatever else is folded away
+                    local left = timers[e.q.id]
+                    if left then body = TimerLine(left) .. (body ~= "" and ("\n" .. body) or "") end
                     desc[i] = { e = e, head = head, body = body, cur = cur }
                 end
             end
@@ -597,6 +908,16 @@ local function Layout()
             win.mT:SetText("[-] " .. g.zone .. " (" .. #g.quests .. ")")
             need = math.max(need, win.mT:GetStringWidth())
         end
+        for _, section in ipairs(extras) do
+            if not off[section.zone] then
+                for _, e in ipairs(section.entries) do
+                    win.mT:SetText(e.name)
+                    need = math.max(need, win.mT:GetStringWidth() + 8)
+                    win.mB:SetText(table.concat(e.lines, "\n"))
+                    need = math.max(need, win.mB:GetStringWidth() + 18)
+                end
+            end
+        end
         win.mT:SetText(win.title:GetText() or "")
         local maxW = math.min(460, UIParent:GetWidth() * 0.4 / math.max(0.5, win:GetScale()))
         win:SetWidth(math.max(170, math.min(maxW, need + 24)))
@@ -612,6 +933,7 @@ local function Layout()
         end
     end
     for _, h in pairs(headers) do h:Hide() end
+    for _, r in pairs(extraRows) do r:Hide(); r.entry = nil end
 
     local y, hdrIndex = 0, 0
     if not db.trackerCollapsed then
@@ -658,6 +980,37 @@ local function Layout()
                         end
                         y = y + rh
                     end
+                end
+            end
+        end
+    end
+    if not db.trackerCollapsed then
+        local used = 0
+        for _, section in ipairs(extras) do
+            hdrIndex = hdrIndex + 1
+            local h = Header(hdrIndex)
+            h.zone = section.zone
+            h:ClearAllPoints(); h:SetPoint("TOPLEFT", win.content, "TOPLEFT", 0, -y); h:SetSize(width, 18)
+            h.text:SetText(string.format("%s |cffffd100%s|r |cffaaaaaa(%d)|r", off[section.zone] and "|cffffd100[+]|r" or "|cffffd100[-]|r",
+                section.zone, #section.entries))
+            h:Show()
+            y = y + 20
+            if not off[section.zone] then
+                for _, e in ipairs(section.entries) do
+                    used = used + 1
+                    local r = ExtraRow(used)
+                    r.entry = e
+                    local body = table.concat(e.lines, "\n")
+                    r.title:SetWidth(width - 8); r.title:SetText("|cffffffff" .. e.name .. "|r")
+                    r.body:ClearAllPoints()
+                    r.body:SetPoint("TOPLEFT", r, "TOPLEFT", 18, -(r.title:GetStringHeight() + 2))
+                    r.body:SetWidth(width - 18); r.body:SetText(body)
+                    local rh = r.title:GetStringHeight() + (body == "" and 6 or (2 + r.body:GetStringHeight() + 8))
+                    r:ClearAllPoints()
+                    r:SetPoint("TOPLEFT", win.content, "TOPLEFT", 8, -y)
+                    r:SetSize(width - 8, rh)
+                    r:Show()
+                    y = y + rh
                 end
             end
         end
@@ -737,9 +1090,21 @@ for _, e in ipairs({ "PLAYER_LOGIN", "PLAYER_ENTERING_WORLD", "QUEST_LOG_UPDATE"
                      "UNIT_QUEST_LOG_CHANGED", "QUEST_WATCH_UPDATE", "BAG_UPDATE_DELAYED", "PLAYER_REGEN_ENABLED", "PLAYER_REGEN_DISABLED" }) do
     pcall(ev.RegisterEvent, ev, e)
 end
-ev:SetScript("OnEvent", function(_, event)
+-- what I track in the game's windows, and what I carry for a recipe (a client without one of these events says no, which is fine)
+for _, e in ipairs({ "CONTENT_TRACKING_UPDATE", "TRACKED_ACHIEVEMENT_UPDATE", "TRACKED_ACHIEVEMENT_LIST_CHANGED", "CRITERIA_UPDATE",
+                     "ACHIEVEMENT_EARNED", "TRACKED_RECIPE_UPDATE", "ITEM_DATA_LOAD_RESULT" }) do
+    pcall(ev.RegisterEvent, ev, e)
+end
+ev:SetScript("OnEvent", function(_, event, a, b)
     local db = DB()
     if not db then return end
+    -- when each quest was picked up (the quest id comes first, or second on older clients)
+    if event == "QUEST_ACCEPTED" then
+        local id = b or a
+        if id and time then Accepted()[id] = time() end
+    elseif (event == "QUEST_TURNED_IN" or event == "QUEST_REMOVED") and a then
+        Accepted()[a] = nil
+    end
     if event == "PLAYER_REGEN_DISABLED" then
         -- out of the way in a fight (the window is a plain frame, so hiding it is allowed in combat)
         if db.trackerOn and db.trackerHideCombat ~= false and win and win:IsShown() then win:Hide(); win.hiddenByCombat = true end
@@ -770,7 +1135,7 @@ tick:SetScript("OnUpdate", function(_, dt)
     local db = DB()
     if not (db and db.trackerOn and win and win:IsShown()) then return end
     -- changes show within a third of a second; the plan changes quietly, so look every couple of seconds too
-    if (dirty and acc > 0.3) or acc > 2 then
+    if (dirty and acc > 0.3) or acc > 2 or (win.timed and acc >= 1) then
         acc = 0
         dirty = false
         if dirtyAfterCombat and not (InCombatLockdown and InCombatLockdown()) then dirtyAfterCombat = false end
@@ -792,6 +1157,14 @@ function addon:HandleExtraCommand(cmd, rest)
         local a = (rest or ""):lower():gsub("^%s+", ""):gsub("%s+$", "")
         if a == "on" then addon.TrackerSet(true)
         elseif a == "off" then addon.TrackerSet(false)
+        elseif a:match("^sort") then
+            local key = a:match("^sort%s+(%a+)$")
+            if key and SortInfo(key).key == key then
+                addon.TrackerSortSet(key)
+                Print(L("tracker sorting: ") .. addon.TrackerSortLabel())
+            else
+                Print(L("tracker sorting: ") .. addon.TrackerSortLabel() .. L("   (/lazy tracker sort plan, zone, level, ready or new)"))
+            end
         elseif a == "min" or a == "minimize" or a == "mini" then
             DB().trackerCollapsed = not DB().trackerCollapsed
             dirty = true

@@ -228,11 +228,26 @@ function data.ComputeAvailable()
     return out
 end
 
+-- the quests only my level rules out because they are too low for me (grey): the map can show them too, if I ask for it.
+-- The level is the last rule looked at, so everything else about these is fine
+local low, lowAt, lowKey = nil, 0, nil
+function data.ComputeLowLevel()
+    local key = (UnitLevel and UnitLevel("player") or 0)
+    if low and lowKey == key and GetTime() - lowAt < 30 then return low end
+    Refresh(); meAt = GetTime()
+    local out = {}
+    for id in pairs(DS.quests) do
+        if not Active(id) and data.WhyNot(id) == "too low (grey)" then out[id] = true end
+    end
+    low, lowAt, lowKey = out, GetTime(), key
+    return out
+end
+
 local inval = CreateFrame("Frame")
 for _, e in ipairs({ "QUEST_TURNED_IN", "QUEST_ACCEPTED", "QUEST_REMOVED", "PLAYER_LEVEL_UP", "SKILL_LINES_CHANGED", "UPDATE_FACTION" }) do
     pcall(inval.RegisterEvent, inval, e)
 end
-inval:SetScript("OnEvent", function() cache = nil end)
+inval:SetScript("OnEvent", function() cache, low = nil, nil end)
 
 --------------------------------------------------------------------------------
 -- Against the source's own list

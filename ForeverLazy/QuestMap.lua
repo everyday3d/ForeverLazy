@@ -6,6 +6,7 @@
 -- Mobs get no pins of their own. Hover a pin, or anywhere in an area, for the quest and what is left. Finished objectives
 -- are not drawn. Own pins, separate from the route and arrow pins.
 --   /lazy questmap on|off   everything      /lazy questmap objectives|areas|givers on|off
+--   /lazy questmap blizzard on|off          the game's own quest markers and icons (off until ticked)
 local ADDON, ns = ...
 local L = ns.L
 local addon = ns.addon
@@ -32,8 +33,76 @@ local TEX = {
     give = "Interface\\GossipFrame\\AvailableQuestIcon",
     turnin = "Interface\\GossipFrame\\ActiveQuestIcon",
 }
+-- What kind of quest a ! or ? is for. The ordinary ones keep the game's yellow; the others are the same mark in another colour.
+-- rank: where two kinds share a spot, the one with the lower number gives the pin its look
+local FLAVORS = {
+    event  = { colour = { 0.90, 0.50, 1.00 }, rank = 2, give = "Event quest to pick up", turnin = "Event quest ready to hand in" },
+    pvp    = { colour = { 1.00, 0.35, 0.28 }, rank = 3, give = "PvP quest to pick up", turnin = "PvP quest ready to hand in" },
+    again  = { colour = { 0.35, 0.70, 1.00 }, rank = 4, give = "Repeatable quest to pick up", turnin = "Repeatable quest ready to hand in" },
+    low    = { colour = { 0.70, 0.70, 0.70 }, rank = 5, give = "Low-level quest to pick up", turnin = "Ready to hand in" },
+}
+-- the data's quest categories that are world events (Hallow's End, Darkmoon Faire, the festivals ...)
+local EVENT_SORT = {}
+for _, v in ipairs({ -21, -22, -364, -366, -369, -370, -374, -375, -376, -378, -402, -404 }) do EVENT_SORT[v] = true end
+local PVP_TAG = 41
+
+local function Flavor(id)
+    local sort = data.Field("quests", id, "zoneOrSort")
+    if sort and EVENT_SORT[sort] then return "event" end
+    if DS and DS.tags and DS.tags[id] == PVP_TAG then return "pvp" end
+    local special = tonumber(data.Field("quests", id, "specialFlags")) or 0
+    local flags = tonumber(data.Field("quests", id, "questFlags")) or 0
+    -- repeatable, daily (4096) or weekly (32768)
+    if special % 2 == 1 or flags % 8192 >= 4096 or flags % 65536 >= 32768 then return "again" end
+    return nil
+end
+addon.QuestMapFlavor = Flavor                                                    -- for the offline tests
+
+-- "Blizzard's quest markers and icons": the game draws where my objectives are (its own quest areas and numbered markers, the
+-- questPOI setting), so my areas and ground dots stay away, and the ! and ? are the game's own pictures: no colours of mine,
+-- except grey for a quest too low for me. Quest givers, hand-ins and walking lines are still mine.
+local function Blizzard()
+    local db = DB()
+    return db ~= nil and db.questMapBlizzard == true
+end
+local BLIZZ_TEX = { again = { give = "Interface\\GossipFrame\\DailyQuestIcon", turnin = "Interface\\GossipFrame\\DailyActiveQuestIcon" } }
+
+-- which picture a ! or ? gets, and the flavour to colour it by (nil = leave the picture as it is)
+local function Picture(kind, flavor)
+    if not Blizzard() then return TEX[kind], flavor end
+    local own = flavor and BLIZZ_TEX[flavor]
+    return own and own[kind] or TEX[kind], flavor == "low" and flavor or nil
+end
+addon.QuestMapPicture = function(kind, flavor) return Picture(kind, flavor) end      -- for the offline tests
+
+-- the game's own setting. What it was before I changed it is remembered, and put back when the option is unticked
+local function SetPOI(value)
+    if not (SetCVar and GetCVar) then return end
+    local ok, now = pcall(GetCVar, "questPOI")
+    if ok and now ~= value then pcall(SetCVar, "questPOI", value) end
+end
+function addon.QuestMapBlizzardApply()
+    if Blizzard() then SetPOI("1") end
+end
+function addon.QuestMapBlizzardSet(on)
+    local db = DB()
+    if not db then return end
+    if on and not Blizzard() then
+        local ok, before
+        if GetCVar then ok, before = pcall(GetCVar, "questPOI") end
+        db.questPOIBefore = ok and before or nil
+        db.questMapBlizzard = true
+        SetPOI("1")
+    elseif not on and Blizzard() then
+        db.questMapBlizzard = nil
+        if db.questPOIBefore then SetPOI(db.questPOIBefore) end
+        db.questPOIBefore = nil
+    end
+    if addon.QuestMapRefresh then addon.QuestMapRefresh() end
+end
+
 local MAX_WORLD, MAX_MINI = 600, 70
-local MAX_AREAS = 40                                     -- the most outlines drawn at once
+local MAX_AREAS = 60                                     -- the most outlines drawn at once
 -- the most spots taken for one objective in one zone. Mob spots only shape an outline, so they all count; things on the
 -- ground are each a place to click
 local PER_ZONE, PER_ZONE_OBJECT = 600, 150
@@ -97,8 +166,12 @@ end
 
 -- how a pin looks: a ground object is a small green dot with a dark edge, everything else is an icon. Frames are reused, so
 -- everything one look sets is set again by the other
-local function Style(f, kind)
+local function Style(f, kind, flavor)
     f.tex:ClearAllPoints()
+    local picture
+    if kind ~= "object" then picture, flavor = Picture(kind, flavor) end
+    local look = flavor and FLAVORS[flavor]
+    if f.tex.SetDesaturated then f.tex:SetDesaturated(look ~= nil) end       -- grey first, so the colour comes out true
     if kind == "object" then
         if not f.ring then
             f.ring = f:CreateTexture(nil, "ARTWORK")
@@ -113,8 +186,9 @@ local function Style(f, kind)
     else
         if f.ring then f.ring:Hide() end
         f.tex:SetAllPoints()
-        f.tex:SetTexture(TEX[kind])
-        f.tex:SetVertexColor(1, 1, 1, 1)
+        f.tex:SetTexture(picture)
+        if look then f.tex:SetVertexColor(look.colour[1], look.colour[2], look.colour[3], 1)
+        else f.tex:SetVertexColor(1, 1, 1, 1) end
     end
     f.tex:SetAlpha(1)
 end
@@ -122,8 +196,10 @@ end
 -- the outlines on the world map. Each corner is its own small frame placed by the map, and a line runs from each corner to
 -- the next, so the outline stays right however the map is zoomed or stitched. Hovering a corner or near it shows the quest
 local cornerFrames = {}
-local function CornerFrame(i)
-    local f = cornerFrames[i]
+local walkFrames = {}                           -- the points of the walking lines, joined the same way (but not closed)
+local function CornerFrame(i, pool)
+    pool = pool or cornerFrames
+    local f = pool[i]
     if f then return f end
     f = CreateFrame("Frame", nil, UIParent)
     f:SetSize(18, 18)
@@ -136,12 +212,12 @@ local function CornerFrame(i)
     f:SetScript("OnLeave", function() GameTooltip:Hide() end)
     f:SetScript("OnMouseUp", function(self, button) if button == "LeftButton" then pcall(PointArrowAt, self) end end)
     f:Hide()
-    cornerFrames[i] = f
+    pool[i] = f
     return f
 end
 
 -- The shading. WoW has no way to fill a shape, but a texture's four corners can be moved, which makes it a triangle, and
--- triangles from the middle of an area to each of its sides fill it
+-- the area is filled with the triangles it can be cut into
 -- colours that are easy to tell apart, blue first
 local PALETTE = {
     { 0.20, 0.55, 1.00 },    -- blue
@@ -234,7 +310,7 @@ local function FillWorld()
             end
             local lowest
             for _, corners in ipairs(worldShapes) do
-                local at, mx, my = {}, 0, 0
+                local at = {}
                 corners.poly = nil
                 for i, f in ipairs(corners) do
                     local x, y
@@ -242,19 +318,17 @@ local function FillWorld()
                     if not x then at = nil; break end
                     local k = f:GetEffectiveScale() / scale
                     at[i] = { x * k - left, y * k - top }
-                    mx, my = mx + at[i][1], my + at[i][2]
                     local level = f:GetFrameLevel()
                     lowest = lowest and math.min(lowest, level) or level
                 end
                 if at and #at >= 3 then
                     corners.poly = at
-                    mx, my = mx / #at, my / #at
-                    for i = 1, #at do
-                        local a, b = at[i], at[i % #at + 1]
+                    for _, tri in ipairs(corners.tris or {}) do
+                        local a, b, c = at[tri[1]], at[tri[2]], at[tri[3]]
                         local t = FillTexture(worldFill, used + 1, fillFrame, corners.colour, FILL_ALPHA)
                         if not t then break end
                         used = used + 1
-                        Triangle(t, fillFrame, "TOPLEFT", mx, my, a[1], a[2], b[1], b[2])
+                        Triangle(t, fillFrame, "TOPLEFT", a[1], a[2], b[1], b[2], c[1], c[2])
                     end
                 end
             end
@@ -267,11 +341,13 @@ end
 
 -- a line is only shown when the map has placed both of its ends; the shading follows
 local function ShowOutlines()
-    for _, f in ipairs(cornerFrames) do
-        local to = f.to
-        local both = to ~= nil and f:IsShown() and to:IsShown() and true or false
-        if f.line then f.line:SetShown(both) end
-        if f.shadow then f.shadow:SetShown(both) end
+    for _, pool in ipairs({ cornerFrames, walkFrames }) do
+        for _, f in ipairs(pool) do
+            local to = f.to
+            local both = to ~= nil and f:IsShown() and to:IsShown() and true or false
+            if f.line then f.line:SetShown(both) end
+            if f.shadow then f.shadow:SetShown(both) end
+        end
     end
     pcall(FillWorld)
 end
@@ -279,92 +355,235 @@ end
 -- The shape of an outline
 --------------------------------------------------------------------------------
 local ASPECT = 1.5          -- a zone map is half as wide again as it is tall: distances are measured in map heights
-local JOIN = 0.07           -- the grid used to decide what belongs together: spots up to two squares apart are one area
-local PAD = 0.025           -- room between the outermost mobs and the line
-local STEP = 0.05           -- a long side gets more corners, so it can be hovered along its length
+local PAD = 0.027           -- about how far the line runs outside a lone mob
+local REACH = 0.048         -- how far a spot's pull reaches: neighbours melt into one rounded blob
+local LINK = 0.065          -- spots this near each other (or through others) are one area; farther apart they get their own
+local GRID = PAD / 3        -- how finely the blob is traced
+local SPACING = 0.016       -- distance between corners of the outline (a long side can be hovered along its length)
+local MIN_CORNERS, MAX_CORNERS = 14, 140       -- a big winding area needs many to stay round
 
--- spots in one zone, put into groups that are close together. Generous on purpose: one big area, not many small ones
+-- spots in one zone, put into groups that are close together: each group becomes one blob that hugs where its spots are
 local function Groups(points)
-    local squares, order = {}, {}
-    for _, p in ipairs(points) do
-        local gx, gy = math.floor(p.zx * ASPECT / JOIN), math.floor(p.zy / JOIN)
-        local key = gx .. ":" .. gy
-        local sq = squares[key]
-        if not sq then sq = { gx = gx, gy = gy }; squares[key] = sq; order[#order + 1] = sq end
-        sq[#sq + 1] = p
+    local cells, root = {}, {}
+    local function Find(i)
+        while root[i] ~= i do root[i] = root[root[i]]; i = root[i] end
+        return i
     end
-    local groups = {}
-    for _, first in ipairs(order) do
-        if not first.done then
-            first.done = true
-            local group, todo = {}, { first }
-            while #todo > 0 do
-                local sq = table.remove(todo)
-                for _, p in ipairs(sq) do group[#group + 1] = p end
-                for dx = -2, 2 do
-                    for dy = -2, 2 do
-                        local near = squares[(sq.gx + dx) .. ":" .. (sq.gy + dy)]
-                        if near and not near.done then near.done = true; todo[#todo + 1] = near end
+    for i, p in ipairs(points) do
+        root[i] = i
+        local x, y = p.zx * ASPECT, p.zy
+        local gx, gy = math.floor(x / LINK), math.floor(y / LINK)
+        for dx = -1, 1 do
+            for dy = -1, 1 do
+                for _, j in ipairs(cells[(gx + dx) .. ":" .. (gy + dy)] or {}) do
+                    local q = points[j]
+                    if (x - q.zx * ASPECT) ^ 2 + (y - q.zy) ^ 2 <= LINK * LINK then
+                        local a, b = Find(i), Find(j)
+                        if a ~= b then root[a] = b end
                     end
                 end
             end
-            groups[#groups + 1] = group
         end
+        local key = gx .. ":" .. gy
+        cells[key] = cells[key] or {}
+        table.insert(cells[key], i)
     end
-    table.sort(groups, function(a, b) return #a > #b end)
+    local groups, byRoot = {}, {}
+    for i, p in ipairs(points) do
+        local r = Find(i)
+        local g = byRoot[r]
+        if not g then g = { first = i }; byRoot[r] = g; groups[#groups + 1] = g end
+        g[#g + 1] = p
+    end
+    table.sort(groups, function(a, b) if #a ~= #b then return #a > #b end return a.first < b.first end)
     -- a few strays far from where most of them are do not get an outline of their own
     local biggest = groups[1] and #groups[1] or 0
     if biggest >= 8 then
-        local least = math.max(3, biggest * 0.1)
+        local least = math.max(3, biggest * 0.06)
         for i = #groups, 2, -1 do if #groups[i] < least then table.remove(groups, i) end end
     end
     return groups
 end
 
-local function Cross(o, a, b) return (a[1] - o[1]) * (b[2] - o[2]) - (a[2] - o[2]) * (b[1] - o[1]) end
-
--- the shape a rubber band takes round the points ({ x, y })
-local function Hull(pts)
-    table.sort(pts, function(a, b) if a[1] == b[1] then return a[2] < b[2] end return a[1] < b[1] end)
-    if #pts < 3 then return pts end
-    local out = {}
-    for i = 1, #pts do
-        while #out >= 2 and Cross(out[#out - 1], out[#out], pts[i]) <= 0 do out[#out] = nil end
-        out[#out + 1] = pts[i]
+-- twice the area of a shape; the sign says which way round its corners go
+local function Area2(poly)
+    local s = 0
+    for i = 1, #poly do
+        local a, b = poly[i], poly[i % #poly + 1]
+        s = s + a[1] * b[2] - b[1] * a[2]
     end
-    local lower = #out
-    for i = #pts - 1, 1, -1 do
-        while #out > lower and Cross(out[#out - 1], out[#out], pts[i]) <= 0 do out[#out] = nil end
-        out[#out + 1] = pts[i]
-    end
-    out[#out] = nil
-    return out
+    return s
 end
 
--- the corners of the outline round a group, in zone coordinates
-local function Outline(group)
-    local raw = {}
-    for _, p in ipairs(group) do raw[#raw + 1] = { p.zx * ASPECT, p.zy } end
-    local wide = {}
-    for _, p in ipairs(Hull(raw)) do
-        for k = 0, 11 do
-            local a = k * math.pi / 6
-            wide[#wide + 1] = { p[1] + math.cos(a) * PAD, p[2] + math.sin(a) * PAD }
+-- Every spot raises the ground around it; the outline is the contour of that ground at the height a lone spot has PAD away.
+-- Returns the outer contour (points in map heights), tracing a grid (marching squares)
+local function Contour(pts)
+    local level = (1 - (PAD / REACH) ^ 2) ^ 2
+    local minx, miny, maxx, maxy = 1e9, 1e9, -1e9, -1e9
+    for _, p in ipairs(pts) do
+        minx, miny, maxx, maxy = math.min(minx, p[1]), math.min(miny, p[2]), math.max(maxx, p[1]), math.max(maxy, p[2])
+    end
+    local x0, y0 = minx - REACH - GRID, miny - REACH - GRID
+    local nx = math.ceil((maxx - x0 + REACH + GRID) / GRID)
+    local ny = math.ceil((maxy - y0 + REACH + GRID) / GRID)
+    local W = nx + 1
+    local field = {}
+    for _, p in ipairs(pts) do
+        for j = math.max(0, math.floor((p[2] - REACH - y0) / GRID)), math.min(ny, math.ceil((p[2] + REACH - y0) / GRID)) do
+            for i = math.max(0, math.floor((p[1] - REACH - x0) / GRID)), math.min(nx, math.ceil((p[1] + REACH - x0) / GRID)) do
+                local d = ((x0 + i * GRID - p[1]) ^ 2 + (y0 + j * GRID - p[2]) ^ 2) / (REACH * REACH)
+                if d < 1 then
+                    local k = j * W + i
+                    field[k] = (field[k] or 0) + (1 - d) ^ 2
+                end
+            end
         end
     end
-    local round = Hull(wide)
-    local out = {}
-    local function Add(x, y)
-        out[#out + 1] = { math.max(0.002, math.min(0.998, x / ASPECT)), math.max(0.002, math.min(0.998, y)) }
+    local function V(i, j) return (field[j * W + i] or 0) - level end
+    -- where the contour crosses a grid edge, named so two cells sharing it share the point
+    local at, nextTo = {}, {}
+    local function Cross(i, j, horizontal)
+        local key = (j * W + i) * 2 + (horizontal and 0 or 1)
+        if not at[key] then
+            local i2, j2 = horizontal and i + 1 or i, horizontal and j or j + 1
+            local a, b = V(i, j), V(i2, j2)
+            local f = a / (a - b)
+            at[key] = { x0 + (i + (i2 - i) * f) * GRID, y0 + (j + (j2 - j) * f) * GRID }
+        end
+        return key
     end
-    for i = 1, #round do
-        local a, b = round[i], round[i % #round + 1]
-        local n = math.max(1, math.ceil(math.sqrt((b[1] - a[1]) ^ 2 + (b[2] - a[2]) ^ 2) / STEP))
-        for j = 0, n - 1 do Add(a[1] + (b[1] - a[1]) * j / n, a[2] + (b[2] - a[2]) * j / n) end
+    local function Join(a, b)
+        nextTo[a] = nextTo[a] or {}; nextTo[b] = nextTo[b] or {}
+        table.insert(nextTo[a], b); table.insert(nextTo[b], a)
+    end
+    local starts = {}
+    for j = 0, ny - 1 do
+        for i = 0, nx - 1 do
+            local a, b, c, d = V(i, j) > 0, V(i + 1, j) > 0, V(i + 1, j + 1) > 0, V(i, j + 1) > 0
+            if not (a == b and b == c and c == d) then
+                local edges = {}
+                if a ~= b then edges[#edges + 1] = Cross(i, j, true) end
+                if b ~= c then edges[#edges + 1] = Cross(i + 1, j, false) end
+                if c ~= d then edges[#edges + 1] = Cross(i, j + 1, true) end
+                if d ~= a then edges[#edges + 1] = Cross(i, j, false) end
+                if #edges == 2 then
+                    Join(edges[1], edges[2])
+                else
+                    -- two opposite corners are in: the middle of the cell says whether they are joined
+                    local middle = (V(i, j) + V(i + 1, j) + V(i + 1, j + 1) + V(i, j + 1)) / 4 > 0
+                    if middle == a then Join(edges[1], edges[2]); Join(edges[3], edges[4])
+                    else Join(edges[4], edges[1]); Join(edges[2], edges[3]) end
+                end
+                starts[#starts + 1] = edges[1]
+            end
+        end
+    end
+    -- walk the loops; the one holding the most ground is the outer edge (holes inside it are not drawn)
+    local seen, best, bestArea = {}, nil, 0
+    for _, s in ipairs(starts) do
+        if not seen[s] then
+            local loop, here, from = {}, s, nil
+            while here and not seen[here] do
+                seen[here] = true
+                loop[#loop + 1] = at[here]
+                local n = nextTo[here]
+                local go = n[1] ~= from and n[1] or n[2]
+                from, here = here, go
+            end
+            local area = math.abs(Area2(loop))
+            if #loop >= 3 and area > bestArea then best, bestArea = loop, area end
+        end
+    end
+    return best or {}
+end
+
+-- round off the grid's steps (each pass cuts every corner)
+local function Smooth(poly, passes)
+    for _ = 1, passes do
+        local out = {}
+        for i = 1, #poly do
+            local a, b = poly[i], poly[i % #poly + 1]
+            out[#out + 1] = { a[1] * 0.75 + b[1] * 0.25, a[2] * 0.75 + b[2] * 0.25 }
+            out[#out + 1] = { a[1] * 0.25 + b[1] * 0.75, a[2] * 0.25 + b[2] * 0.75 }
+        end
+        poly = out
+    end
+    return poly
+end
+
+-- the same shape with its corners evenly spread, as few as keep it round
+local function Resample(poly)
+    local total, lengths = 0, {}
+    for i = 1, #poly do
+        local a, b = poly[i], poly[i % #poly + 1]
+        lengths[i] = math.sqrt((b[1] - a[1]) ^ 2 + (b[2] - a[2]) ^ 2)
+        total = total + lengths[i]
+    end
+    if total <= 0 then return poly end
+    local n = math.max(MIN_CORNERS, math.min(MAX_CORNERS, math.ceil(total / SPACING)))
+    local out, i, before = {}, 1, 0
+    for k = 0, n - 1 do
+        local want = total * k / n
+        while i < #poly and before + lengths[i] < want do before = before + lengths[i]; i = i + 1 end
+        local a, b = poly[i], poly[i % #poly + 1]
+        local f = lengths[i] > 0 and (want - before) / lengths[i] or 0
+        out[#out + 1] = { a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f }
     end
     return out
 end
 
+-- the corners of the outline round a group, in zone coordinates (they always go the same way round)
+local function Outline(group)
+    local pts = {}
+    for _, p in ipairs(group) do pts[#pts + 1] = { p.zx * ASPECT, p.zy } end
+    local round = Resample(Smooth(Contour(pts), 2))
+    local backwards = Area2(round) < 0
+    local out = {}
+    for i = 1, #round do
+        local p = round[backwards and (#round + 1 - i) or i]
+        out[#out + 1] = { math.max(0.002, math.min(0.998, p[1] / ASPECT)), math.max(0.002, math.min(0.998, p[2])) }
+    end
+    return out
+end
+
+-- A blob bends inwards in places, so it cannot be filled from its middle: it is cut into triangles by snipping off one
+-- corner at a time. Returns { { i, j, k }, ... }, corner numbers, each triangle going round the same way as the shape
+local function Triangulate(poly)
+    local left, out = {}, {}
+    for i = 1, #poly do left[i] = i end
+    local way = Area2(poly) < 0 and -1 or 1
+    local function Turn(a, b, c) return ((b[1] - a[1]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[1] - a[1])) * way end
+    local function IsEar(n)
+        local count = #left
+        local i, j, k = left[(n - 2) % count + 1], left[n], left[n % count + 1]
+        local a, b, c = poly[i], poly[j], poly[k]
+        if Turn(a, b, c) <= 0 then return false end
+        for _, m in ipairs(left) do
+            if m ~= i and m ~= j and m ~= k then
+                local p = poly[m]
+                if Turn(a, b, p) >= 0 and Turn(b, c, p) >= 0 and Turn(c, a, p) >= 0 then return false end
+            end
+        end
+        return true, i, j, k
+    end
+    while #left > 3 do
+        local cut
+        for n = 1, #left do
+            local ear, i, j, k = IsEar(n)
+            if ear then out[#out + 1] = { i, j, k }; cut = n; break end
+        end
+        if not cut then                      -- three corners in a line, or a pinched shape: drop one and carry on
+            cut = 1
+            for n = 1, #left do
+                local count = #left
+                if math.abs(Turn(poly[left[(n - 2) % count + 1]], poly[left[n]], poly[left[n % count + 1]])) < 1e-12 then cut = n; break end
+            end
+        end
+        table.remove(left, cut)
+    end
+    if #left == 3 then out[#out + 1] = { left[1], left[2], left[3] } end
+    return out
+end
 -- the real spot nearest the middle of a group: where a click sends the arrow
 local function Middle(group)
     local x, y = 0, 0
@@ -377,10 +596,11 @@ local function Middle(group)
     end
     return best
 end
-addon.QuestMapShapes = { Groups = Groups, Outline = Outline, Middle = Middle }          -- for the offline tests
+addon.QuestMapShapes = { Groups = Groups, Outline = Outline, Middle = Middle, Triangulate = Triangulate }          -- for the offline tests
 
 -- the outlines on the minimap, kept as places in the world and drawn again as I move
 local miniAreas, miniLines, miniFill = {}, {}, {}
+local miniWalks = {}
 local function HideMiniOutlines(fromLine, fromFill)
     for i = fromLine or 1, #miniLines do miniLines[i]:Hide() end
     for i = fromFill or 1, #miniFill do miniFill[i]:Hide() end
@@ -391,7 +611,9 @@ local function Clear()
     pcall(hbdp.RemoveAllMinimapIcons, hbdp, OWNER)
     for _, f in ipairs(worldFrames) do f:Hide() end
     for _, f in ipairs(cornerFrames) do f:Hide(); f.to = nil end
+    for _, f in ipairs(walkFrames) do f:Hide(); f.to = nil end
     worldShapes = {}
+    miniWalks = {}
     ShowOutlines()
     for _, f in ipairs(miniFrames) do f:Hide() end
     miniAreas = {}
@@ -533,6 +755,84 @@ local function Spawns(ref)
 end
 
 --------------------------------------------------------------------------------
+-- Walking creatures (data\Paths.lua): off until I tick it. The creatures my quests want me to kill or loot, the ones I hand
+-- quests in to and the ones with a quest for me get a line where they walk
+--------------------------------------------------------------------------------
+local MAX_WALKERS, MAX_WALK_POINTS = 60, 500
+local WALK_SPACING = 0.006                      -- points nearer than this on the map add nothing to the line
+local WALK_COLOURS = { hostile = { 1.00, 0.45, 0.35 }, friend = { 1.00, 0.90, 0.40 } }
+
+local walkCache = {}
+-- where a creature walks: { { uiMapId =, points = { { zx, zy }, ... } }, ... }, or nil when it stands still
+local function Walk(npcId)
+    local known = walkCache[npcId]
+    if known ~= nil then return known or nil end
+    walkCache[npcId] = false
+    local text = DS and DS.paths and DS.paths[npcId]
+    if not text then return nil end
+    local fn = (loadstring or load)("return " .. text)
+    local ok, areas
+    if fn then ok, areas = pcall(fn) end
+    local zones = ok and data.Module and data.Module("ZoneDB")
+    if not zones then walkCache[npcId] = nil; return nil end
+    local out = {}
+    for areaId, stretches in pairs(areas) do
+        local map = zones:GetUiMapIdByAreaId(areaId)
+        if map then
+            for _, flat in ipairs(stretches) do
+                local points, last = {}, nil
+                for i = 1, #flat - 1, 2 do
+                    local x, y = flat[i] / 100, flat[i + 1] / 100
+                    local final = i + 2 > #flat - 1
+                    if not last or final or ((x - last[1]) * 1.5) ^ 2 + (y - last[2]) ^ 2 >= WALK_SPACING ^ 2 then
+                        last = { x, y }
+                        points[#points + 1] = last
+                    end
+                end
+                if #points >= 2 then out[#out + 1] = { uiMapId = map, points = points } end
+            end
+        end
+    end
+    if #out == 0 then return nil end
+    walkCache[npcId] = out
+    return out
+end
+addon.QuestMapWalk = Walk                                                       -- for the offline tests
+
+-- remember that a creature matters, once. rank: 1 a quest target, 2 someone to hand in to, 3 someone with a quest for me
+local function AddWalker(walkers, npcId, rank, title, words)
+    if not (walkers and npcId and DS and DS.paths and DS.paths[npcId]) then return end
+    local w = walkers.byId[npcId]
+    if not w then
+        w = { id = npcId, rank = rank, hostile = rank == 1, info = { tostring(data.Field("npcs", npcId, "name") or "?"), "Walks along this line" } }
+        walkers.byId[npcId] = w
+        walkers[#walkers + 1] = w
+    end
+    if title and not w.info[title] then
+        w.info[title] = true
+        w.info[#w.info + 1] = title .. (words and (": " .. words) or "")
+    end
+end
+
+-- the creatures behind an objective
+local function WalkersOf(walkers, ref, title)
+    if not walkers then return end
+    if ref.store == "npcs" then
+        for _, id in ipairs(ref.ids) do AddWalker(walkers, id, 1, title) end
+    elseif ref.store == "items" then
+        local n = 0
+        for _, item in ipairs(ref.ids) do
+            local drops = data.Field("items", item, "npcDrops")
+            for _, id in pairs(type(drops) == "table" and drops or {}) do
+                n = n + 1
+                if n > 40 then return end
+                AddWalker(walkers, id, 1, title)
+            end
+        end
+    end
+end
+
+--------------------------------------------------------------------------------
 -- Collect the pins
 --------------------------------------------------------------------------------
 local function InInstance()
@@ -549,15 +849,18 @@ local function MyQuests()
     return out
 end
 
-local function AddCell(cells, order, kind, s, title, lines)
+local function AddCell(cells, order, kind, s, title, lines, flavor)
     if not (s.uiMapId and s.zx and s.zy) then return end
     local cell = kind == "object" and CELL_OBJECT or CELL
     local key = kind .. ":" .. s.uiMapId .. ":" .. math.floor(s.zx * cell) .. ":" .. math.floor(s.zy * cell)
     local c = cells[key]
     if not c then
         c = { kind = kind, uiMapId = s.uiMapId, zx = s.zx, zy = s.zy, x = s.x, y = s.y, instance = s.instance, info = {}, titles = {}, title = title, area = s.area }
+        c.flavor = flavor
         cells[key] = c
         order[#order + 1] = c
+    elseif c.flavor and (not flavor or FLAVORS[flavor].rank < FLAVORS[c.flavor].rank) then
+        c.flavor = flavor
     end
     if not c.titles[title] then
         c.titles[title] = true
@@ -593,6 +896,7 @@ local function Build()
     local db = DB()
     local mapNow = hbd and hbd:GetPlayerZone()
     local dungeonHere = InInstance()
+    local walkers = db.questMapPaths == true and { byId = {} } or nil
 
     for _, q in ipairs(MyQuests()) do
         local done = C_QuestLog.IsComplete and select(2, pcall(C_QuestLog.IsComplete, q.questID))
@@ -607,7 +911,10 @@ local function Build()
                     local list = {}
                     if api.AddNpcs then pcall(api.AddNpcs, list, by[1]) end
                     if api.AddObjects then pcall(api.AddObjects, list, by[2]) end
-                    for _, s in ipairs(list) do AddCell(cells, order, "turnin", s, "Turn in: " .. tostring(q.title), { "Ready to hand in" }) end
+                    local flavor = Flavor(q.questID)
+                    local words = flavor and FLAVORS[flavor].turnin or "Ready to hand in"
+                    for _, s in ipairs(list) do AddCell(cells, order, "turnin", s, "Turn in: " .. tostring(q.title), { words }, flavor) end
+                    for _, id in pairs(by[1] or {}) do AddWalker(walkers, id, 2, "Turn in", tostring(q.title)) end
                 end
             end
         elseif Wants("objectives") then
@@ -635,6 +942,7 @@ local function Build()
                             for _, l in ipairs(ObjectiveLines(ref, o)) do lines[#lines + 1] = l end
                             local ground = { unpack(lines) }
                             ground[#ground + 1] = "On the ground: click it"
+                            WalkersOf(walkers, ref, tostring(q.title))
                             for _, s in ipairs(Spawns(ref)) do
                                 if s.object then AddCell(cells, order, "object", s, tostring(q.title), ground)
                                 else AddArea(areas, areaList, s, tostring(q.title), lines) end
@@ -665,34 +973,40 @@ local function Build()
         local QDB = api.GetQuestie and api.GetQuestie()
         local mine = {}
         for _, q in ipairs(MyQuests()) do mine[q.questID] = true end
-        for id in pairs(avail or {}) do
-            if n >= giverCap then break end
-            if not mine[id] and not (api.IsDungeonQuest and api.IsDungeonQuest(id, false)) then
-                local level = data.Field("quests", id, "questLevel")
-                local grey = QDB and QDB.IsTrivial and level and level > 0 and QDB.IsTrivial(level)
-                local skipped = db.planSkip and db.planSkip[id]
-                -- map filter: hide quests far above my level (the slider; 10 = show everything)
-                local above = tonumber(db.questMapGiverAbove) or 10
-                local tooHigh = above < 10 and level and level > 0 and level > (UnitLevel("player") or 1) + above
-                if tooHigh then skipped = true end
-                if not grey and not skipped then
-                    local by = data.Field("quests", id, "startedBy")
-                    if type(by) == "table" then
-                        local list = {}
-                        if api.AddNpcs then pcall(api.AddNpcs, list, by[1]) end
-                        if api.AddObjects then pcall(api.AddObjects, list, by[2]) end
-                        for _, s in ipairs(list) do
-                            if zones[s.uiMapId] then
-                                n = n + 1
-                                AddCell(cells, order, "give", s, string.format("[%s] %s", tostring(level or "?"), tostring(data.Field("quests", id, "name"))), { "Quest to pick up" })
-                            end
-                        end
-                    end
+        local showLow = db.questMapLowLevel == true               -- grey quests: off until I tick it
+        local function Give(id, tooLow)
+            if n >= giverCap or mine[id] or (api.IsDungeonQuest and api.IsDungeonQuest(id, false)) then return end
+            local level = data.Field("quests", id, "questLevel")
+            local grey = tooLow or (QDB and QDB.IsTrivial and level and level > 0 and QDB.IsTrivial(level))
+            if grey and not showLow then return end
+            if db.planSkip and db.planSkip[id] then return end
+            -- map filter: hide quests far above my level (the slider; 10 = show everything)
+            local above = tonumber(db.questMapGiverAbove) or 10
+            if above < 10 and level and level > 0 and level > (UnitLevel("player") or 1) + above then return end
+            local by = data.Field("quests", id, "startedBy")
+            if type(by) ~= "table" then return end
+            local list = {}
+            if api.AddNpcs then pcall(api.AddNpcs, list, by[1]) end
+            if api.AddObjects then pcall(api.AddObjects, list, by[2]) end
+            local flavor = grey and "low" or Flavor(id)
+            local words = flavor and FLAVORS[flavor].give or "Quest to pick up"
+            for _, s in ipairs(list) do
+                if zones[s.uiMapId] then
+                    for _, npc in pairs(by[1] or {}) do AddWalker(walkers, npc, 3, "Has a quest", tostring(data.Field("quests", id, "name"))) end
+                    n = n + 1
+                    AddCell(cells, order, "give", s, string.format("[%s] %s", tostring(level or "?"), tostring(data.Field("quests", id, "name"))), { words }, flavor)
                 end
             end
         end
+        for id in pairs(avail or {}) do Give(id) end
+        -- the grey ones come last, so they never take the room of the others
+        if showLow and data.ComputeLowLevel then
+            local ok, grey = pcall(data.ComputeLowLevel)
+            if ok then for id in pairs(grey) do if not (avail and avail[id]) then Give(id, true) end end end
+        end
     end
-    return order, areaList
+    if walkers then table.sort(walkers, function(a, b) if a.rank ~= b.rank then return a.rank < b.rank end return a.id < b.id end) end
+    return order, areaList, walkers
 end
 
 --------------------------------------------------------------------------------
@@ -737,13 +1051,21 @@ local drawnAt                   -- where I stood, and when, the last time the pi
 local function Draw(force)
     if not hbdp then return end
     local db = DB() or {}
-    local ok, order, areaList = pcall(Build)
-    if not ok then order, areaList = {}, {} end
+    local ok, order, areaList, walkers = pcall(Build)
+    if not ok then order, areaList, walkers = {}, {}, nil end
     if not Wants("areas") then areaList = {} end
+    if Blizzard() then
+        -- the game shows where the objectives are: no areas and no ground dots of mine on top of its own
+        areaList = {}
+        local kept = {}
+        for _, c in ipairs(order) do if c.kind ~= "object" then kept[#kept + 1] = c end end
+        order = kept
+    end
     -- same pins as last time: leave them
-    local sigParts = { #order }
-    for i = 1, math.min(#order, 40) do sigParts[#sigParts + 1] = order[i].kind .. order[i].uiMapId .. math.floor(order[i].zx * 1000) end
+    local sigParts = { #order, Blizzard() and "game" or "mine" }
+    for i = 1, math.min(#order, 40) do sigParts[#sigParts + 1] = order[i].kind .. (order[i].flavor or "") .. order[i].uiMapId .. math.floor(order[i].zx * 1000) end
     for _, a in ipairs(areaList) do sigParts[#sigParts + 1] = a.uiMapId .. ":" .. #a.points .. table.concat(a.info, "/") end
+    for i = 1, math.min(#(walkers or {}), 40) do sigParts[#sigParts + 1] = "w" .. walkers[i].id end
     local sig = table.concat(sigParts, ",")
     if sig == lastSig and not force then return end
     lastSig = sig
@@ -768,15 +1090,24 @@ local function Draw(force)
     -- the outlines first, so the pins sit on top. My zone and the one on the map are served first
     local shapes = {}
     for _, wantHere in ipairs({ true, false }) do
+        local mineFirst = {}                          -- { area, its groups, biggest first }
         for _, a in ipairs(areaList) do
-            if (here[a.uiMapId] == true) == wantHere then
-                for _, group in ipairs(Groups(a.points)) do
-                    if #shapes >= MAX_AREAS then break end
-                    local mid = Middle(group)
+            if (here[a.uiMapId] == true) == wantHere then mineFirst[#mineFirst + 1] = { a = a, groups = Groups(a.points) } end
+        end
+        -- every quest gets its biggest area before any quest gets a second one
+        local rank, more = 1, true
+        while more and #shapes < MAX_AREAS do
+            more = false
+            for _, e in ipairs(mineFirst) do
+                local group = e.groups[rank]
+                if group and #shapes < MAX_AREAS then
+                    more = true
+                    local a, mid = e.a, Middle(group)
                     shapes[#shapes + 1] = { area = a, corners = Outline(group),
                         cell = { uiMapId = a.uiMapId, zx = mid.zx, zy = mid.zy, info = a.info, area = mid.area } }
                 end
             end
+            rank = rank + 1
         end
     end
     local titles = {}
@@ -810,16 +1141,55 @@ local function Draw(force)
         for i, at in ipairs(shape.corners) do
             pcall(hbdp.AddWorldMapIconMap, hbdp, OWNER, frames[i], a.uiMapId, at[1], at[2])
         end
-        frames.colour, frames.info = colour, a.info
+        local flat = {}
+        for i, at in ipairs(shape.corners) do flat[i] = { at[1] * ASPECT, at[2] } end
+        frames.colour, frames.info, frames.tris = colour, a.info, Triangulate(flat)
         worldShapes[#worldShapes + 1] = frames
-        if #world == #shape.corners then miniAreas[#miniAreas + 1] = { points = world, instance = instance, colour = colour, info = a.info } end
+        if #world == #shape.corners then miniAreas[#miniAreas + 1] = { points = world, instance = instance, colour = colour, info = a.info, tris = frames.tris } end
+    end
+    -- the walking lines, on my zone and the one on the map
+    local usedWalk, shownWalkers = 0, 0
+    for _, w in ipairs(walkers or {}) do
+        if shownWalkers >= MAX_WALKERS or usedWalk >= MAX_WALK_POINTS then break end
+        local drew = false
+        for _, stretch in ipairs(Walk(w.id) or {}) do
+            if here[stretch.uiMapId] and usedWalk + #stretch.points <= MAX_WALK_POINTS then
+                drew = true
+                local colour = WALK_COLOURS[w.hostile and "hostile" or "friend"]
+                local frames, world, instance = {}, {}, nil
+                for _, at in ipairs(stretch.points) do
+                    usedWalk = usedWalk + 1
+                    local f = CornerFrame(usedWalk, walkFrames)
+                    f.info, f.cell, f.to = w.info, { uiMapId = stretch.uiMapId, zx = at[1], zy = at[2], info = w.info }, nil
+                    frames[#frames + 1] = f
+                    if hbd and hbd.GetWorldCoordinatesFromZone then
+                        local wx, wy, inst = hbd:GetWorldCoordinatesFromZone(at[1], at[2], stretch.uiMapId)
+                        if wx then world[#world + 1] = { wx, wy }; instance = inst end
+                    end
+                end
+                for i = 1, #frames - 1 do
+                    local f, to = frames[i], frames[i + 1]
+                    f.to = to
+                    local r, g, b = Dark(colour)
+                    f.shadow:SetColorTexture(r, g, b, 0.5)
+                    f.shadow:SetThickness(3.5)
+                    f.shadow:SetStartPoint("CENTER", f, 0, 0); f.shadow:SetEndPoint("CENTER", to, 0, 0)
+                    f.line:SetColorTexture(colour[1], colour[2], colour[3], 0.9)
+                    f.line:SetThickness(1.5)
+                    f.line:SetStartPoint("CENTER", f, 0, 0); f.line:SetEndPoint("CENTER", to, 0, 0)
+                end
+                for i, at in ipairs(stretch.points) do pcall(hbdp.AddWorldMapIconMap, hbdp, OWNER, frames[i], stretch.uiMapId, at[1], at[2]) end
+                if #world == #stretch.points then miniWalks[#miniWalks + 1] = { points = world, instance = instance, colour = colour } end
+            end
+        end
+        if drew then shownWalkers = shownWalkers + 1 end
     end
     ShowOutlines()
     local scale = math.max(0.5, math.min(2, tonumber(db.questMapScale) or 1))
     for i, e in ipairs(forWorld) do
         local c = e.c
         local f = Frame(worldFrames, i, SIZE_WORLD.other)
-        Style(f, c.kind); f.info = c.info; f.cell = c
+        Style(f, c.kind, c.flavor); f.info = c.info; f.cell = c
         local sz = (SIZE_WORLD[c.kind] or SIZE_WORLD.other) * scale
         f:SetSize(sz, sz)
         pcall(hbdp.AddWorldMapIconMap, hbdp, OWNER, f, c.uiMapId, c.zx, c.zy, _G.HBD_PINS_WORLDMAP_SHOW_CONTINENT or 2)
@@ -830,7 +1200,7 @@ local function Draw(force)
         local c = e.c
         if e.d < 1e18 and e.d < 1500 ^ 2 then
             local f = Frame(miniFrames, i, SIZE_MINI.other)
-            Style(f, c.kind); f.info = c.info; f.cell = c
+            Style(f, c.kind, c.flavor); f.info = c.info; f.cell = c
             local msz = (SIZE_MINI[c.kind] or SIZE_MINI.other) * scale
             f:SetSize(msz, msz)
             pcall(hbdp.AddMinimapIconMap, hbdp, OWNER, f, c.uiMapId, c.zx, c.zy, false, false)
@@ -894,7 +1264,7 @@ addon.QuestMapShapes.GiveColours = GiveColours
 local miniHolder
 local function DrawMiniOutlines()
     local mm = _G.Minimap
-    if not (mm and hbd and mm.GetWidth) or #miniAreas == 0 or (api.ShouldHide and api.ShouldHide()) then return HideMiniOutlines() end
+    if not (mm and hbd and mm.GetWidth) or (#miniAreas == 0 and #miniWalks == 0) or (api.ShouldHide and api.ShouldHide()) then return HideMiniOutlines() end
     local px, py, pinst = hbd:GetPlayerWorldPosition()
     if not px then return HideMiniOutlines() end
     local rotate = GetCVar and GetCVar("rotateMinimap") == "1"
@@ -926,15 +1296,18 @@ local function DrawMiniOutlines()
             local inside = at and #at >= 3 and ClipShape(at, R)
             area.poly = inside
             if inside then
-                local mx, my = 0, 0
-                for _, p in ipairs(inside) do mx, my = mx + p[1], my + p[2] end
-                mx, my = mx / #inside, my / #inside
-                for i = 1, #inside do
-                    local a, b = inside[i], inside[i % #inside + 1]
-                    local f = FillTexture(miniFill, filled + 1, Holder(), area.colour, MINI_FILL)
-                    if not f then break end
-                    filled = filled + 1
-                    Triangle(f, mm, "CENTER", mx, my, a[1], a[2], b[1], b[2])
+                for _, tri in ipairs(area.tris or {}) do
+                    -- each triangle is cut to the round edge by itself, and what is left of it is filled as a fan
+                    local piece = { at[tri[1]], at[tri[2]], at[tri[3]] }
+                    local near = true
+                    for _, p in ipairs(piece) do if p[1] ^ 2 + p[2] ^ 2 > (R * 0.98) ^ 2 then near = false end end
+                    if not near then piece = ClipShape(piece, R) end
+                    for i = 2, piece and #piece - 1 or 0 do
+                        local f = FillTexture(miniFill, filled + 1, Holder(), area.colour, MINI_FILL)
+                        if not f then break end
+                        filled = filled + 1
+                        Triangle(f, mm, "CENTER", piece[1][1], piece[1][2], piece[i][1], piece[i][2], piece[i + 1][1], piece[i + 1][2])
+                    end
                 end
             end
             for i = 1, at and #at or 0 do
@@ -949,7 +1322,35 @@ local function DrawMiniOutlines()
                         miniLines[n] = l
                     end
                     local r, g, b = Light(area.colour)
+                    l:SetThickness(2)
                     l:SetColorTexture(r, g, b, 0.9)
+                    l:SetStartPoint("CENTER", mm, x1, y1)
+                    l:SetEndPoint("CENTER", mm, x2, y2)
+                    l:Show()
+                end
+            end
+        end
+    end
+    for _, walk in ipairs(miniWalks) do
+        if walk.instance == pinst then
+            local lastX, lastY
+            for _, p in ipairs(walk.points) do
+                local angle, dist = hbd:GetWorldVector(pinst, px, py, p[1], p[2])
+                if not angle then break end
+                local theta = rotate and (angle - facing) or angle
+                local x, y = -math.sin(theta) * (dist or 0) * scale, math.cos(theta) * (dist or 0) * scale
+                local x1, y1, x2, y2
+                if lastX then x1, y1, x2, y2 = ClipToCircle(lastX, lastY, x, y, R) end
+                lastX, lastY = x, y
+                if x1 then
+                    n = n + 1
+                    local l = miniLines[n]
+                    if not l then
+                        l = Holder():CreateLine(nil, "ARTWORK")
+                        miniLines[n] = l
+                    end
+                    l:SetThickness(1.5)
+                    l:SetColorTexture(walk.colour[1], walk.colour[2], walk.colour[3], 0.85)
                     l:SetStartPoint("CENTER", mm, x1, y1)
                     l:SetEndPoint("CENTER", mm, x2, y2)
                     l:Show()
@@ -1080,7 +1481,11 @@ for _, e in ipairs({ "QUEST_LOG_UPDATE", "QUEST_ACCEPTED", "QUEST_REMOVED", "QUE
     pcall(ev.RegisterEvent, ev, e)
 end
 ev:SetScript("OnEvent", function(_, event)
-    if event == "PLAYER_ENTERING_WORLD" then Later(6, true) else Later(2) end
+    if event == "PLAYER_ENTERING_WORLD" then
+        -- graphics presets and other addons change the game's setting: set it again, once they have had their turn
+        if C_Timer then C_Timer.After(3, function() pcall(addon.QuestMapBlizzardApply) end) end
+        Later(6, true)
+    else Later(2) end
 end)
 -- the minimap shows the pins nearest to me: refresh them now and then as I move. Drawing everything again is the heaviest
 -- thing here, so standing about or fighting in one place does not do it (only once a minute, to be safe)
@@ -1117,6 +1522,7 @@ local function LiftAll()
         if f:GetFrameLevel() ~= level then pcall(f.SetFrameLevel, f, level) end
     end
     for _, f in ipairs(cornerFrames) do Up(f, 2) end              -- the shading goes between: just under these
+    for _, f in ipairs(walkFrames) do Up(f, 3) end
     for _, f in ipairs(worldFrames) do
         local k = f.cell and f.cell.kind
         Up(f, (k == "give" or k == "turnin") and ON_TOP or ABOVE_LINES)
@@ -1277,7 +1683,11 @@ function addon:HandleExtraCommand(cmd, rest)
         local on = (b == "on" or a == "on")
         local off = (b == "off" or a == "off")
         local function Set(key) if on then db[key] = nil elseif off then db[key] = false end end
-        if a == "objectives" then Set("questMapObjectives")
+        if a == "blizzard" then
+            addon.QuestMapBlizzardSet(on or (not off and db.questMapBlizzard ~= true))
+            Print(db.questMapBlizzard == true and L("quest map: Blizzard's own quest markers and icons") or L("quest map: Forever Lazy's areas and icons"))
+            return true
+        elseif a == "objectives" then Set("questMapObjectives")
         elseif a == "areas" then Set("questMapAreas")
         elseif a == "givers" then Set("questMapGivers")
         elseif a == "on" or a == "off" then Set("questMap") end

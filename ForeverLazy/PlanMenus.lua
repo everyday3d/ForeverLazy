@@ -543,6 +543,7 @@ function addon:HandleExtraCommand(cmd, rest)
         addon:PlanRoute((rest or ""):lower() == "all"); return true
 
     elseif cmd == "compass" then
+        if addon.compassHost then addon.compassHost.Toggle(); return true end
         local db = DB()
         db.compassBar = not db.compassBar
         Print(L("compass bar ") .. (db.compassBar and "on" or "off"))

@@ -280,6 +280,13 @@ end
 -- What is new
 --------------------------------------------------------------------------------
 local NEW = {
+    { "0.36.0", {
+        "RESTART THE GAME after updating (not just /reload): there are new files.",
+        "A BETTER QUEST MAP: tighter, rounder areas that follow where the mobs are, and ! and ? coloured by kind (blue repeatable, red PvP, purple event). Options, Quest map.",
+        "NEW ON THE MAP, each off until you tick it: Blizzard's own quest markers, walking routes, grey low-level quests, and service markers (mailboxes, trainers, flight masters and more).",
+        "SEARCH (/lazy find) now finds creatures, objects and items too. The tracker shows quest timers, sorts five ways, and can list your tracked achievements and recipes.",
+        "Much of this is not confirmed in the real game yet: please tell us what you see.",
+    } },
     { "0.35.1", {
         "TRACKER FIXED: a spot outdoors named after a dungeon no longer counts as being inside it, and hidden dungeon quests no longer read as an empty log. A /reload is enough.",
         "MAP: each quest's area has its own colour, and hovering anywhere inside one shows what to kill or collect and your progress.",

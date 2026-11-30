@@ -26,7 +26,7 @@ local PAGES = {
     { "Start here", { "Start here", "Help", "Settings", "Buttons in the game windows" } },
     { "Arrow and plan", { "Arrows", "My quest arrow", "The plan", "Hide arrows", "Travel and zones", "Journey", "Lazy mode", "My waypoints", "Text" } },
     { "Compass", { "Compass", "Compass size and place", "Hide the compass" } },
-    { "Quests and map", { "Quest map", "Map pins", "Quest tracker", "Finding quests", "Quest hints", "Dungeons and class quests", "Quest sounds", "Library books" } },
+    { "Quests and map", { "Quest map", "Services on the map", "Map pins", "Quest tracker", "Finding quests", "Quest hints", "Dungeons and class quests", "Quest sounds", "Library books" } },
     { "Combat", { "Nameplates", "Which plates", "Plates v2", "Plates v1", "Damage meter", "Gear", "Action bars" } },
     { "My class", { "Class options", "Paladin blessings", "Paladin helpers", "Paladin panel", "Hunter pet", "Shaman panel", "Totems", "Shaman buffs", "Shaman helpers" } },
     { "Bags and items", { "Bags", "Selling and looting", "Item tooltips", "Crafting", "Ore and herb nodes" } },
@@ -483,6 +483,9 @@ local function BuildControls(parent)
     Header(content, "Quest map")
     Label(content, L("Shows where your quests' mobs, items and objects are, on the world map and minimap. Coloured area = where you kill or collect (a colour for each quest), green dot = click it on the ground, yellow ! = quest to pick up, yellow ? = ready to hand in. Hover a pin or anywhere in an area for the quest."))
     y = y - 22
+    Check(content, L("Use Blizzard's quest markers and icons instead of my areas"), 16,
+        function() return DB().questMapBlizzard == true end,
+        function(v) if addon.QuestMapBlizzardSet then addon.QuestMapBlizzardSet(v) else DB().questMapBlizzard = v or nil end end)
     Check(content, L("Show quest objectives on the map and minimap"), 16,
         function() return DB().questMap ~= false and DB().questMapObjectives ~= false end,
         function(v) DB().questMapObjectives = OffFlag(v); if v then DB().questMap = nil end; if addon.QuestMapRefresh then addon.QuestMapRefresh() end end)
@@ -499,7 +502,24 @@ local function BuildControls(parent)
     y = y - 22
     Slider(content, L("Pin size"), 0.5, 2, 0.1, "%.1f",
         function() return tonumber(DB().questMapScale) or 1 end,
-        function(v) DB().questMapScale = v; if addon.QuestMapRefresh then addon.QuestMapRefresh() end end)
+        function(v) DB().questMapScale = v; if addon.QuestMapRefresh then addon.QuestMapRefresh() end; if addon.MapServicesRefresh then addon.MapServicesRefresh() end end)
+    Label(content, L("The ! and ? are coloured by kind: blue repeatable, red PvP, purple event, grey too low for you. Yellow is an ordinary quest."))
+    y = y - 22
+    Check(content, L("Show where walking creatures go: quest targets, hand-ins and quest givers"), 16,
+        function() return DB().questMapPaths == true end,
+        function(v) DB().questMapPaths = v or nil; if addon.QuestMapRefresh then addon.QuestMapRefresh() end end)
+    Check(content, L("Also show quests that are too low for me (grey !)"), 16,
+        function() return DB().questMapLowLevel == true end,
+        function(v) DB().questMapLowLevel = v or nil; if addon.QuestMapRefresh then addon.QuestMapRefresh() end end)
+
+    Header(content, "Services on the map")
+    Label(content, L("Markers for the people and things you go looking for, in your zone and the one on the map, and on the minimap. Click one to point the arrow there."))
+    y = y - 22
+    for _, kind in ipairs(addon.MapServiceKinds or {}) do
+        Check(content, L(kind.label), 16,
+            function() return addon.MapServiceOn(kind.key) end,
+            function(v) addon.MapServiceSet(kind.key, v) end)
+    end
 
     Header(content, "Quest map")
     Check(content, L("Quest item sparkles: the game's own sparkle on quest items you can loot"), 16,
@@ -528,13 +548,13 @@ local function BuildControls(parent)
         function() return DB().arrowWhy ~= false end, function(v) DB().arrowWhy = OffFlag(v) end)
 
     Header(content, "Finding quests")
-    Label(content, L("Hover a quest link in chat for who gives it, who takes it, its level and chain, and why you cannot take it. The buttons find any quest by name or show what you finished in each zone."))
+    Label(content, L("Hover a quest link in chat for who gives it, who takes it, its level and chain, and why you cannot take it. The buttons find any quest, creature, object or item by name, or show what you finished in each zone."))
     y = y - 22
     Check(content, L("Quest link tooltips in chat"), 16,
         function() return DB().questLinkTooltips ~= false end, function(v) DB().questLinkTooltips = OffFlag(v) end)
     Check(content, L("Ping when I am near someone I can hand a quest in to"), 16,
         function() return DB().handInPing ~= false end, function(v) DB().handInPing = OffFlag(v) end)
-    Button(content, L("Find a quest"), 16, 120, function() if addon.QuestSearchOpen then addon.QuestSearchOpen() end end, false)
+    Button(content, L("Search"), 16, 120, function() if addon.QuestSearchOpen then addon.QuestSearchOpen() end end, false)
     Button(content, L("Quest history"), 146, 120, function() if addon.QuestHistoryOpen then addon.QuestHistoryOpen() end end, true)
 
     Header(content, "Gear")
@@ -1099,6 +1119,11 @@ local function BuildControls(parent)
     Check(content, L("Tell me when my hearthstone would save a long walk"), 16,
         function() return DB().hearthNudge ~= false end, function(v) DB().hearthNudge = v end)
     Header(content, "Compass")
+    if addon.compassHost then
+        Label(content, L("ForeverLazy Compass is installed, so the compass is its bar and its settings are used. Forever Lazy adds your next stop to it."))
+        y = y - 36
+        Button(content, L("Open ForeverLazy Compass settings"), 16, 260, function() addon.compassHost.OpenOptions() end, true)
+    else
     Label(content, L("The compass works on its own: turning the arrows off or hiding them does nothing to it. Right-click the bar for a quick menu, and hover a marker to see what it is."))
     y = y - 36
     Check(content, L("Compass bar at the top of the screen"), 16,
@@ -1113,10 +1138,12 @@ local function BuildControls(parent)
         function() return DB().compassText == true end, function(v) DB().compassText = v and true or nil end)
     Check(content, L("Also show the big arrow to your next stop"), 16,
         function() return DB().waypointArrowOff == false end, function(v) DB().waypointArrowOff = not v end)
+    end
     Check(content, L("In duo mode, show my partner on the compass (even when the arrows are off)"), 16,
         function() return DB().duoCompass ~= false end, function(v) DB().duoCompass = v end)
     Radio(content, L("Marker for my partner on the compass:"), "compassIcon", {
         { 3, "Diamond" }, { 1, "Star" }, { 2, "Circle" }, { 4, "Triangle" }, { 5, "Moon" } })
+    if not addon.compassHost then
     Header(content, "Compass size and place")
     Slider(content, L("Compass size"), 0.6, 2, 0.1, "%.1f", function() addon.CompassSettings(); return tonumber(DB().compassScale) or 1 end,
         function(v) DB().compassScale = v end)
@@ -1132,6 +1159,7 @@ local function BuildControls(parent)
     CompassHide(L("Hide the compass in cities and inns (resting)"), "compassHideResting")
     CompassHide(L("Hide the compass on a flight path"), "compassHideTaxi")
     CompassHide(L("Hide the compass inside a dungeon or raid"), "compassHideInstance")
+    end
     Header(content, "Sharing and party")
     Check(content, L("Accept waypoints my party sends me"), 16,
         function() return DB().acceptShared end, function(v) DB().acceptShared = v end)
@@ -1207,6 +1235,13 @@ local function BuildControls(parent)
     Check(content, L("No background (just the text, with an outline)"), 16,
         function() return DB().trackerNoBg == true end,
         function(v) DB().trackerNoBg = v; if addon.HandleExtraCommand and DB().trackerOn then addon:HandleExtraCommand("tracker", "refresh") end end)
+    Check(content, L("Also list the achievements I am tracking"), 16,
+        function() return DB().trackerAchievements == true end,
+        function(v) DB().trackerAchievements = v or nil; if addon.HandleExtraCommand and DB().trackerOn then addon:HandleExtraCommand("tracker", "refresh") end end)
+    Check(content, L("Also list the profession recipes I am tracking, with what I still need"), 16,
+        function() return DB().trackerRecipes == true end,
+        function(v) DB().trackerRecipes = v or nil; if addon.HandleExtraCommand and DB().trackerOn then addon:HandleExtraCommand("tracker", "refresh") end end)
+    Button(content, L("Sort the tracker's quests"), 16, 250, function() if addon.TrackerSortMenu then addon.TrackerSortMenu() end end, true)
     Button(content, L("Put the tracker back at the top right"), 16, 250, function() addon:HandleExtraCommand("tracker", "reset") end, true)
 
     Header(content, "Talents and skills")

@@ -194,6 +194,24 @@ function api.IsServiceCommand(cmd, rest)
     return false
 end
 
+-- used by the map markers (Townsfolk.lua): every id of one kind, whether they are objects, and the database to ask about them
+function api.ServiceIds(word)
+    local T = Mod("Townsfolk")
+    local QDB = api.GetQuestie()
+    if not (T and QDB and api.QuestieReady and api.QuestieReady()) then return nil end
+    if word == "classtrainer" then return ClassTrainers(T), false, QDB end
+    if word == "professions" then
+        local all, seen = {}, {}
+        for _, ids in pairs(T.professionTrainers or {}) do
+            for _, id in ipairs(ids) do if not seen[id] then seen[id] = true; all[#all + 1] = id end end
+        end
+        return all, false, QDB
+    end
+    local svc = SERVICES[word]
+    if not svc then return nil end
+    return svc.get(T), svc.object == true, QDB
+end
+
 -- used by Lazy Mode: the nearest one of a kind, or nil
 function api.FindService(word)
     local T = Mod("Townsfolk")
