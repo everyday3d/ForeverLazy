@@ -280,6 +280,10 @@ end
 -- What is new
 --------------------------------------------------------------------------------
 local NEW = {
+    { "0.38.1", {
+        "NODE PINS: the herb and ore pins on the world map and the minimap are smaller. A /reload is enough.",
+        "Please tell us what you see.",
+    } },
     { "0.38.0", {
         "COMPASS: a new soft pill look (right-click the bar, or the compass settings): a rounded bar with a pointer in the middle, bigger N E S W, markers that fade and shrink towards the edges, and a different picture for each kind of marker. Off until you pick it. A /reload is enough.",
         "FRESH QUEST DATA from QuestieDB 1.1.8: new and corrected quests, creatures, objects, items and quest XP.",
@@ -311,7 +315,7 @@ local NEW = {
         "RESTART THE GAME after updating (not just /reload): there are new files.",
         "FISHING ROUTE: /lazy fish route, the button on the Fishing page or the minimap menu. Where to fish at your skill, what to train next, and buttons that point the arrow. On those trips the arrow is a FISH (/lazy arrow turns the big arrow on).",
         "Two new ticks on the Fishing page, off until you tick them: the fishing level your zone needs, and about what you have earned this session, both on the fishing bar.",
-        "The zone numbers come from fishing guides that use Classic data, and prices are rough. Not confirmed in game yet: please tell us what you see.",
+        "The zone numbers come from fishing guides that use Classic data, and prices are rough. Please tell us if anything looks wrong.",
     } },
     { "0.33.1", {
         "FRESH QUEST DATA from QuestieDB 1.1.7: updated quests, creatures, objects and drops, and goals for the mount quests.",
@@ -320,7 +324,7 @@ local NEW = {
     { "0.33.0", {
         "RESTART THE GAME after updating (not just /reload): there is a new file.",
         "BATTLEGROUNDS (experimental) has its own page in the options, all off until you turn it on: queue timers, base capture and flag timers, a score guess, shift-click callouts and Alterac Valley hand-ins. It includes Darkspear Islands.",
-        "Not yet confirmed in a real battleground. /lazy pvp test shows sample timers. In a battleground, /lazy pvp check prints what we need for a bug report.",
+        "/lazy pvp test shows sample timers. In a battleground, /lazy pvp check prints what we need for a bug report.",
     } },
     { "0.32.1", {
         "Cosmetic fix to the nameplate options: only the plates you are using show ticks now. The other kind's settings are kept and come back when you switch.",

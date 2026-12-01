@@ -220,7 +220,7 @@ its own click, and what a button casts can only change between fights. `/lazy sh
 Drop the set can have its own key (options, My class, Totems, or the game's key bindings): one totem a press, from the set picked on the panel.
 
 ## Battlegrounds (experimental)
-All of it is off until you turn it on, on the **Battlegrounds** page of the options. It is experimental and not yet confirmed in game.
+All of it is off until you turn it on, on the **Battlegrounds** page of the options. It is experimental, so please report anything that looks wrong.
 With the Capping addon loaded, these helpers stay out of its way.
 - **Queue timers:** the game's expected wait, the time left to accept, and the countdown before the battle.
 - **Capture timers:** Arathi Basin and Darkspear Islands (60 seconds), Alterac Valley (5 minutes). A base already being taken when you arrive gets no timer.

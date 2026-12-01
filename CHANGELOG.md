@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.38.1
+
+A `/reload` is enough after updating.
+
+### Changed
+- **Smaller node pins** on the world map and the minimap.
+- Older notes no longer say anything is unconfirmed. Please report anything that looks wrong.
+
 ## 0.38.0
 
 A `/reload` is enough after updating.
@@ -137,7 +145,7 @@ Coming from 0.32.0, `/reload` is enough. From anything older, fully restart the 
 ### Changed
 - When the game hides who a mob is attacking, the health bar colours now leave the game's own colour instead of guessing.
 
-Plates v2 is new and not yet confirmed in game, especially in dungeons, where the game hides some combat values. The pull warning stays quiet when it cannot read your threat. Please report what you see.
+Plates v2 is new. In dungeons the game hides some combat values, and the pull warning stays quiet when it cannot read your threat. Please report anything that looks wrong.
 
 ## 0.31.1
 
@@ -151,7 +159,7 @@ From 0.30.0, `/reload` is enough. Coming from 0.29.1 or older? **Fully restart t
 - **Cooking your catch.** `/lazy fish cook` lists the recipes you know that use the fish in your bags: how many you can make now, what is still missing, and which can still raise your cooking. It also names common raw fish you are carrying that none of your recipes use.
 - A tick on the Fishing page adds it to the fishing bar while your pole is on (off until you turn it on). Point at the line for the list, or click it to have the list in chat.
 - It uses your recipes from your own cooking window, so open that once first. The colours are from the last time you opened it, and the Crafting module has to be on for it to read them.
-- Not yet confirmed in game. Please report what works and what does not.
+- Please report anything that looks wrong.
 
 ## 0.30.0
 
@@ -165,7 +173,7 @@ From 0.30.0, `/reload` is enough. Coming from 0.29.1 or older? **Fully restart t
   - **Lure button** with a warning when your pole has no lure or it is about to wear off.
   - **Auto loot while fishing**, a **catch log** for each zone (`/lazy fish log`), your **fishing skill** and points gained (`/lazy fish status`), and **pool spots on the world map**.
 - Nothing fishes for you: you press for every cast and click the bobber yourself.
-- The fishing helpers are new and not yet confirmed in game. Please report what works and what does not.
+- The fishing helpers are new. Please report anything that looks wrong.
 
 ### Fixed
 - `/lazy fish` no longer counts zeppelin or shipwreck debris as a fishing spot.
@@ -178,7 +186,7 @@ Coming from 0.28.1 or older? **Fully restart the game after updating.** From 0.2
 - **Less work from the quest map**, aimed at a report of the game skipping in Stranglethorn:
   - It looked up the same quest and mob details again for every spot. It now does that once for each quest objective. Quests with many spots, such as hunting quests, gain the most.
   - It redrew all its pins every 15 seconds. It now waits until you have moved about 75 yards, or about a minute. Quest changes still update it straight away.
-- It is not yet confirmed in game that this stops the skipping. If it still happens, try `/lazy questmap off` for a few minutes and tell us whether it stops (`/lazy questmap on` brings it back).
+- This is meant to stop the skipping. If it still happens, try `/lazy questmap off` for a few minutes and tell us whether it stops (`/lazy questmap on` brings it back).
 
 ## 0.29.0
 
@@ -189,7 +197,7 @@ Coming from 0.28.1 or older? **Fully restart the game after updating.** From 0.2
   - If the key already does something else, you are told what, and you press it again to take it over.
   - Each press drops the next totem of the set picked on the panel (Solo, Dungeon or Healing). The game needs one press per totem.
   - It works with the totem bar switched off.
-  - It is made to work during fights, but that has not been confirmed in game yet, so please report.
+  - It is made to work during fights. Please report anything that looks wrong.
   - Keys and sets can only be changed outside combat.
 
 ## 0.28.1
@@ -209,7 +217,7 @@ Coming from 0.28.1 or older? **Fully restart the game after updating.** From 0.2
 ### New
 - **Specs on player tooltips** *(off until you turn it on)*: point at a player and see a line like **Spec: Holy (31/20/0)**. Turn it on under **Chat and groups, Player tooltips**, or with `/lazy spec on`. The first look at a player takes a moment and needs them close enough to inspect. New players are not looked up during a fight. If no spec shows, target them and type `/lazy spec check`.
 - **Paladin helpers** *(off until you turn them on, under **My class**, or `/lazy paladin all`)*:
-  - **Seal and aura buttons** that turn red when yours is missing. Point at one for a menu of your seals or auras. The menus are built to open during fights, but that has not been confirmed in game yet, so please report.
+  - **Seal and aura buttons** that turn red when yours is missing. Point at one for a menu of your seals or auras. The menus are built to open during fights. Please report anything that looks wrong.
   - **Righteous Fury** button for tanking, with a warning if a fight starts without it.
   - **Cleanse buttons** for you and your party: green for poison, brown for disease, blue for magic.
   - The panel has its own size, lock and layout.

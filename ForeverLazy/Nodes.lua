@@ -226,12 +226,12 @@ function RefreshPins()
     for idx, n in ipairs(Nodes()) do
         if WantKind(n) then
             local f = pinFrames[idx]
-            if not f then f = MakePin(30, true); pinFrames[idx] = f end
+            if not f then f = MakePin(22, true); pinFrames[idx] = f end
             Paint(f, n)
             pcall(hbdp.AddWorldMapIconWorld, hbdp, pinRef, f, n.i, n.x, n.y, 1)
             if mini then
                 local m = miniFrames[idx]
-                if not m then m = MakePin(20, true); m.mini = true; miniFrames[idx] = m end
+                if not m then m = MakePin(14, true); m.mini = true; miniFrames[idx] = m end
                 Paint(m, n)
                 pcall(hbdp.AddMinimapIconWorld, hbdp, miniRef, m, n.i, n.x, n.y, false)
             end

@@ -1024,7 +1024,7 @@ local function BuildControls(parent)
             function(v) DB()[key] = v and true or nil; BGRedraw() end)
     end
     Header(content, "Battleground timers")
-    Label(content, L("Experimental: not yet confirmed in game, so please report what you see. With the Capping addon loaded, these stay out of its way."))
+    Label(content, L("Experimental: please report anything that looks wrong. With the Capping addon loaded, these stay out of its way."))
     y = y - 36
     BGCheck(L("Queue timers: expected wait, time left to accept, and when the battle begins"), "bgQueue")
     BGCheck(L("Time until a base being taken changes hands (Arathi Basin, Alterac Valley, Darkspear Islands)"), "bgNodes")
