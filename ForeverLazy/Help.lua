@@ -284,23 +284,23 @@ local NEW = {
         "MAP: a Hide marks button on the world map hides my markers there and on the minimap; press it again to bring them back.",
         "FISHING: the fishing bar now shows only while your pole is on. Put it on with your cast key or the pole key (game key bindings, AddOns).",
         "NEW, each off until you tick it: quest-type colours in a quest giver's window (Quest map), and party messages for finished objectives, accepted and abandoned quests and quest-starting loot (Quest sounds).",
-        "A /reload is enough after 0.36.0. These are not confirmed in game yet: please tell us what you see.",
+        "A /reload is enough after 0.36.0. Please tell us what you see.",
     } },
     { "0.36.0", {
         "RESTART THE GAME after updating (not just /reload): there are new files.",
         "A BETTER QUEST MAP: tighter, rounder areas that follow where the mobs are, and ! and ? coloured by kind (blue repeatable, red PvP, purple event). Options, Quest map.",
         "NEW ON THE MAP, each off until you tick it: Blizzard's own quest markers, walking routes, grey low-level quests, and service markers (mailboxes, trainers, flight masters and more).",
         "SEARCH (/lazy find) now finds creatures, objects and items too. The tracker shows quest timers, sorts five ways, and can list your tracked achievements and recipes.",
-        "Much of this is not confirmed in the real game yet: please tell us what you see.",
+        "Please tell us what you see.",
     } },
     { "0.35.1", {
         "TRACKER FIXED: a spot outdoors named after a dungeon no longer counts as being inside it, and hidden dungeon quests no longer read as an empty log. A /reload is enough.",
         "MAP: each quest's area has its own colour, and hovering anywhere inside one shows what to kill or collect and your progress.",
-        "Right-clicking or left-clicking the quest item and gear upgrade buttons should work again. These fixes are not confirmed in game yet: please tell us what you see.",
+        "Right-clicking or left-clicking the quest item and gear upgrade buttons should work again. Please tell us what you see.",
     } },
     { "0.35.0", {
         "A LESS CLUTTERED MAP: where your quest mobs are is now a blue area with a bright edge, on the map and minimap, in place of the circles. No pins on mobs, and your ! and ? stay on top. A /reload is enough.",
-        "Hover the edge of an area for the quest, and click it to point the arrow there. The new shading is not confirmed in game yet: if it looks wrong, please send us a screenshot.",
+        "Hover the edge of an area for the quest, and click it to point the arrow there. If it looks wrong, please send us a screenshot.",
     } },
     { "0.34.0", {
         "RESTART THE GAME after updating (not just /reload): there are new files.",

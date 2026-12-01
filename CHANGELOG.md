@@ -13,7 +13,7 @@ Coming from 0.36.0, a `/reload` is enough. From anything older, restart the game
 - **The fishing bar shows only while your pole is on**, also with the pole button ticked. To put the pole on, use your cast key or the pole and weapons key (game key bindings, under AddOns).
 - In a dungeon finder group, quest messages now go to instance chat.
 
-These were tested with a pretend game and are not confirmed in the real one yet, so please report what you see.
+Please report anything that looks wrong.
 ## 0.36.0
 
 **Restart the game** after updating, a `/reload` is not enough: there are new files.
@@ -33,7 +33,7 @@ These were tested with a pretend game and are not confirmed in the real one yet,
 - **Quest areas are tighter and rounder.** They curve around where the mobs are, leave out much more empty ground, and places far apart get areas of their own.
 - Where compass markers meet, the more important one is on top.
 
-Much of this was tested with a pretend game and not confirmed in the real one yet, so please report what you see. In particular, what Blizzard's markers, achievements and recipes show on WoW Forever has not been checked.
+Please report anything that looks wrong.
 ## 0.35.1
 
 A `/reload` is enough after updating.
@@ -49,7 +49,7 @@ A `/reload` is enough after updating.
 - **Each quest's area on the map has its own colour**, on the world map and the minimap.
 - **Hover anywhere inside an area** to see the quest, what to kill or collect, your progress and what drops the item. Where areas overlap, each quest is listed. Click an area's edge to point the arrow there.
 
-The tracker problem was reproduced with a pretend game. None of this is confirmed in the real game yet, so please report what you see.
+Please report what you see.
 
 ## 0.35.0
 
@@ -63,7 +63,7 @@ A `/reload` is enough after updating.
 - Hover the edge of an area for the quest and your progress, and click it to point the arrow there.
 - The "Skull and diamond icons on mob spots" option is gone. Green dots still mark things you click on the ground.
 
-The new shading is not confirmed in game yet. If you see edges with no blue inside, or blue that does not match the edges, please send a screenshot.
+If you see edges with no blue inside, or blue that does not match the edges, please send a screenshot.
 
 ## 0.34.0
 
