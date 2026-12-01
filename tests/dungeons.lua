@@ -24,8 +24,8 @@ local function test(name, fn)
 end
 
 test("each of the five from OpenMap has its entrance", function()
-    for _, d in ipairs({ { "Alcaz Prison", 1445.753 }, { "Blackmaw Hold", 1447.386 }, { "The Drowned City", 1434.213 },
-        { "Krol'dok Stronghold", 2548.375 }, { "Shaper's Terrace", 1449.481 } }) do
+    for _, d in ipairs({ { "Alcaz Prison", 1445.7527 }, { "Blackmaw Hold", 1447.3858 }, { "The Drowned City", 1434.2124 },
+        { "Krol'dok Stronghold", 2548.3745 }, { "Shaper's Terrace", 1449.48 } }) do
         local inst, x, _, label = api.DungeonEntrance(d[1])
         assert(inst, "no entrance: " .. d[1])
         assert(math.abs(x - d[2]) < 0.0001, d[1] .. " is at " .. tostring(x))

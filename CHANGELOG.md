@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.38.0
+
+A `/reload` is enough after updating.
+
+### New
+- **Soft pill look for the compass** (off until you pick it: right-click the bar, or the compass settings). A rounded, outlined bar with a pointer in the middle, bigger and bolder N, E, S and W, markers that fade and shrink towards the edges, and a different picture for each kind of marker: a skull for what to kill, `?` for a hand-in, a star for your pins, a diamond for the next stop, a dot in their class colour for your group, and a tombstone for your body. ForeverLazy Compass has the same look.
+- **Fresh quest data** from QuestieDB 1.1.8: 11 new quests and about 600 changed, about 1,120 creatures changed, 7 new objects and about 280 changed, 75 changed items, 3 new quest XP values, 6 new quest tags, and a longer dungeon list. The walking routes are rebuilt from it too.
+
+Please report anything that looks wrong.
 ## 0.37.0
 
 Coming from 0.36.0, a `/reload` is enough. From anything older, restart the game.

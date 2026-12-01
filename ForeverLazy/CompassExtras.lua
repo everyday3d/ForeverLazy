@@ -142,6 +142,7 @@ function addon.CompassMenu()
         Switch("Distance under the markers", "compassDistance"),
         Switch("Quest icons", "compassIcons"),
         Switch("Next stop in words", "compassText"),
+        Switch("Soft pill look", "compassPill"),
         { text = (db.waypointArrowOff == false and "|cff55ff55on|r   " or "off  ") .. L("Main arrow"), fn = function()
             db.waypointArrowOff = db.waypointArrowOff == false          -- shown only when this is false
             if addon.RefreshOptions then addon.RefreshOptions() end
@@ -197,14 +198,33 @@ end
 
 local function Directions(bar, facing, half)
     local on = DB().compassDirections == true and facing ~= nil
+    local pill = bar.pillOn == true
     if not bar.letters then
         if not on then return end
         bar.letters = {}
         for i, d in ipairs(DIRECTIONS) do
             local fs = bar:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
             fs:SetText(d[1])
-            if d[1] == "N" then fs:SetTextColor(1, 0.35, 0.3) else fs:SetTextColor(0.85, 0.85, 0.85) end
+            local font, size, flags = fs:GetFont()
+            fs.plainFont = { font, size, flags }
             bar.letters[i] = fs
+        end
+        bar.lettersPill = nil
+    end
+    -- the pill has bigger, bolder letters; the plain bar keeps the small ones
+    if bar.lettersPill ~= pill then
+        bar.lettersPill = pill
+        for i, d in ipairs(DIRECTIONS) do
+            local fs = bar.letters[i]
+            local north = d[1] == "N"
+            if pill then
+                pcall(fs.SetFont, fs, STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF", 15, "OUTLINE")
+                if north then fs:SetTextColor(1, 0.55, 0.48) else fs:SetTextColor(0.93, 0.95, 0.98) end
+            else
+                local p = fs.plainFont
+                if p and p[1] then pcall(fs.SetFont, fs, p[1], p[2], p[3]) end
+                if north then fs:SetTextColor(1, 0.35, 0.3) else fs:SetTextColor(0.85, 0.85, 0.85) end
+            end
         end
     end
     for i, d in ipairs(DIRECTIONS) do
@@ -212,6 +232,7 @@ local function Directions(bar, facing, half)
         local x = on and addon.CompassOffset(d[2], facing, half)
         if x then
             fs:ClearAllPoints(); fs:SetPoint("CENTER", bar, "CENTER", x, 0); fs:Show()
+            fs:SetAlpha(pill and (addon.CompassEdge and (addon.CompassEdge(math.abs(x) / half)) or 1) or 1)
         else
             fs:Hide()
         end
@@ -279,7 +300,9 @@ function addon.CompassDraw(bar, drawn, facing, px, py)
         m.offset = d.offset
         list[#list + 1] = { offset = d.offset, info = info and { who = info.who, name = info.name, wp = info.wp, yards = yards } or nil }
         -- icons: only on markers that are not already a person or a letter
-        local kind = info and not s[5] and not s[6] and db.compassIcons == true
+        local pill = bar.pillOn == true
+        m.dist:ClearAllPoints(); m.dist:SetPoint("TOP", m, "BOTTOM", 0, pill and -4 or -1)
+        local kind = info and not s[5] and not s[6] and (db.compassIcons == true or pill)
             and (PickedKind(info.wp) or addon.CompassKind(info.name, info.wp and info.wp.quests) or info.kind)
         if kind and ICON[kind] then
             m.tex:SetColorTexture(0, 0, 0, 0)
@@ -288,11 +311,25 @@ function addon.CompassDraw(bar, drawn, facing, px, py)
             m.icon:Show()
             m:SetSize(16, 18)
         end
-        -- a lesser quest (ForeverLazyCompass): a thin tick, so it never buries what matters
+        -- a lesser quest (ForeverLazyCompass): a thin tick (a small dot on the pill), so it never buries what matters
         if info and info.kind == "more" then
             m.icon:Hide()
-            m.tex:SetColorTexture(s[4][1], s[4][2], s[4][3], 0.85)
-            m:SetSize(4, 18)
+            if pill then
+                m.tex:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask"); m.tex:SetVertexColor(s[4][1], s[4][2], s[4][3], 0.9)
+                m.tex:ClearAllPoints(); m.tex:SetSize(6, 6); m.tex:SetPoint("CENTER")
+                m:SetSize(8, 18)
+            else
+                m.tex:SetColorTexture(s[4][1], s[4][2], s[4][3], 0.85)
+                m:SetSize(4, 18)
+            end
+        end
+        -- the next stop on the pill without a quest picture of its own: a diamond
+        if pill and info and info.who == "Next stop" and not (kind and ICON[kind]) then
+            m.tex:SetColorTexture(0, 0, 0, 0)
+            m.icon:SetTexture("Interface\\TargetingFrame\\UI-RaidTargetingIcons")
+            if SetRaidTargetIconTexture then SetRaidTargetIconTexture(m.icon, 3) end
+            m.icon:Show()
+            m:SetSize(16, 18)
         end
         -- the tombstone does not wait for the icons option: it is the only thing on the bar then
         if info and info.kind == "corpse" then

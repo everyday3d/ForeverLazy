@@ -103,6 +103,7 @@ local TIPS = {
     ["Also announce quests I accept"] = "Tells your group when you pick up a quest. Off unless you tick it.",
     ["Also announce quests I abandon"] = "Tells your group when you drop a quest. Off unless you tick it.",
     ["Also announce when I loot an item that starts a quest"] = "Tells your group when you loot something that starts a quest. Off unless you tick it.",
+    ["... soft pill look: rounded, with a center pointer, bigger letters and fading edges"] = "A rounded compass bar with a pointer in the middle, bigger N, E, S and W, markers that fade and shrink towards the edges, and a different picture for each kind of marker. Off, the bar looks as before.",
     ["Show quest givers (!) and hand-ins (?) on the map"] = "Marks quests you can pick up and finished quests to hand in.",
     ["Also list the achievements I am tracking"] = "Achievements you track in the game's achievement window show under your quests. Off unless you tick it.",
     ["Also list the profession recipes I am tracking, with what I still need"] = "Recipes you track in your profession window show under your quests, with how much of each material you have. Off unless you tick it.",

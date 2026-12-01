@@ -129,11 +129,12 @@ test("size stays within its limits, and the right-click menu switches things", f
     addon.ShowMenu = function(list) items = list end
     db.compassDirections = nil
     bar.scripts.OnMouseUp(bar, "LeftButton"); assert(not items)
-    bar.scripts.OnMouseUp(bar, "RightButton"); assert(items and #items == 8)
+    bar.scripts.OnMouseUp(bar, "RightButton"); assert(items and #items == 9)
     items[1].fn(); assert(db.compassDirections == true)
-    items[7].fn(); assert(db.compassBar == false)
-    items[5].fn(); assert(db.waypointArrowOff == false, "the arrow starts off, so the menu turns it on")
-    addon.CompassMenu(); items[5].fn(); assert(db.waypointArrowOff == true)
+    items[8].fn(); assert(db.compassBar == false)
+    items[5].fn(); assert(db.compassPill == true, "the soft pill look is in the menu")
+    items[6].fn(); assert(db.waypointArrowOff == false, "the arrow starts off, so the menu turns it on")
+    addon.CompassMenu(); items[6].fn(); assert(db.waypointArrowOff == true)
     items[4].fn(); assert(db.compassText == true)
 end)
 test("the next stop in words: only when ticked, with what to do and how far", function()

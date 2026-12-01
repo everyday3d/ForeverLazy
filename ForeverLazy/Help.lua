@@ -280,6 +280,11 @@ end
 -- What is new
 --------------------------------------------------------------------------------
 local NEW = {
+    { "0.38.0", {
+        "COMPASS: a new soft pill look (right-click the bar, or the compass settings): a rounded bar with a pointer in the middle, bigger N E S W, markers that fade and shrink towards the edges, and a different picture for each kind of marker. Off until you pick it. A /reload is enough.",
+        "FRESH QUEST DATA from QuestieDB 1.1.8: new and corrected quests, creatures, objects, items and quest XP.",
+        "Please tell us what you see.",
+    } },
     { "0.37.0", {
         "MAP: a Hide marks button on the world map hides my markers there and on the minimap; press it again to bring them back.",
         "FISHING: the fishing bar now shows only while your pole is on. Put it on with your cast key or the pole key (game key bindings, AddOns).",

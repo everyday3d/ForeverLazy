@@ -839,7 +839,7 @@ local provider = {
         local db = addon.CompassSettings()
         if not db then return nil end
         local out = { pos = db.pos and db.pos.compass, units = db.units }
-        for _, key in ipairs({ "compassDirections", "compassDistance", "compassIcons", "compassText", "compassScale", "compassLocked",
+        for _, key in ipairs({ "compassDirections", "compassDistance", "compassIcons", "compassText", "compassPill", "compassScale", "compassLocked",
                                "compassHideCombat", "compassHideResting", "compassHideTaxi", "compassHideInstance" }) do
             out[key] = db[key]
         end
