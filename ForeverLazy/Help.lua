@@ -280,6 +280,10 @@ end
 -- What is new
 --------------------------------------------------------------------------------
 local NEW = {
+    { "0.38.2", {
+        "BLESSINGS: follow PallyPower (off until you turn it on: /lazy blessings pp). The button casts what your group's leader assigns you there; when they clear it, your own choices are back. A /reload is enough.",
+        "Please tell us what you see.",
+    } },
     { "0.38.1", {
         "NODE PINS: the herb and ore pins on the world map and the minimap are smaller. A /reload is enough.",
         "Please tell us what you see.",

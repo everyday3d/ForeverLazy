@@ -88,9 +88,26 @@ local function Short(full)
 end
 addon.BlessingShort = Short
 
+-- PallyPower (the paladin addon many raids use): when I follow it, what the group's leader assigns me there wins over my own choices.
+-- Its messages (prefix PLPWR): "ASSIGN name classNumber blessingNumber", "MASSIGN name blessingNumber" and "CLEAR".
+local PP_PREFIX = "PLPWR"
+local PP_BLESSING = { "Wisdom", "Might", "Kings", "Salvation", "Light", "Sanctuary", "Sacrifice" }          -- PallyPower's numbers 1 to 7
+local PP_CLASS = { "WARRIOR", "ROGUE", "PRIEST", "DRUID", "PALADIN", "HUNTER", "MAGE", "WARLOCK", "SHAMAN" }   -- its class numbers 1 to 9
+local pp = {}                  -- CLASS -> blessing short name, or "none": what PallyPower assigned me (kept for this session only)
+function addon.BlessFollowPP()
+    local db = DB()
+    return db ~= nil and db.blessFollowPP == true and IsInGroup ~= nil and IsInGroup() == true
+end
+
 -- the blessing a class gets: my choice, else the usual one when I have it, else none
 function addon.BlessingFor(class, available)
     local db = DB()
+    local viaPP = pp[class]
+    if viaPP and addon.BlessFollowPP() then
+        if viaPP == "none" then return nil end
+        for _, full in ipairs(available or {}) do if Short(full) == viaPP then return full end end
+        return nil
+    end
     local mine = db and db.blessings and db.blessings[class]
     if mine == "none" then return nil end
     if mine then return mine end
@@ -108,7 +125,7 @@ end
 
 -- the blessing one group member gets: in by-player mode my choice for that name, else what their class gets
 function addon.BlessingForMember(m, available)
-    if addon.BlessByPlayer() then
+    if addon.BlessByPlayer() and not (pp[m.class] and addon.BlessFollowPP()) then
         local db = DB()
         local mine = m.name and db.blessPlayers and db.blessPlayers[m.name]
         if mine == "none" then return nil end
@@ -614,6 +631,43 @@ function addon:OnBlessNames(prefix, message, distribution, sender)
 end
 if addon.RegisterComm then pcall(addon.RegisterComm, addon, NAMES_PREFIX, "OnBlessNames") end
 
+-- What PallyPower's leader assigned to me. Only the group leader or an assistant counts, and only lines naming me.
+function addon.BlessReadPP(message, sender)
+    local me = UnitName and UnitName("player")
+    local who = (sender or ""):match("^([^%-]+)") or sender
+    if not (me and who and who ~= me and type(message) == "string") then return false end
+    if not ((UnitIsGroupLeader and UnitIsGroupLeader(who)) or (UnitIsGroupAssistant and UnitIsGroupAssistant(who))) then return false end
+    local function Mine(name) return name ~= nil and (name:match("^([^%-]+)") or name) == me end
+    local function Blessing(n) n = tonumber(n); if n == 0 then return "none" end; return n and PP_BLESSING[n] end
+    local changed
+    local name, class, skill = message:match("^ASSIGN (%S+) (%d+) (%d+)$")
+    if name then
+        local c, b = PP_CLASS[tonumber(class)], Blessing(skill)
+        if Mine(name) and c and b then pp[c] = b; changed = true end
+    else
+        name, skill = message:match("^MASSIGN (%S+) (%d+)$")
+        if name then
+            local b = Blessing(skill)
+            if Mine(name) and b then for _, c in ipairs(PP_CLASS) do pp[c] = b end; changed = true end
+        elseif message:match("^CLEAR") and next(pp) then
+            pp = {}; changed = true
+        end
+    end
+    if changed then
+        if addon.BlessingsRefresh then pcall(addon.BlessingsRefresh) end
+        if addon.BlessSend then addon.BlessSend("U") end
+    end
+    return changed == true
+end
+
+function addon:OnBlessPP(prefix, message, distribution, sender)
+    if prefix ~= PP_PREFIX or type(message) ~= "string" or #message > 250 or Quiet() then return end
+    if not addon.BlessFollowPP() then return end
+    addon.BlessReadPP(message, sender)
+end
+if addon.RegisterComm then pcall(addon.RegisterComm, addon, PP_PREFIX, "OnBlessPP") end
+function addon.BlessPPAssignments() return pp end
+
 local helloPending
 local function HelloSoon()
     if helloPending or not (C_Timer and C_Timer.After) then return end
@@ -938,6 +992,7 @@ function addon.BlessingsDebug()
         end
     end
     Add("")
+    Add("Following PallyPower: " .. ((DB() and DB().blessFollowPP == true) and "on" or "off"))
     Add("Sharing with other paladins: " .. ((DB() and DB().blessShare == false) and "OFF" or "on"))
     local any = false
     for name, e in pairs(lastOthers) do
@@ -1001,6 +1056,8 @@ function addon:HandleExtraCommand(cmd, rest)
             db.blessByPlayer = not db.blessByPlayer or nil
             Print(db.blessByPlayer and L("blessings: a blessing for each player (a raid still goes by class)") or L("blessings: a blessing for each class"))
             if addon.BlessSend then addon.BlessSend("U") end
+        elseif a == "pallypower" or a == "pp" or a == "pallypower on" or a == "pp on" then db.blessFollowPP = true; Print(L("blessings: following the group leader's PallyPower assignments for you (the leader's PallyPower sends them; when it is cleared, your own choices are back)")); addon.BlessSend("H")
+        elseif a == "pallypower off" or a == "pp off" then db.blessFollowPP = nil; Print(L("blessings: not following PallyPower; your own choices are used")); if addon.BlessingsRefresh then pcall(addon.BlessingsRefresh) end
         elseif a == "reset" then db.blessings = nil; db.blessPlayers = nil; Print(L("blessings: back to the usual choices (Might for fighters, Wisdom for casters)"))
         elseif a == "share off" then db.blessShare = false; Print(L("blessings: not sharing with other paladins (each paladin then casts what they chose)"))
         elseif a == "share on" or a == "share" then db.blessShare = nil; Print(L("blessings: sharing with other paladins who have Forever Lazy (the one first in the alphabet casts a blessing two paladins both chose)")); addon.BlessSend("H")

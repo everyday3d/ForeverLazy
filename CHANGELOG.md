@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.38.2
+
+A `/reload` is enough after updating.
+
+### New
+- **Follow PallyPower** (off until you turn it on: `/lazy blessings pp`). When your group's leader or an assistant hands you a blessing in PallyPower, the blessings button casts that one for that class instead of your own choice. When they clear it, your own choices are back. `/lazy blessings pp off` turns it off. Please report anything that looks wrong.
+
 ## 0.38.1
 
 A `/reload` is enough after updating.
