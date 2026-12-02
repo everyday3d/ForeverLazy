@@ -164,6 +164,8 @@ local function BuildNow()
     frame:SetScale((DB() and DB().bagsScale) or 1)
     if UISpecialFrames then table.insert(UISpecialFrames, "ForeverLazyBagsFrame" .. GN) end
     frame:Hide()
+    -- closing my bags counts as having looked at what was new
+    if not isBank then frame:HookScript("OnHide", function() if addon.AllItemsSeen then addon.AllItemsSeen() end end) end
 
     frame.title = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     frame.title:SetPoint("TOPLEFT", 10, -9)
@@ -251,7 +253,9 @@ local function BuildNow()
         function() DB().bagsByCategory = ByCat() and false or nil end)
     Row(9, function() return "Category tabs on top: " .. (TabsOn() and "on" or "off") end,
         function() DB().bagsTabs = (not TabsOn()) or nil end)
-    panel:SetSize(210, 8 + 9 * 26 + 26)
+    Row(10, function() return "New item glow: " .. ((DB().bagsNewGlow == true) and "on" or "off") end,
+        function() DB().bagsNewGlow = DB().bagsNewGlow ~= true end)
+    panel:SetSize(210, 8 + 10 * 26 + 26)
     local note = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     note:SetPoint("BOTTOM", 0, 6)
     note:SetWidth(190)
@@ -499,6 +503,33 @@ local function UpdateButton(b, bag, slot)
     b.flLevel:SetText(lvlText)
     if addon.GearMark then pcall(addon.GearMark, b, info and info.hyperlink) end          -- a green ^ on an upgrade (GearAdvisor.lua)
     if r then b.flLevel:SetTextColor(r, g, bl) else b.flLevel:SetTextColor(1, 1, 1) end
+    -- a pulsing blue glow on what has come in since I last looked; pointing at it is looking
+    local new = info and addon.ItemIsNew and addon.ItemIsNew(info.itemID)
+    b.flItem = info and info.itemID or nil
+    if new and not b.flNew then
+        b.flNew = b:CreateTexture(nil, "OVERLAY", nil, 2)
+        b.flNew:SetTexture("Interface\\Buttons\\UI-ActionButton-Border")
+        b.flNew:SetBlendMode("ADD")
+        b.flNew:SetVertexColor(0.3, 0.9, 1, 1)
+        b.flNew:SetPoint("CENTER")
+        if b.flNew.CreateAnimationGroup then
+            local pulse = b.flNew:CreateAnimationGroup()
+            local fade = pulse:CreateAnimation("Alpha")
+            fade:SetFromAlpha(1); fade:SetToAlpha(0.25); fade:SetDuration(0.7)
+            pulse:SetLooping("BOUNCE")
+            pulse:Play()
+        end
+        b:HookScript("OnEnter", function(self)
+            if self.flNew and self.flNew:IsShown() then
+                if addon.ItemSeen then addon.ItemSeen(self.flItem) end
+                self.flNew:Hide()
+            end
+        end)
+    end
+    if b.flNew then
+        b.flNew:SetSize(SZ * 1.9, SZ * 1.9)
+        b.flNew:SetShown(new and true or false)
+    end
     if b.flCool and C_Container and C_Container.GetContainerItemCooldown then
         local ok, s, d = pcall(C_Container.GetContainerItemCooldown, bag, slot)
         if ok and s and d and d > 0 then b.flCool:SetCooldown(s, d) else b.flCool:Clear() end

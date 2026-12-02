@@ -543,6 +543,10 @@ local function BuildControls(parent)
     Header(content, "Bags")
     Check(content, L("Our bag window instead of the game's bags"), 16,
         function() return DB().bagsReplace == true end, function(v) DB().bagsReplace = v or nil; if addon.BagSyncWrappers then addon.BagSyncWrappers(true) end end)
+    Check(content, L("... new items glow in it until I have looked at them"), 40,
+        function() return DB().bagsNewGlow == true end, function(v) DB().bagsNewGlow = v and true or false end)
+    Check(content, L("When my bags are full, show the cheapest things I could throw away (/lazy toss shows them any time)"), 16,
+        function() return DB().tossPrompt == true end, function(v) DB().tossPrompt = v or nil end)
     Header(content, "Selling and looting")
     Check(content, L("Sell grey loot when a vendor opens (off until you tick it; items you protect with /lazy keep are never sold)"), 16,
         function() return DB().sellGray == true end, function(v) DB().sellGray = v or nil end)

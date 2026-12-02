@@ -1,4 +1,5 @@
--- Two small loot helpers, both off until you turn them on (options, or the commands):
+-- Small loot and bag helpers, off until you turn them on except the new item glow (options, or the commands):
+--   New item glow and /lazy toss: further down.
 --   Sell grey loot: when a vendor opens, the grey (junk) items in your bags are sold, one by one, and the total is said in chat.
 --       /lazy sellgray on|off      /lazy sellgray now   (sell them at the open vendor, even with the automatic part off)
 --       Items on your protect list (/lazy keep) are never sold.
@@ -115,14 +116,240 @@ end
 addon.FastLootNow = FastLoot
 
 --------------------------------------------------------------------------------
+-- New items: what has come into my bags since I last looked (tests/bagextras.lua). The bag window makes these glow
+-- (bagsNewGlow, on to start with). Moving or splitting stacks is not new: only owning more of something is.
+--------------------------------------------------------------------------------
+local had, fresh = nil, {}          -- itemID -> how many I carried; itemID -> not looked at yet
+function addon.NewItemTrack(counts)
+    if had then
+        for id, n in pairs(counts) do if n > (had[id] or 0) then fresh[id] = true end end
+        for id in pairs(fresh) do if not counts[id] then fresh[id] = nil end end
+    end
+    had = counts
+end
+function addon.ItemIsNew(id)
+    local db = DB()
+    return db ~= nil and db.bagsNewGlow == true and id ~= nil and fresh[id] == true
+end
+function addon.ItemSeen(id) if id then fresh[id] = nil end end
+function addon.AllItemsSeen() fresh = {} end
+
+local function CountBags()
+    local counts = {}
+    if not (C_Container and C_Container.GetContainerNumSlots and C_Container.GetContainerItemInfo) then return counts end
+    for _, bag in ipairs(BagIds()) do
+        for slot = 1, (C_Container.GetContainerNumSlots(bag) or 0) do
+            local info = C_Container.GetContainerItemInfo(bag, slot)
+            if info and info.itemID then counts[info.itemID] = (counts[info.itemID] or 0) + (info.stackCount or 1) end
+        end
+    end
+    return counts
+end
+
+--------------------------------------------------------------------------------
+-- Toss this: the cheapest things I carry, to make room (/lazy toss; it can offer itself when the bags are full: tossPrompt,
+-- off until ticked). Nothing is destroyed except by two clicks of mine on that line.
+--------------------------------------------------------------------------------
+local TOSS_ROWS = 6
+-- slots: { { bag, slot, id, name, quality, price, count, classId, quest, locked }, ... }
+-- Only grey things, and plain white food, drink, potions and trade goods. Never: quest items, things a quest in my log asks
+-- for, my protect list, things no vendor buys (the hearthstone), or anything green or better. Grey first, cheapest first.
+function addon.TossCandidates(slots, isKept, wanted, limit)
+    local out = {}
+    for _, s in ipairs(slots) do
+        local plain = s.quality == 0 or (s.quality == 1 and (s.classId == 0 or s.classId == 7))
+        if plain and (s.price or 0) > 0 and s.name and not s.locked and not s.quest and s.classId ~= 12
+            and not (isKept and isKept(s.name)) and not (wanted and wanted(s.name)) then
+            s.value = s.price * (s.count or 1)
+            out[#out + 1] = s
+        end
+    end
+    table.sort(out, function(a, b)
+        if a.quality ~= b.quality then return a.quality < b.quality end
+        if a.value ~= b.value then return a.value < b.value end
+        if a.bag ~= b.bag then return a.bag < b.bag end
+        return a.slot < b.slot
+    end)
+    for i = #out, (limit or TOSS_ROWS) + 1, -1 do out[i] = nil end
+    return out
+end
+
+-- what the quests in my log ask me to bring
+local function QuestWants()
+    local texts = {}
+    if C_QuestLog and C_QuestLog.GetNumQuestLogEntries and C_QuestLog.GetInfo and C_QuestLog.GetQuestObjectives then
+        for i = 1, (C_QuestLog.GetNumQuestLogEntries() or 0) do
+            local q = C_QuestLog.GetInfo(i)
+            if q and not q.isHeader and q.questID then
+                local ok, objs = pcall(C_QuestLog.GetQuestObjectives, q.questID)
+                for _, o in ipairs(ok and objs or {}) do
+                    if o.type == "item" and o.text then texts[#texts + 1] = o.text:lower() end
+                end
+            end
+        end
+    end
+    return function(name)
+        local low = name:lower()
+        for _, t in ipairs(texts) do if t:find(low, 1, true) then return true end end
+        return false
+    end
+end
+
+local function Tossable()
+    local slots = {}
+    if not (C_Container and C_Container.GetContainerNumSlots and C_Container.GetContainerItemInfo) then return slots end
+    for _, bag in ipairs(BagIds()) do
+        for slot = 1, (C_Container.GetContainerNumSlots(bag) or 0) do
+            local info = C_Container.GetContainerItemInfo(bag, slot)
+            if info and info.itemID and info.hyperlink and not info.hasNoValue then
+                local name, _, _, _, _, _, _, _, _, icon, price, classId = GetItemInfo(info.hyperlink)
+                local quest = false
+                if C_Container.GetContainerItemQuestInfo then
+                    local ok, qi = pcall(C_Container.GetContainerItemQuestInfo, bag, slot)
+                    quest = ok and type(qi) == "table" and (qi.isQuestItem or (qi.questID and qi.questID > 0)) and true or false
+                end
+                slots[#slots + 1] = { bag = bag, slot = slot, id = info.itemID, name = name, quality = info.quality, price = price,
+                                      count = info.stackCount or 1, classId = classId, quest = quest, locked = info.isLocked,
+                                      icon = info.iconFileID or icon, link = info.hyperlink }
+            end
+        end
+    end
+    return addon.TossCandidates(slots, addon.IsKeptItem, QuestWants())
+end
+
+-- destroy what that line showed, and only that: the slot is read again first
+function addon.TossItem(e)
+    if GetCursorInfo and GetCursorInfo() then Print(L("toss: put down what you are holding first")); return false end
+    local still = false
+    for _, s in ipairs(Tossable()) do
+        if s.bag == e.bag and s.slot == e.slot and s.id == e.id and s.count == e.count then still = true end
+    end
+    if not still then Print(L("toss: that has moved or changed, so nothing was destroyed")); return false end
+    C_Container.PickupContainerItem(e.bag, e.slot)
+    local kind, id = GetCursorInfo()
+    if kind ~= "item" or id ~= e.id then ClearCursor(); return false end
+    DeleteCursorItem()
+    Print(string.format(L("destroyed %s x%d (%s at a vendor)"), e.link or e.name, e.count, Money(e.value)))
+    return true
+end
+
+local toss
+local function TossRefresh()
+    if not (toss and toss:IsShown()) then return end
+    local list = Tossable()
+    for i, row in ipairs(toss.rows) do
+        local e = list[i]
+        row.entry = e
+        row.armed = nil
+        row.go:SetText(L("Destroy"))
+        if e then
+            row.icon:SetTexture(e.icon)
+            row.name:SetText((e.quality == 0 and "|cff9d9d9d" or "|cffffffff") .. e.name .. "|r" .. (e.count > 1 and (" x" .. e.count) or ""))
+            row.value:SetText(Money(e.value))
+            row:Show()
+        else
+            row:Hide()
+        end
+    end
+    toss.none:SetShown(#list == 0)
+    toss:SetHeight(86 + math.max(#list, 1) * 26)
+end
+
+local function BuildToss()
+    local f = CreateFrame("Frame", "ForeverLazyTossFrame", UIParent, "BackdropTemplate")
+    f:SetSize(380, 242)
+    f:SetPoint("CENTER", 0, 120)
+    f:SetFrameStrata("DIALOG")
+    f:SetClampedToScreen(true)
+    f:SetMovable(true); f:EnableMouse(true); f:RegisterForDrag("LeftButton")
+    f:SetScript("OnDragStart", function(self) self:StartMoving() end)
+    f:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() end)
+    f:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 14,
+                    insets = { left = 3, right = 3, top = 3, bottom = 3 } })
+    f:SetBackdropColor(0.04, 0.04, 0.06, 0.95)
+    f:SetBackdropBorderColor(0.6, 0.6, 0.7, 1)
+    if UISpecialFrames then table.insert(UISpecialFrames, "ForeverLazyTossFrame") end
+    local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    title:SetPoint("TOPLEFT", 12, -10)
+    title:SetText(L("Bags full? Toss this"))
+    local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
+    close:SetPoint("TOPRIGHT", 2, 2)
+    f.rows = {}
+    for i = 1, TOSS_ROWS do
+        local row = CreateFrame("Frame", nil, f)
+        row:SetSize(356, 24)
+        row:SetPoint("TOPLEFT", 12, -34 - (i - 1) * 26)
+        row.icon = row:CreateTexture(nil, "ARTWORK")
+        row.icon:SetSize(22, 22); row.icon:SetPoint("LEFT")
+        row.name = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        row.name:SetPoint("LEFT", row.icon, "RIGHT", 6, 0); row.name:SetWidth(170); row.name:SetJustifyH("LEFT"); row.name:SetWordWrap(false)
+        row.value = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        row.value:SetPoint("RIGHT", row, "RIGHT", -86, 0)
+        row.go = CreateFrame("Button", nil, row, "UIPanelButtonTemplate")
+        row.go:SetSize(78, 20); row.go:SetPoint("RIGHT")
+        row.go:SetScript("OnClick", function()
+            local e = row.entry
+            if not e then return end
+            -- the first click only asks
+            if not (row.armed and GetTime() - row.armed < 3) then
+                for _, other in ipairs(f.rows) do other.armed = nil; other.go:SetText(L("Destroy")) end
+                row.armed = GetTime()
+                row.go:SetText(L("Sure?"))
+                return
+            end
+            row.armed = nil
+            addon.TossItem(e)
+            TossRefresh()
+        end)
+        f.rows[i] = row
+    end
+    f.none = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    f.none:SetPoint("TOPLEFT", 14, -40)
+    f.none:SetText(L("Nothing here is safe to throw away."))
+    local note = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    note:SetPoint("BOTTOMLEFT", 12, 10)
+    note:SetWidth(356); note:SetJustifyH("LEFT")
+    note:SetText(L("Grey things first, then cheap food and trade goods. Never quest items or your keep list. Destroying cannot be undone."))
+    f:Hide()
+    return f
+end
+
+function addon.ShowToss()
+    toss = toss or BuildToss()
+    toss:Show()
+    TossRefresh()
+end
+
+local offeredAt = -100
+local function BagsFull(message)
+    local db = DB()
+    if not (db and db.tossPrompt == true and message ~= nil and message == _G.ERR_INV_FULL) then return end
+    if (InCombatLockdown and InCombatLockdown()) or GetTime() - offeredAt < 60 then return end
+    offeredAt = GetTime()
+    addon.ShowToss()
+end
+
+--------------------------------------------------------------------------------
 -- Events and commands
 --------------------------------------------------------------------------------
 local ev = CreateFrame("Frame")
-for _, e in ipairs({ "MERCHANT_SHOW", "LOOT_READY" }) do pcall(ev.RegisterEvent, ev, e) end
-ev:SetScript("OnEvent", function(_, event, autoLoot)
+for _, e in ipairs({ "MERCHANT_SHOW", "LOOT_READY", "PLAYER_ENTERING_WORLD", "BAG_UPDATE_DELAYED", "UI_ERROR_MESSAGE" }) do
+    pcall(ev.RegisterEvent, ev, e)
+end
+local counting = false          -- not until the bags have filled in after loading, or everything would look new
+ev:SetScript("OnEvent", function(_, event, autoLoot, message)
     local db = DB()
     if not db then return end
-    if event == "MERCHANT_SHOW" then
+    if event == "PLAYER_ENTERING_WORLD" then
+        if not counting and C_Timer and C_Timer.After then
+            C_Timer.After(4, function() counting = true; addon.NewItemTrack(CountBags()) end)
+        end
+    elseif event == "BAG_UPDATE_DELAYED" then
+        if counting then addon.NewItemTrack(CountBags()) end
+        TossRefresh()
+    elseif event == "UI_ERROR_MESSAGE" then
+        BagsFull(message)
+    elseif event == "MERCHANT_SHOW" then
         if db.sellGray == true and C_Timer and C_Timer.After then C_Timer.After(0.4, function() pcall(SellGray, false) end) end
     elseif event == "LOOT_READY" then
         pcall(FastLoot, autoLoot)
@@ -142,6 +369,15 @@ function addon:HandleExtraCommand(cmd, rest)
         if f ~= nil then db.sellGray = f and true or nil end
         Print(L("sell grey loot at vendors: ") .. (db.sellGray == true and "on" or "OFF") .. L("  (/lazy sellgray on|off, or /lazy sellgray now at an open vendor; items you protect with /lazy keep are never sold)"))
         if addon.RefreshOptions then addon.RefreshOptions() end
+        return true
+    elseif c == "toss" then
+        if a == "on" or a == "off" then
+            db.tossPrompt = (a == "on") or nil
+            Print(L("offer to toss when my bags are full: ") .. (db.tossPrompt and "on" or "OFF"))
+            if addon.RefreshOptions then addon.RefreshOptions() end
+        else
+            addon.ShowToss()
+        end
         return true
     elseif c == "fastloot" then
         local f = Flag(a)

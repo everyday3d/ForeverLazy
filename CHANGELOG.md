@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.39.3
+
+A `/reload` is enough after updating.
+
+### New
+- **New items glow in the Forever Lazy bag window.** What you have just picked up pulses blue until you point at it or close the window. On to start with; switch it off in the window's `...` menu or under Bags in the options.
+- **Bags full? Toss this.** `/lazy toss` lists the cheapest grey things, food, drink and trade goods you carry, with what a vendor would pay. Destroying takes two clicks and cannot be undone. Quest items, things your quests ask for and your `/lazy keep` list are left out. It can offer itself when your bags are full: off until you turn it on (`/lazy toss on`, or under Bags).
+
 ## 0.39.2
 
 A `/reload` is enough after updating.
