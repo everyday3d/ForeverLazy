@@ -280,6 +280,13 @@ end
 -- What is new
 --------------------------------------------------------------------------------
 local NEW = {
+    { "0.39.0", {
+        "GUARDS: ask where something is and the compass shows a picture of what you asked for.",
+        "PARTY NEWS: a quest picture now stands in place of [Forever Lazy] for people who run the addon.",
+        "NEW LOOKS: the soft pill compass and a rounded blessing panel are now the usual ones. The old looks are in the options.",
+        "FRESH QUEST DATA from QuestieDB 1.1.9, and your arrow on the map stays above the quest circles. A /reload is enough.",
+        "Please tell us what you see.",
+    } },
     { "0.38.2", {
         "BLESSINGS: follow PallyPower (off until you turn it on: /lazy blessings pp). The button casts what your group's leader assigns you there; when they clear it, your own choices are back. A /reload is enough.",
         "Please tell us what you see.",

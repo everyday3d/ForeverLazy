@@ -384,6 +384,110 @@ local function CyclePlayer(name, class, step)
     if addon.BlessingsRefresh then addon.BlessingsRefresh() end
 end
 
+--------------------------------------------------------------------------------
+-- The soft pill look, the usual one (the option blessPlain brings back the old look): a rounded gold-edged panel, rounded button and rows, class-coloured round marks, and a
+-- red row where a blessing is missing. The shapes are made of plain rectangles and the game's round portrait mask.
+--------------------------------------------------------------------------------
+local DISC, WHITE = "Interface\\CharacterFrame\\TempPortraitAlphaMask", "Interface\\Buttons\\WHITE8X8"
+local function PillLook()
+    local d = DB()
+    return d ~= nil and d.blessPlain ~= true
+end
+local function Shape(parts)
+    return {
+        Colour = function(r, g, b) for _, t in ipairs(parts) do t:SetVertexColor(r, g, b, 1) end end,
+        Shown = function(on) for _, t in ipairs(parts) do t:SetShown(on) end end,
+    }
+end
+local function Piece(f, sub, texture)
+    local t = f:CreateTexture(nil, "BACKGROUND", nil, sub)
+    t:SetTexture(texture)
+    return t
+end
+-- a bar with round ends, h high, across the whole of f
+local function Capsule(f, h)
+    local left, right, middle = Piece(f, -6, DISC), Piece(f, -6, DISC), Piece(f, -6, WHITE)
+    left:SetSize(h, h); left:SetPoint("LEFT")
+    right:SetSize(h, h); right:SetPoint("RIGHT")
+    middle:SetPoint("TOPLEFT", h / 2, 0); middle:SetPoint("BOTTOMRIGHT", -h / 2, 0)
+    return Shape({ left, right, middle })
+end
+-- a rounded rectangle around f, grown by that many pixels
+local function Rounded(f, radius, grow, sub)
+    local parts = {}
+    local across, down = Piece(f, sub, WHITE), Piece(f, sub, WHITE)
+    across:SetPoint("TOPLEFT", -grow, grow - radius); across:SetPoint("BOTTOMRIGHT", grow, radius - grow)
+    down:SetPoint("TOPLEFT", radius - grow, grow); down:SetPoint("BOTTOMRIGHT", grow - radius, -grow)
+    parts[1], parts[2] = across, down
+    for _, c in ipairs({ { "TOPLEFT", -1, 1 }, { "TOPRIGHT", 1, 1 }, { "BOTTOMLEFT", -1, -1 }, { "BOTTOMRIGHT", 1, -1 } }) do
+        local corner = Piece(f, sub, DISC)
+        corner:SetSize(radius * 2, radius * 2)
+        corner:SetPoint(c[1], f, c[1], c[2] * grow, c[3] * grow)
+        parts[#parts + 1] = corner
+    end
+    return Shape(parts)
+end
+
+local function StylePanel(f, pill)
+    if pill and not f.edge then
+        f.edge, f.fill = Rounded(f, 14, 2, -8), Rounded(f, 12, 0, -7)
+        f.edge.Colour(0.42, 0.35, 0.16)
+        f.fill.Colour(0.08, 0.08, 0.10)
+    end
+    if f.edge then f.edge.Shown(pill); f.fill.Shown(pill) end
+    if f.back then f.back:SetShown(not pill) end
+    if f.title then
+        f.title:ClearAllPoints()
+        if pill then f.title:SetPoint("CENTER", 0, -1) else f.title:SetPoint("LEFT", 6, 0) end
+    end
+end
+local function StyleButton(b, pill)
+    if pill and not b.capsule then b.capsule = Capsule(b, 26) end
+    if b.capsule then b.capsule.Shown(pill) end
+    if b.bg then b.bg:SetShown(not pill) end
+    if pill then b.capsule.Colour(b.ready and 0.11 or 0.17, b.ready and 0.30 or 0.17, b.ready and 0.14 or 0.19) end
+    if b.icon then
+        b.icon:ClearAllPoints()
+        b.icon:SetPoint("LEFT", pill and 4 or 2, 0)
+        if pill and not b.round and b.CreateMaskTexture then
+            local mask = b:CreateMaskTexture()
+            if mask and b.icon.AddMaskTexture then
+                mask:SetTexture(DISC, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+                mask:SetAllPoints(b.icon)
+                b.round = mask
+            end
+        end
+        if b.round then
+            if pill and not b.rounded then b.icon:AddMaskTexture(b.round); b.rounded = true
+            elseif not pill and b.rounded then b.icon:RemoveMaskTexture(b.round); b.rounded = false end
+        end
+    end
+end
+local function StyleRow(r, pill)
+    if pill and not r.capsule then
+        r.capsule = Capsule(r, 18)
+        r.dot = r:CreateTexture(nil, "ARTWORK")
+        r.dot:SetTexture(DISC); r.dot:SetSize(14, 14); r.dot:SetPoint("LEFT", 3, 0)
+        r.letter = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        r.letter:SetPoint("CENTER", r.dot, "CENTER", 0, 0)
+        r.letter:SetTextColor(0.05, 0.05, 0.05)
+        r.letter:SetShadowOffset(0, 0)
+    end
+    if r.bg then r.bg:SetShown(not pill) end
+    if r.capsule then
+        r.capsule.Shown(pill)
+        r.dot:SetShown(pill); r.letter:SetShown(pill)
+    end
+    r.cls:ClearAllPoints(); r.cls:SetPoint("LEFT", pill and 21 or 4, 0)
+    r.bless:ClearAllPoints(); r.bless:SetPoint("RIGHT", pill and -8 or -4, 0)
+    if not pill then return end
+    if r.missing then r.capsule.Colour(0.27, 0.12, 0.12) else r.capsule.Colour(0.14, 0.14, 0.17) end
+    local cr, cg, cb = ClassColor(r.class)
+    r.dot:SetVertexColor(cr, cg, cb, 1)
+    -- the first letter, whole even when it is not a plain one
+    r.letter:SetText((tostring(r.name or ""):match("^[%z\1-\127\194-\244][\128-\191]*")) or "")
+end
+
 local function Build()
     local f = CreateFrame("Frame", NAMES.panel, UIParent)
     f:SetSize(190, 60)
@@ -392,6 +496,7 @@ local function Build()
     f:SetMovable(true)
     local bg = f:CreateTexture(nil, "BACKGROUND")
     bg:SetAllPoints(); bg:SetColorTexture(0, 0, 0, 0.5)
+    f.back = bg
     local title = CreateFrame("Button", nil, f)
     title:SetPoint("TOPLEFT"); title:SetPoint("TOPRIGHT"); title:SetHeight(16)
     title:RegisterForDrag("LeftButton")
@@ -805,7 +910,8 @@ local function Refresh()
                 r.class = class
                 r.player = one and one.name or nil
                 local cr, cg, cb = ClassColor(class)
-                r.cls:SetText(one and one.name or ClassName(class))
+                r.name, r.missing = one and one.name or ClassName(class), false
+                r.cls:SetText(r.name)
                 r.cls:SetTextColor(cr, cg, cb)
                 local b
                 if one then b = addon.BlessingForMember(one, avail) else b = addon.BlessingFor(class, avail) end
@@ -833,6 +939,7 @@ local function Refresh()
                     local short = Short(b)
                     local total, missing, minLeft = addon.BlessClassState(one and { one } or members, class, short, BuffsOf, addon.BlessRecently)
                     local extra = ""
+                    r.missing = missing > 0
                     if missing > 0 then extra = one and string.format("  |cffff6060%s|r", L("needed")) or string.format("  |cffff6060%d %s|r", missing, L("need it"))
                     elseif total > 0 and minLeft then extra = string.format("  |cff%s%s|r", minLeft <= 120 and "ffcc33" or "66dd66", addon.BlessTimeText(minLeft)) end
                     r.bless:SetText(short .. extra)
@@ -858,7 +965,7 @@ local function Refresh()
     end
     local hasOthers = next(lastOthers) ~= nil
     local canSplit = hasOthers
-    frame:SetHeight(48 + #lines * 19 + (canSplit and 22 or 0))
+    frame:SetHeight(48 + #lines * 19 + (canSplit and 22 or 0) + (PillLook() and 4 or 0))
     -- with another paladin in the group: one click gives every class a blessing the others are not giving
     if canSplit then
         if not frame.split then
@@ -896,6 +1003,7 @@ local function Refresh()
         button.icon:SetShown(true)
         button.text:SetText(string.format("%s: %s", Short(bless), tostring(pick.name or pick.unit)) .. (count > 1 and string.format("  (+%d)", count - 1) or ""))
         button.bg:SetColorTexture(0.1, 0.35, 0.1, 0.9)
+        button.ready = true
     else
         -- nobody to bless: the cast command has to go too, or the next click blesses the last player again
         button:SetAttribute("macrotext", nil)
@@ -914,7 +1022,12 @@ local function Refresh()
         elseif assigned == 0 then button.text:SetText(byPlayer and L("no blessing chosen: right-click a name below") or L("no blessing chosen: right-click a class below"))
         else button.text:SetText(count > 0 and L("someone is out of range") or L("everyone is blessed")) end
         button.bg:SetColorTexture(0.2, 0.2, 0.2, 0.9)
+        button.ready = false
     end
+    local pill = PillLook()
+    StylePanel(frame, pill)
+    StyleButton(button, pill)
+    for _, r in ipairs(rows) do StyleRow(r, pill) end
     Place()
     frame:Show()
 end
@@ -1058,6 +1171,10 @@ function addon:HandleExtraCommand(cmd, rest)
             if addon.BlessSend then addon.BlessSend("U") end
         elseif a == "pallypower" or a == "pp" or a == "pallypower on" or a == "pp on" then db.blessFollowPP = true; Print(L("blessings: following the group leader's PallyPower assignments for you (the leader's PallyPower sends them; when it is cleared, your own choices are back)")); addon.BlessSend("H")
         elseif a == "pallypower off" or a == "pp off" then db.blessFollowPP = nil; Print(L("blessings: not following PallyPower; your own choices are used")); if addon.BlessingsRefresh then pcall(addon.BlessingsRefresh) end
+        elseif a == "pill" or a == "pill on" or a == "pill off" then
+            if a == "pill on" then db.blessPlain = nil elseif a == "pill off" then db.blessPlain = true else db.blessPlain = not db.blessPlain or nil end
+            Print(db.blessPlain and L("blessings: the old look") or L("blessings: the soft pill look"))
+            if addon.BlessingsRefresh then pcall(addon.BlessingsRefresh) end
         elseif a == "reset" then db.blessings = nil; db.blessPlayers = nil; Print(L("blessings: back to the usual choices (Might for fighters, Wisdom for casters)"))
         elseif a == "share off" then db.blessShare = false; Print(L("blessings: not sharing with other paladins (each paladin then casts what they chose)"))
         elseif a == "share on" or a == "share" then db.blessShare = nil; Print(L("blessings: sharing with other paladins who have Forever Lazy (the one first in the alphabet casts a blessing two paladins both chose)")); addon.BlessSend("H")

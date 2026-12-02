@@ -306,13 +306,24 @@ function addon:HandleExtraCommand(cmd, rest)
     if prev then return prev(self, cmd, rest) end
 end
 
--- Party announcements start with "[Forever Lazy]": show that tag in yellow in the chat of everyone who runs the addon
--- (the text itself is sent plain, so people without the addon see it normally)
+-- Party announcements start with "[Forever Lazy]". As Questie does with its own, the chat of everyone who runs the addon shows a
+-- picture in its place: the quest picture that fits the news. The text itself is sent plain, so people without the addon read it.
 do
     local TAG = "[Forever Lazy]"
+    local NEWS = {          -- how the message starts, and its picture
+        { "Completed quest", "Interface\\GossipFrame\\ActiveQuestIcon" },
+        { "Accepted quest", "Interface\\GossipFrame\\AvailableQuestIcon" },
+        { "New quest from a drop", "Interface\\GossipFrame\\AvailableQuestIcon" },
+        { "Looted", "Interface\\GossipFrame\\AvailableQuestIcon" },
+        { "Abandoned quest", "Interface\\Buttons\\UI-GroupLoot-Pass-Up" },
+    }
+    local PROGRESS = "Interface\\GossipFrame\\IncompleteQuestIcon"          -- a finished objective: "Quest: Wolves slain: 8/8"
     local function Tint(_, _, msg, ...)
         if type(msg) == "string" and not (issecretvalue and issecretvalue(msg)) and msg:sub(1, #TAG) == TAG then
-            return false, "|cffffd100" .. TAG .. "|r" .. msg:sub(#TAG + 1), ...
+            local rest = msg:sub(#TAG + 1):gsub("^%s+", "")
+            local icon = PROGRESS
+            for _, n in ipairs(NEWS) do if rest:sub(1, #n[1]) == n[1] then icon = n[2]; break end end
+            return false, "|T" .. icon .. ":0|t " .. rest, ...
         end
         return false
     end

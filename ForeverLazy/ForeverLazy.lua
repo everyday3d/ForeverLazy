@@ -61,6 +61,7 @@ local DEFAULTS = {
     ownQuests = false,        -- arrow for my own quest log
     animate = true,
     compassBar = true,
+    compassPill = true,            -- the soft pill look (false: the plain bar)
     showHistory = true,
     stuckAlert = true,
     acceptShared = true,

@@ -58,6 +58,88 @@ local function PickedKind(wp)
     return (ok and done) and "turnin" or "kill"
 end
 
+--------------------------------------------------------------------------------
+-- Asking a guard where something is: which picture the place gets
+--------------------------------------------------------------------------------
+local ICONS, TRACK = "Interface\\Icons\\", "Interface\\Minimap\\Tracking\\"
+local SERVICES = {          -- words looked for, in this order, and the picture
+    { { "tailor" }, ICONS .. "Trade_Tailoring" }, { { "blacksmith" }, ICONS .. "Trade_BlackSmithing" },
+    { { "leatherwork" }, ICONS .. "Trade_LeatherWorking" }, { { "alchem" }, ICONS .. "Trade_Alchemy" },
+    { { "enchant" }, ICONS .. "Trade_Engraving" }, { { "engineer" }, ICONS .. "Trade_Engineering" },
+    { { "herbal" }, ICONS .. "Spell_Nature_NatureTouchGrow" }, { { "mining", "miner" }, ICONS .. "Trade_Mining" },
+    { { "skinn" }, ICONS .. "INV_Misc_Pelt_Wolf_01" }, { { "cook" }, ICONS .. "INV_Misc_Food_15" },
+    { { "fishing" }, ICONS .. "Trade_Fishing" }, { { "first aid" }, ICONS .. "Spell_Holy_SealOfSacrifice" },
+    { { "weapon" }, ICONS .. "INV_Sword_04" }, { { "auction" }, TRACK .. "Auctioneer" }, { { "bank" }, TRACK .. "Banker" },
+    { { "%f[%a]inn%f[%A]", "innkeeper" }, TRACK .. "Innkeeper" },
+    { { "gryphon", "flight", "wind rider", "windrider", "hippogryph", "bat handler" }, TRACK .. "FlightMaster" },
+    { { "mailbox", "%f[%a]mail%f[%A]" }, TRACK .. "Mailbox" }, { { "stable" }, TRACK .. "StableMaster" },
+    { { "battlemaster", "battle master", "battleground" }, TRACK .. "BattleMaster" },
+    { { "guild" }, ICONS .. "INV_Shirt_GuildTabard_01" }, { { "repair" }, TRACK .. "Repair" },
+    { { "warrior", "paladin", "hunter", "rogue", "priest", "shaman", "mage", "warlock", "druid", "class trainer" }, TRACK .. "Class" },
+    { { "profession", "trainer" }, TRACK .. "Profession" },
+}
+-- from what I picked in the guard's window, else from the name of the flag; nil when neither says
+function addon.CompassServiceIcon(asked, name)
+    for _, text in ipairs({ asked or "", name or "" }) do
+        local low = tostring(text):lower()
+        for _, s in ipairs(SERVICES) do
+            for _, word in ipairs(s[1]) do if low:find(word) then return s[2] end end
+        end
+    end
+    return nil
+end
+
+local choices, asked, askedAt = {}, nil, 0          -- the lines of the open gossip window, and the last one I picked
+function addon.CompassAskedFor()
+    if asked and GetTime() - askedAt < 12 then return asked end
+    return nil
+end
+function addon.CompassNoteChoices(list)
+    choices = {}
+    for i, o in ipairs(list or {}) do
+        if o.gossipOptionID then choices["id" .. o.gossipOptionID] = o.name end
+        choices["n" .. (o.orderIndex or i - 1)] = o.name
+    end
+end
+function addon.CompassNoteChoice(key)
+    if choices[key] then asked, askedAt = choices[key], GetTime() end
+end
+if CreateFrame and C_GossipInfo then
+    local gossip = CreateFrame("Frame")
+    pcall(gossip.RegisterEvent, gossip, "GOSSIP_SHOW")
+    gossip:SetScript("OnEvent", function()
+        if C_GossipInfo.GetOptions then addon.CompassNoteChoices(C_GossipInfo.GetOptions()) end
+    end)
+    if hooksecurefunc then
+        if C_GossipInfo.SelectOption then hooksecurefunc(C_GossipInfo, "SelectOption", function(id) addon.CompassNoteChoice("id" .. tostring(id)) end) end
+        if C_GossipInfo.SelectOptionByIndex then hooksecurefunc(C_GossipInfo, "SelectOptionByIndex", function(i) addon.CompassNoteChoice("n" .. tostring(i)) end) end
+    end
+end
+
+-- the red flag a guard puts on the map: map, x, y (0 to 1), its name, and a mark to tell one flag from the next
+function addon.CompassGuardFlag()
+    local gi = C_GossipInfo
+    local map = C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player")
+    local list = gi and (gi.GetPoiForUiMapID or gi.GetGossipPoiForUiMapID)
+    local one = gi and (gi.GetPoiInfo or gi.GetGossipPoiInfo)
+    if not (map and list and one) then return nil end
+    local ok, ids = pcall(list, map)
+    if not ok then return nil end
+    if type(ids) == "number" then ids = { ids } end
+    for _, id in ipairs(type(ids) == "table" and ids or {}) do
+        local okI, info = pcall(one, map, id)
+        local pos = okI and type(info) == "table" and info.position
+        if type(pos) == "table" then
+            local x, y
+            if pos.GetXY then x, y = pos:GetXY() else x, y = pos.x, pos.y end
+            if tonumber(x) and tonumber(y) then
+                return map, x, y, info.name or info.description or "where you asked", string.format("%d:%s:%.4f:%.4f", map, tostring(id), x, y)
+            end
+        end
+    end
+    return nil
+end
+
 function addon.CompassDistance(yards, units)
     if units == "steps" then return string.format("%d st", math.floor(yards / 0.8 + 0.001)) end
     local d = units == "m" and yards * 0.9144 or yards
@@ -324,12 +406,21 @@ function addon.CompassDraw(bar, drawn, facing, px, py)
             end
         end
         -- the next stop on the pill without a quest picture of its own: a diamond
-        if pill and info and info.who == "Next stop" and not (kind and ICON[kind]) then
+        local service = info and info.wp and info.wp.serviceIcon
+        if pill and info and info.who == "Next stop" and not service and not (kind and ICON[kind]) then
             m.tex:SetColorTexture(0, 0, 0, 0)
             m.icon:SetTexture("Interface\\TargetingFrame\\UI-RaidTargetingIcons")
             if SetRaidTargetIconTexture then SetRaidTargetIconTexture(m.icon, 3) end
             m.icon:Show()
             m:SetSize(16, 18)
+        end
+        -- where a guard sent me: the picture of what I asked for, whatever the icons option says
+        if service then
+            m.tex:SetColorTexture(0, 0, 0, 0)
+            m.icon:SetTexture(service)
+            m.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+            m.icon:Show()
+            m:SetSize(18, 18)
         end
         -- the tombstone does not wait for the icons option: it is the only thing on the bar then
         if info and info.kind == "corpse" then

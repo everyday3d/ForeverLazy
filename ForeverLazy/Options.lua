@@ -538,6 +538,8 @@ local function BuildControls(parent)
     Header(content, "Paladin blessings")
     Check(content, L("Paladin blessings: one button blesses the next player who needs it (shows for a paladin in a group)"), 16,
         function() return DB().blessPanel == true end, function(v) DB().blessPanel = v and true or false; if addon.BlessingsRefresh then addon.BlessingsRefresh() end end)
+    Check(content, L("... the old, square look for the blessing panel"), 40,
+        function() return DB().blessPlain == true end, function(v) DB().blessPlain = v and true or nil; if addon.BlessingsRefresh then addon.BlessingsRefresh() end end)
     Header(content, "Bags")
     Check(content, L("Our bag window instead of the game's bags"), 16,
         function() return DB().bagsReplace == true end, function(v) DB().bagsReplace = v or nil; if addon.BagSyncWrappers then addon.BagSyncWrappers(true) end end)
@@ -1148,7 +1150,7 @@ local function BuildControls(parent)
     Check(content, L("... show the next stop in words under the compass"), 40,
         function() return DB().compassText == true end, function(v) DB().compassText = v and true or nil end)
     Check(content, L("... soft pill look: rounded, with a center pointer, bigger letters and fading edges"), 40,
-        function() return DB().compassPill == true end, function(v) DB().compassPill = v and true or nil end)
+        function() return DB().compassPill == true end, function(v) DB().compassPill = v and true or false end)
     Check(content, L("Also show the big arrow to your next stop"), 16,
         function() return DB().waypointArrowOff == false end, function(v) DB().waypointArrowOff = not v end)
     end

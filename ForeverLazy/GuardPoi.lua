@@ -60,6 +60,8 @@ local function Check()
                 if w then
                     w.guard = true
                     w.detail = "What the guard pointed to"
+                    -- the compass shows what I asked for
+                    w.serviceIcon = addon.CompassServiceIcon and addon.CompassServiceIcon(addon.CompassAskedFor(), name) or nil
                 end
                 -- the arrow has to be on the automatic setting to show this stop
                 local src = DB().arrowSource

@@ -5,7 +5,7 @@
 <p align="center">
   <img alt="Game" src="https://img.shields.io/badge/WoW-Forever-4db8ff?style=for-the-badge">
   <img alt="Interface" src="https://img.shields.io/badge/interface-16001-ffd94d?style=for-the-badge">
-  <img alt="Version" src="https://img.shields.io/badge/version-0.38.2-6bd16b?style=for-the-badge">
+  <img alt="Version" src="https://img.shields.io/badge/version-0.39.0-6bd16b?style=for-the-badge">
   <img alt="License" src="https://img.shields.io/badge/license-GPL--3.0-ff9ad5?style=for-the-badge">
 </p>
 
@@ -25,6 +25,13 @@ It knows your quests, your bags, your professions and the MAP, and it points an 
 <p align="center">Get it on <a href="https://www.curseforge.com/wow/addons/foreverlazy">CurseForge</a>, or grab the zip from the <a href="https://github.com/everyday3d/ForeverLazy/releases/latest">latest release</a>.</p>
 
 ---
+
+## What's new in 0.39.0
+
+- **Guard pictures on the compass:** see what you asked a guard for.
+- **Quest pictures in party announcements.**
+- **Soft pill compass and a new blessing panel** are now the usual looks.
+- **Fresh quest data** from QuestieDB 1.1.9, and your map arrow stays above the quest circles.
 
 ## What's new in 0.38.2
 
@@ -258,7 +265,7 @@ It knows your quests, your bags, your professions and the MAP, and it points an 
 
 ## Earlier: 0.17.7
 
-- **Yellow party tag.** [Forever Lazy] in party announcements shows in yellow.
+- **Quest pictures in party announcements.** For people with the addon, a picture for the kind of news stands in place of [Forever Lazy].
 
 ## Earlier: 0.17.6: THE HUNT PANEL!! OHHHH!
 

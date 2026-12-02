@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.39.0
+
+A `/reload` is enough after updating.
+
+### New
+- **Guard pictures on the compass.** Ask a guard where something is and the compass marker shows a picture of what you asked for: a profession, the bank, the inn, the auction house, a flight master, a class or weapon trainer and so on.
+- **Quest pictures in party announcements.** In the chat of everyone who runs Forever Lazy, a picture for the kind of news stands in place of `[Forever Lazy]`: `?` completed, `!` accepted or a quest from a drop, a grey `?` for a finished objective and a red X for abandoned. Others still read the plain text.
+
+### Changed
+- **The soft pill compass is now the usual look.** The plain bar is still there: right-click the bar, or the compass settings.
+- **A new blessing panel look**, now the usual one: a rounded gold-edged panel with class-coloured marks and red rows for missing blessings. The old square look is a tickbox under Paladin blessings in the options (or `/lazy blessings pill`).
+- **Fresh quest data** from QuestieDB 1.1.9: 387 quests changed, with a few creatures and objects.
+
+### Fixed
+- **Your arrow on the world map** is no longer buried under the quest circles and marks.
+
+Please report anything that looks wrong.
+
 ## 0.38.2
 
 A `/reload` is enough after updating.

@@ -1516,23 +1516,45 @@ end)
 -- markers too, so they are never covered. OpenMap also draws its map art over the canvas and lifts only the pins it knows
 -- by name, so everything of ours goes above that art
 local ON_TOP, ABOVE_LINES = 60, 30
+-- the frame level of my arrow on the world map (the game draws it, and my group, as one pin): nil when the map has none
+local function ArrowLevel()
+    local wm = WorldMapFrame
+    if not wm then return nil end
+    if wm.EnumeratePinsByTemplate then
+        local ok, level = pcall(function()
+            for pin in wm:EnumeratePinsByTemplate("GroupMembersPinTemplate") do return pin:GetFrameLevel() end
+        end)
+        if ok and type(level) == "number" then return level end
+    end
+    local manager = wm.GetPinFrameLevelsManager and wm:GetPinFrameLevelsManager()
+    if manager and manager.GetValidFrameLevel then
+        local ok, level = pcall(manager.GetValidFrameLevel, manager, "PIN_FRAME_LEVEL_GROUP_MEMBER", 1)
+        if ok and type(level) == "number" then return level end
+    end
+    return nil
+end
 local function LiftAll()
     if InCombatLockdown and InCombatLockdown() then return end
     local om = _G.OpenMapAPI
     local art = om and om.IsStitched and om.IsStitched() and om.ArtTopLevel and om.ArtTopLevel()
     art = type(art) == "number" and art or 0
-    local function Up(f, above)
+    -- my arrow stays on top of everything of ours, so the circles never bury it
+    local arrow = ArrowLevel()
+    if arrow and arrow <= art + 5 then arrow = nil end
+    local function Up(f, above, under)
         if not (f and f.SetFrameLevel and f.GetFrameLevel and f.GetParent) then return end
         local parent = f:GetParent()
         local base = parent and parent.GetFrameLevel and parent:GetFrameLevel() or 0
         local level = math.min(9999, math.max(base, art) + above)
+        if under and arrow then level = math.min(level, arrow - under) end      -- under: how far below my arrow at least
         if f:GetFrameLevel() ~= level then pcall(f.SetFrameLevel, f, level) end
     end
-    for _, f in ipairs(cornerFrames) do Up(f, 2) end              -- the shading goes between: just under these
-    for _, f in ipairs(walkFrames) do Up(f, 3) end
+    for _, f in ipairs(cornerFrames) do Up(f, 2, 4) end           -- the shading goes between: just under these
+    for _, f in ipairs(walkFrames) do Up(f, 3, 3) end
     for _, f in ipairs(worldFrames) do
         local k = f.cell and f.cell.kind
-        Up(f, (k == "give" or k == "turnin") and ON_TOP or ABOVE_LINES)
+        local mark = k == "give" or k == "turnin"
+        Up(f, mark and ON_TOP or ABOVE_LINES, mark and 1 or 2)
     end
     for _, f in ipairs(miniFrames) do
         local k = f.cell and f.cell.kind
