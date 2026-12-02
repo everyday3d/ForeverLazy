@@ -62,6 +62,7 @@ local DEFAULTS = {
     animate = true,
     compassBar = true,
     compassPill = true,            -- the soft pill look (false: the plain bar)
+    compassArrive = true,          -- flash and ding on reaching a guard's spot or my own waypoint
     showHistory = true,
     stuckAlert = true,
     acceptShared = true,
@@ -927,6 +928,8 @@ local function Arrive(wp, dist)
         -- a hand-in gets the hand-in signal (message, sound and minimap ping); any other stop the arrival sound. Both on the Master
         -- channel, so they are heard with sound effects turned down
         local signalled = tostring(wp.label or wp.name or ""):find("Turn in:", 1, true) and addon.HandInSignal and addon.HandInSignal(wp)
+        -- a spot of my own may flash the compass and ding instead
+        if not signalled and addon.CompassCue and addon.CompassCue(wp) then signalled = true end
         if not signalled and db.arrivalSound then PlayAlert((_G.SOUNDKIT and _G.SOUNDKIT.UI_QUEST_ROLLING_FORWARD_01) or 878, "Master") end
         -- a stop for a quest I have not finished (kills, items) stays until the objectives are done; getting there is not enough
         local open = addon.StopHasOpenObjectives and addon.StopHasOpenObjectives(wp)

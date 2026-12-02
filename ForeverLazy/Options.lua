@@ -1151,6 +1151,8 @@ local function BuildControls(parent)
         function() return DB().compassText == true end, function(v) DB().compassText = v and true or nil end)
     Check(content, L("... soft pill look: rounded, with a center pointer, bigger letters and fading edges"), 40,
         function() return DB().compassPill == true end, function(v) DB().compassPill = v and true or false end)
+    Check(content, L("... flash and ding when I reach a guard's spot or my own waypoint"), 40,
+        function() return DB().compassArrive == true end, function(v) DB().compassArrive = v and true or false end)
     Check(content, L("Also show the big arrow to your next stop"), 16,
         function() return DB().waypointArrowOff == false end, function(v) DB().waypointArrowOff = not v end)
     end

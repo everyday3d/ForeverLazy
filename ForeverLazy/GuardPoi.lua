@@ -121,6 +121,7 @@ tick:SetScript("OnUpdate", function(_, dt)
     if not px or w.instance ~= pinst then return end
     local d = math.sqrt((w.x - px) ^ 2 + (w.y - py) ^ 2)
     if d <= math.max(tonumber(db.arrival) or 15, 20) then
+        if addon.CompassCue then addon.CompassCue(w) end
         if C_Timer then
             C_Timer.After(1, function()
                 local cur = DB().waypoints[1]

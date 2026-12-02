@@ -104,6 +104,7 @@ local TIPS = {
     ["Also announce quests I abandon"] = "Tells your group when you drop a quest. Off unless you tick it.",
     ["Also announce when I loot an item that starts a quest"] = "Tells your group when you loot something that starts a quest. Off unless you tick it.",
     ["... the old, square look for the blessing panel"] = "The plain square panel as it was before. Off, the panel has a rounded gold edge, a rounded button and rows, a round mark in each class's colour, and a red row where a blessing is missing.",
+    ["... flash and ding when I reach a guard's spot or my own waypoint"] = "When you get to where a guard sent you, or to a waypoint you set, the compass flashes gold and gives a soft ding. Plan stops and hand-ins keep their usual sounds.",
     ["... soft pill look: rounded, with a center pointer, bigger letters and fading edges"] = "A rounded compass bar with a pointer in the middle, bigger N, E, S and W, markers that fade and shrink towards the edges, and a different picture for each kind of marker. Off, the bar looks as before.",
     ["Show quest givers (!) and hand-ins (?) on the map"] = "Marks quests you can pick up and finished quests to hand in.",
     ["Also list the achievements I am tracking"] = "Achievements you track in the game's achievement window show under your quests. Off unless you tick it.",

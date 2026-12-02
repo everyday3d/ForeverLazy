@@ -226,6 +226,7 @@ function addon.CompassMenu()
         Switch("Quest icons", "compassIcons"),
         Switch("Next stop in words", "compassText"),
         Switch("Soft pill look", "compassPill"),
+        Switch("Flash and ding on arrival", "compassArrive"),
         { text = (db.waypointArrowOff == false and "|cff55ff55on|r   " or "off  ") .. L("Main arrow"), fn = function()
             db.waypointArrowOff = db.waypointArrowOff == false          -- shown only when this is false
             if addon.RefreshOptions then addon.RefreshOptions() end
@@ -365,6 +366,55 @@ function addon.CompassTargetText(bar, wp, px, py, pinst)
     if ns.LocalizeLabel then name = ns.LocalizeLabel(name) end
     bar.target:SetText("|cffffd100" .. name .. "|r" .. (foot ~= "" and ("\n" .. foot) or ""))
     bar.target:Show()
+end
+
+--------------------------------------------------------------------------------
+-- Arriving at a pin or a guard's spot: the bar flashes gold and gives a soft ding (compassArrive)
+--------------------------------------------------------------------------------
+local FLASH = 1.4          -- seconds
+local function Flash(bar)
+    local f = bar.flash
+    if not f then
+        f = CreateFrame("Frame", nil, bar)
+        f:SetAllPoints()
+        f.rect = f:CreateTexture(nil, "OVERLAY")
+        f.rect:SetAllPoints(); f.rect:SetColorTexture(1, 0.82, 0.1, 1)
+        -- the pill's glow has its round ends
+        f.round = {}
+        for _, side in ipairs({ "LEFT", "RIGHT" }) do
+            local d = f:CreateTexture(nil, "OVERLAY")
+            d:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask"); d:SetVertexColor(1, 0.82, 0.1, 1)
+            d:SetPoint(side, f, side, 0, 0)
+            f.round[#f.round + 1] = d
+        end
+        f.mid = f:CreateTexture(nil, "OVERLAY")
+        f.mid:SetColorTexture(1, 0.82, 0.1, 1)
+        f:SetScript("OnUpdate", function(self, dt)
+            self.t = (self.t or 0) + dt
+            if self.t >= FLASH then self:Hide(); return end
+            -- two beats, the second softer
+            self:SetAlpha(0.65 * math.abs(math.sin(self.t / FLASH * 2 * math.pi)) * (1 - 0.4 * self.t / FLASH))
+        end)
+        bar.flash = f
+    end
+    local pill = bar.pillOn == true
+    local h = bar:GetHeight()
+    f.rect:SetShown(not pill)
+    for _, d in ipairs(f.round) do d:SetSize(h, h); d:SetShown(pill) end
+    f.mid:ClearAllPoints()
+    f.mid:SetPoint("TOPLEFT", f, "TOPLEFT", h / 2, 0); f.mid:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -h / 2, 0)
+    f.mid:SetShown(pill)
+    f.t = 0
+    f:SetAlpha(0)
+    f:Show()
+end
+-- true when it flashed: switched on, and the bar is there to flash
+function addon.CompassArrived(bar)
+    local db = DB()
+    if not (db and db.compassArrive == true and bar and bar:IsShown()) then return false end
+    Flash(bar)
+    if PlaySound then pcall(PlaySound, (_G.SOUNDKIT and _G.SOUNDKIT.MAP_PING) or 3175, "Master") end
+    return true
 end
 
 -- drawn: the markers on the bar now, most important first: { { marker =, source =, offset = }, ... }

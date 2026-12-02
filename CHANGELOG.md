@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.39.2
+
+A `/reload` is enough after updating.
+
+### New
+- **The compass tells you when you get there.** It flashes gold and gives a soft ding when you reach a guard's spot or your own `/lazy way` waypoint. On to start with; switch it off in the compass's right-click menu or under Compass in the options.
+
 ## 0.39.1
 
 A `/reload` is enough after updating.

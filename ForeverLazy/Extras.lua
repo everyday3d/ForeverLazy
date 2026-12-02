@@ -842,7 +842,8 @@ local provider = {
         local db = addon.CompassSettings()
         if not db then return nil end
         local out = { pos = db.pos and db.pos.compass, units = db.units }
-        for _, key in ipairs({ "compassDirections", "compassDistance", "compassIcons", "compassText", "compassPill", "compassScale", "compassLocked",
+        for _, key in ipairs({ "compassDirections", "compassDistance", "compassIcons", "compassText", "compassPill", "compassArrive", "compassScale",
+                               "compassLocked",
                                "compassHideCombat", "compassHideResting", "compassHideTaxi", "compassHideInstance" }) do
             out[key] = db[key]
         end
@@ -850,6 +851,25 @@ local provider = {
     end,
 }
 addon.CompassProvider = provider
+-- Arriving at a spot I asked for (a guard's, or a waypoint of my own): the compass flashes and dings. True when it did (or just
+-- did), so the usual arrival sound stays quiet. Plan, gathering and travel stops are not "my spots".
+do
+    local cued = setmetatable({}, { __mode = "k" })
+    function addon.CompassCue(wp)
+        if not wp then return false end
+        if cued[wp] and GetTime() - cued[wp] < 30 then return true end
+        if not (wp.guard or not (wp.label or wp.quests or wp.focusId or wp.go or wp.gather or wp.lazy)) then return false end
+        if (UnitOnTaxi and UnitOnTaxi("player")) or (UnitIsGhost and UnitIsGhost("player")) then return false end
+        local fired
+        if addon.compassHost then
+            fired = addon.compassHost.Arrived and addon.compassHost.Arrived()
+        else
+            fired = addon.CompassArrived and addon.CompassArrived(compass)
+        end
+        if fired then cued[wp] = GetTime() end
+        return fired == true
+    end
+end
 -- known as soon as the files load (ForeverLazyCompass is an optional dependency, so it is there first): the options page asks
 if _G.ForeverLazyCompass and _G.ForeverLazyCompass.Register then addon.compassHost = _G.ForeverLazyCompass end
 

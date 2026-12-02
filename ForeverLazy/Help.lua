@@ -280,6 +280,10 @@ end
 -- What is new
 --------------------------------------------------------------------------------
 local NEW = {
+    { "0.39.2", {
+        "COMPASS: it now flashes and dings when you reach a guard's spot or your own waypoint. A /reload is enough.",
+        "Please tell us what you see.",
+    } },
     { "0.39.1", {
         "GUARDS: where a guard sends you now comes first on the compass and arrow until you get there. A /reload is enough.",
         "Please tell us what you see.",
