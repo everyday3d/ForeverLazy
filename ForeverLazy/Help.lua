@@ -280,6 +280,10 @@ end
 -- What is new
 --------------------------------------------------------------------------------
 local NEW = {
+    { "0.39.1", {
+        "GUARDS: where a guard sends you now comes first on the compass and arrow until you get there. A /reload is enough.",
+        "Please tell us what you see.",
+    } },
     { "0.39.0", {
         "GUARDS: ask where something is and the compass shows a picture of what you asked for.",
         "PARTY NEWS: a quest picture now stands in place of [Forever Lazy] for people who run the addon.",

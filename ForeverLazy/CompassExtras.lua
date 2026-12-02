@@ -91,9 +91,10 @@ end
 
 local choices, asked, askedAt = {}, nil, 0          -- the lines of the open gossip window, and the last one I picked
 function addon.CompassAskedFor()
-    if asked and GetTime() - askedAt < 12 then return asked end
+    if asked and GetTime() - askedAt < 120 then return asked end
     return nil
 end
+function addon.CompassAskedStamp() return askedAt end
 function addon.CompassNoteChoices(list)
     choices = {}
     for i, o in ipairs(list or {}) do

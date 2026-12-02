@@ -12,6 +12,7 @@ local function DB() return addon.GetDB() end
 
 local lastGossip = -100      -- when a gossip window was last open or closing (a flag only counts just after one)
 local lastSig                -- the flag I last acted on
+local talking = false        -- a gossip window is open: a flag now is an answer, however long I took to pick
 
 local function PoiList(mapId)
     local gi = C_GossipInfo
@@ -45,13 +46,14 @@ local function RemoveGuardStops()
 end
 
 local function Check()
-    if GetTime() - lastGossip > 8 then return end
+    if not talking and GetTime() - lastGossip > 8 then return end
     local mapId = C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player")
     if not mapId then return end
     for _, id in ipairs(PoiList(mapId)) do
         local x, y, name = PoiPos(mapId, id)
         if x then
-            local sig = string.format("%d:%s:%.4f:%.4f", mapId, tostring(id), x, y)
+            -- (asking the same thing again counts as new: the stamp changes with every line I pick)
+            local sig = string.format("%d:%s:%.4f:%.4f:%s", mapId, tostring(id), x, y, tostring(addon.CompassAskedStamp and addon.CompassAskedStamp() or 0))
             if sig ~= lastSig then
                 lastSig = sig
                 RemoveGuardStops()
@@ -81,12 +83,29 @@ end
 ev:SetScript("OnEvent", function(_, event)
     if event == "GOSSIP_SHOW" or event == "GOSSIP_CLOSED" then
         lastGossip = GetTime()
+        talking = event == "GOSSIP_SHOW"
         -- the flag arrives as the window closes
         if event == "GOSSIP_CLOSED" and C_Timer then C_Timer.After(0.5, function() pcall(Check) end) end
     else
         if C_Timer then C_Timer.After(0.3, function() pcall(Check) end) else pcall(Check) end
     end
 end)
+
+-- /lazy guard: what the game says about the guard's flag, for when the marker does not show
+local prev = addon.HandleExtraCommand
+function addon:HandleExtraCommand(cmd, rest)
+    if (cmd or ""):lower() == "guard" then
+        local map, x, y, name
+        if addon.CompassGuardFlag then map, x, y, name = addon.CompassGuardFlag() end
+        local w = DB().waypoints[1]
+        Print("guard: map " .. tostring(C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player"))
+            .. ", flag " .. (map and string.format("%s at %.2f, %.2f on %d", tostring(name), x, y, map) or "none seen")
+            .. ", you picked " .. tostring(addon.CompassAskedFor and addon.CompassAskedFor())
+            .. ", first stop " .. tostring(w and w.name) .. (w and w.guard and " [guard]" or ""))
+        return true
+    end
+    if prev then return prev(self, cmd, rest) end
+end
 
 -- the arrow goes away when I get there
 local acc = 0

@@ -35,7 +35,7 @@ test("the line I picked in the guard's window is remembered for a moment", funct
     addon.CompassNoteChoices({ { gossipOptionID = 7, name = "Tailoring", orderIndex = 0 } })
     addon.CompassNoteChoice("id7")
     assert(addon.CompassAskedFor() == "Tailoring")
-    now = now + 60
+    now = now + 600
     assert(addon.CompassAskedFor() == nil)
 end)
 test("party announcements show a quest picture in place of the tag; other chat is left alone", function()

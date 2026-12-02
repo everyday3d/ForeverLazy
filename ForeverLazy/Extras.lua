@@ -611,6 +611,9 @@ end
 
 function addon.ArrowTarget()
     addon.arrowWhy = nil          -- a few words on why the arrow points where it does (shown under it)
+    -- I just asked a guard (or a class quest sent me): that is what I want now, ahead of hand-ins and closer stops
+    local asked = DB() and DB().waypoints and DB().waypoints[1]
+    if asked and asked.guard then addon.arrowWhy = "where you asked to go"; return asked end
     -- inside a dungeon with quests that need something here: the spots in there come first
     local okD, ds = pcall(function() return addon.DungeonArrowTarget and addon.DungeonArrowTarget() end)
     if okD and ds then addon.arrowWhy = "a spot in this dungeon"; return ds end

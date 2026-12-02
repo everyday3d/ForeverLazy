@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.39.1
+
+A `/reload` is enough after updating.
+
+### Fixed
+- **Guard directions now stay marked.** Where a guard sends you comes first on the compass and arrow until you get there, instead of a nearby hand-in or a closer stop taking its place.
+- A guard's answer is caught even if you take a while choosing, and asking for the same thing again marks it again.
+
+### New
+- `/lazy guard` says what the game told Forever Lazy about a guard's flag, for bug reports.
+
 ## 0.39.0
 
 A `/reload` is enough after updating.
