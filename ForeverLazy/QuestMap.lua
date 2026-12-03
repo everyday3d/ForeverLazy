@@ -236,7 +236,14 @@ local PALETTE = {
     { 0.92, 0.94, 1.00 },    -- white
 }
 -- how strong: the see-through inside, the bright edge, the soft band behind it, the inside on the minimap
-local FILL_ALPHA, EDGE_ALPHA, GLOW_ALPHA, MINI_FILL = 0.24, 0.95, 0.4, 0.2
+local FILL_ALPHA, EDGE_ALPHA, GLOW_ALPHA, MINI_FILL = 0.12, 0.85, 0.18, 0.1          -- light: areas often lie on top of each other
+
+-- my own strength for the shading (options, Quest map): 1 as above, 2 about twice as strong
+local function Shade(alpha)
+    local db = addon.GetDB and addon.GetDB()
+    local k = math.max(0.25, math.min(2.5, tonumber(db and db.questMapShade) or 1))
+    return math.min(1, alpha * k)
+end
 
 -- a colour for each quest on the map, no two alike while there are colours left. A quest keeps its colour as others come
 -- and go
@@ -327,7 +334,7 @@ local function FillWorld()
                     corners.poly = at
                     for _, tri in ipairs(corners.tris or {}) do
                         local a, b, c = at[tri[1]], at[tri[2]], at[tri[3]]
-                        local t = FillTexture(worldFill, used + 1, fillFrame, corners.colour, FILL_ALPHA)
+                        local t = FillTexture(worldFill, used + 1, fillFrame, corners.colour, Shade(FILL_ALPHA))
                         if not t then break end
                         used = used + 1
                         Triangle(t, fillFrame, "TOPLEFT", a[1], a[2], b[1], b[2], c[1], c[2])
@@ -1139,7 +1146,7 @@ local function Draw(force)
             local to = frames[i % #frames + 1]
             f.to = to
             local r, g, b = Dark(colour)
-            f.shadow:SetColorTexture(r, g, b, GLOW_ALPHA)
+            f.shadow:SetColorTexture(r, g, b, Shade(GLOW_ALPHA))
             f.shadow:SetStartPoint("CENTER", f, 0, 0); f.shadow:SetEndPoint("CENTER", to, 0, 0)
             r, g, b = Light(colour)
             f.line:SetColorTexture(r, g, b, EDGE_ALPHA)
@@ -1310,7 +1317,7 @@ local function DrawMiniOutlines()
                     for _, p in ipairs(piece) do if p[1] ^ 2 + p[2] ^ 2 > (R * 0.98) ^ 2 then near = false end end
                     if not near then piece = ClipShape(piece, R) end
                     for i = 2, piece and #piece - 1 or 0 do
-                        local f = FillTexture(miniFill, filled + 1, Holder(), area.colour, MINI_FILL)
+                        local f = FillTexture(miniFill, filled + 1, Holder(), area.colour, Shade(MINI_FILL))
                         if not f then break end
                         filled = filled + 1
                         Triangle(f, mm, "CENTER", piece[1][1], piece[1][2], piece[i][1], piece[i][2], piece[i + 1][1], piece[i + 1][2])

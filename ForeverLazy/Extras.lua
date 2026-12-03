@@ -757,19 +757,24 @@ end
 do
     local Raw = addon.ArrowTarget
     addon.ArrowTargetFresh = Raw
-    local at, sig, have, res, why = 0, nil, false, nil, nil
+    local at, have, res, why = 0, false, nil, nil
+    local kList, kCount, kFirst, kFocus, kSource, kNearest, kSpots          -- what the kept answer was chosen from
     function addon.ArrowTarget()
         local db = DB()
         local wps = db and db.waypoints
         local now = GetTime and GetTime() or 0
-        local s = tostring(wps) .. "|" .. tostring(wps and #wps) .. "|" .. tostring(wps and wps[1]) .. "|" .. tostring(db and db.planFocus and db.planFocus.id)
-            .. "|" .. tostring(db and db.arrowSource) .. "|" .. tostring(db and db.arrowNearest) .. "|" .. tostring(db and db.arrowSpots)
-        if have and s == sig and now - at < 0.15 then
+        local count, first = wps and #wps, wps and wps[1]
+        local focus = db and db.planFocus and db.planFocus.id
+        local source, nearest, spots
+        if db then source, nearest, spots = db.arrowSource, db.arrowNearest, db.arrowSpots end
+        if have and now - at < 0.15 and wps == kList and count == kCount and first == kFirst and focus == kFocus
+            and source == kSource and nearest == kNearest and spots == kSpots then
             addon.arrowWhy = why
             return res
         end
         local r = Raw()
-        at, sig, have, res, why = now, s, true, r, addon.arrowWhy
+        at, have, res, why = now, true, r, addon.arrowWhy
+        kList, kCount, kFirst, kFocus, kSource, kNearest, kSpots = wps, count, first, focus, source, nearest, spots
         return r
     end
 end

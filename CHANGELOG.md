@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.40.0
+
+Fully restart the game after updating (this version adds new files).
+
+### Deprecated
+- **The big arrow is deprecated in favor of the compass.** The compass points at the same stop. The arrow is off unless you turned it on, still works for now, and is being phased out. Your quest, ghost and follow arrows stay.
+
+### New
+- **Auto /thank.** Thank someone outside your party or raid who buffs you. Off until you turn it on (`/lazy thank on`).
+- **Item help.** Quest item warnings, notes on locked chests and keys (`/lazy locks`), and combine tips (`/lazy combine`). All off until you turn them on.
+- **Strength slider for quest area shading** on the map.
+
+### Changed
+- Your money in the bag window is bigger.
+- The map's quest area shading is lighter, especially where areas overlap.
+- Lighter on your computer in several places.
+- **Fresh quest data** from QuestieDB 1.1.10.
+
 ## 0.39.3
 
 A `/reload` is enough after updating.

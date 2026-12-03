@@ -100,7 +100,9 @@ function addon.CompassPlace(bar, sources, pinst, px, py, facing)
         for _, m in ipairs(bar.markers) do m:Hide() end
         return
     end
-    local drawn = {}
+    -- redrawn twenty times a second: the lists are kept and filled again, not made anew
+    local drawn, pool = bar.placed, bar.placedPool
+    if not drawn then drawn, pool = {}, {}; bar.placed, bar.placedPool = drawn, pool end
     local half = bar:GetWidth() / 2 - 8
     local n = 0
     for _, s in ipairs(sources) do
@@ -117,7 +119,10 @@ function addon.CompassPlace(bar, sources, pinst, px, py, facing)
                     m:SetAlpha(alpha); m:SetScale(scale)
                     m:ClearAllPoints()
                     m:SetPoint("CENTER", bar, "CENTER", off / scale, 0)
-                    drawn[#drawn + 1] = { marker = m, source = s, offset = off }
+                    local d = pool[n]
+                    if not d then d = {}; pool[n] = d end
+                    d.marker, d.source, d.offset = m, s, off
+                    drawn[n] = d
                     m.icon:Hide()
                     m.letter:SetText("")
                     -- what the last time left on the picture goes: it is the same marker frame again
@@ -158,6 +163,7 @@ function addon.CompassPlace(bar, sources, pinst, px, py, facing)
         end
     end
     for i = n + 1, #bar.markers do bar.markers[i]:Hide() end
+    for i = #drawn, n + 1, -1 do drawn[i] = nil end
     if addon.CompassDraw then addon.CompassDraw(bar, drawn, facing, px, py) end
 end
 

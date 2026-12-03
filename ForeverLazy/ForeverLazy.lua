@@ -966,9 +966,13 @@ function addon.ArrowHidden() return db == nil or db.waypointArrowOff ~= false en
 
 -- it used to be on by itself: say once, to someone who never chose and has somewhere to go, how to get it back
 local function NoteArrowOff()
+    if db.waypointArrowOff == false and not db.arrowDeprecatedNoted then
+        db.arrowDeprecatedNoted = true
+        Print(L("the big arrow is deprecated: the compass replaces it. It still works for now; /lazy arrow turns it off."))
+    end
     if db.waypointArrowOff ~= nil or db.arrowOffNoted then return end
     db.arrowOffNoted = true
-    Print(L("the big arrow is now off until you turn it on: /lazy arrow. The compass at the top of the screen shows the way."))
+    Print(L("the big arrow is off and deprecated. The compass at the top of the screen shows the way."))
 end
 
 local function UpdateWaypointArrow(show)

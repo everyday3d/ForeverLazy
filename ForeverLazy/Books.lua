@@ -692,7 +692,7 @@ local function SetupLDB()
             if wp then tt:AddLine("Tracking: " .. wp.name, 0.6, 0.8, 1) end
             tt:AddLine(" ")
             tt:AddLine(L("Left-click: pick a book to track"), 0.7, 0.7, 0.7)
-            tt:AddLine(L("Middle-click: show / hide the waypoint arrow"), 0.7, 0.7, 0.7)
+            tt:AddLine(L("Middle-click: show / hide the old arrow (deprecated)"), 0.7, 0.7, 0.7)
         end,
     })
 end
@@ -729,6 +729,8 @@ function addon:HandleExtraCommand(cmd, rest)
             db.waypointArrowOff = not addon.ArrowHidden()
             Print(L("waypoint arrow ") .. (db.waypointArrowOff and "hidden (waypoints are kept)" or "shown"))
             if db.waypointArrowOff then return true end
+            db.arrowDeprecatedNoted = true
+            Print(L("the arrow is deprecated and being phased out: the compass shows the same stop."))
         end
         -- is there anything to see? say what stops it
         local reasons = {}

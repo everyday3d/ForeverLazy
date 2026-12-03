@@ -36,11 +36,11 @@ end
 
 -- which icon a target gets: "turnin", "give", "kill" (kill or collect) or nil (not a quest: it stays a coloured block)
 function addon.CompassKind(name, quests)
-    local labels = {}
-    for _, q in ipairs(quests or {}) do labels[#labels + 1] = Clean(q.label) end
-    if #labels == 0 then labels[1] = Clean(name) end
+    local n = quests and #quests or 0
     local turnin, give = true, true
-    for _, l in ipairs(labels) do
+    for i = 1, n > 0 and n or 1 do          -- (asked for every marker at every redraw: no list is made)
+        local l
+        if n > 0 then l = Clean(quests[i].label) else l = Clean(name) end
         if not l:find("^Turn in:") then turnin = false end
         if not (l:find("^Pick up:") or l:find("^Accept") or l:find("^Class quest:")) then give = false end
     end
@@ -227,7 +227,7 @@ function addon.CompassMenu()
         Switch("Next stop in words", "compassText"),
         Switch("Soft pill look", "compassPill"),
         Switch("Flash and ding on arrival", "compassArrive"),
-        { text = (db.waypointArrowOff == false and "|cff55ff55on|r   " or "off  ") .. L("Main arrow"), fn = function()
+        { text = (db.waypointArrowOff == false and "|cff55ff55on|r   " or "off  ") .. L("Main arrow (deprecated)"), fn = function()
             db.waypointArrowOff = db.waypointArrowOff == false          -- shown only when this is false
             if addon.RefreshOptions then addon.RefreshOptions() end
         end },
@@ -424,14 +424,31 @@ function addon.CompassDraw(bar, drawn, facing, px, py)
     local half = bar:GetWidth() / 2 - 8
     if not bar.menuReady then bar.menuReady = true; bar:SetScript("OnMouseUp", Clicked) end
     Directions(bar, facing, half)
-    local list, written = {}, {}
+    -- the tooltip's list and the places already written under: kept and filled again (twenty redraws a second)
+    local list, pool, written = bar.tipList, bar.tipPool, bar.written
+    if not list then
+        list, pool, written = {}, {}, {}
+        bar.tipList, bar.tipPool, bar.written = list, pool, written
+    end
+    local count, taken = 0, 0
     for _, d in ipairs(drawn) do
         local m, s = d.marker, d.source
         Prepare(bar, m)
         local info = s[7]
         local yards = (px and s[2]) and math.sqrt((s[2] - px) ^ 2 + (s[3] - py) ^ 2) or nil
         m.offset = d.offset
-        list[#list + 1] = { offset = d.offset, info = info and { who = info.who, name = info.name, wp = info.wp, yards = yards } or nil }
+        count = count + 1
+        local entry = pool[count]
+        if not entry then entry = { kept = {} }; pool[count] = entry end
+        entry.offset = d.offset
+        if info then
+            local k = entry.kept
+            k.who, k.name, k.wp, k.yards = info.who, info.name, info.wp, yards
+            entry.info = k
+        else
+            entry.info = nil
+        end
+        list[count] = entry
         -- icons: only on markers that are not already a person or a letter
         local pill = bar.pillOn == true
         m.dist:ClearAllPoints(); m.dist:SetPoint("TOP", m, "BOTTOM", 0, pill and -4 or -1)
@@ -484,14 +501,16 @@ function addon.CompassDraw(bar, drawn, facing, px, py)
         local text = ""
         if (db.compassDistance == true or (info and info.kind == "corpse")) and yards then
             local room = true
-            for _, x in ipairs(written) do if math.abs(x - d.offset) < LABEL_ROOM then room = false end end
+            for i = 1, taken do if math.abs(written[i] - d.offset) < LABEL_ROOM then room = false end end
             if room then
-                written[#written + 1] = d.offset
+                taken = taken + 1
+                written[taken] = d.offset
                 text = addon.CompassDistance(yards, db.units)
             end
         end
         m.dist:SetText(text)
     end
+    for i = #list, count + 1, -1 do list[i] = nil end
     bar.drawn = list
     -- the markers move as I turn: keep the tooltip right, and drop it when its marker has gone
     if bar.hover then

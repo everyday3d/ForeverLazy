@@ -947,6 +947,7 @@ local function Soon()
     C_Timer.After(0.5, function() pending = false; pcall(Refresh) end)
 end
 
+local painting          -- buffs changed: draw at the next frame, once, however many changes came together
 local ev = CreateFrame("Frame")
 for _, e in ipairs({ "PLAYER_LOGIN", "PLAYER_ENTERING_WORLD", "SPELLS_CHANGED", "PLAYER_REGEN_ENABLED", "GROUP_ROSTER_UPDATE",
     "PLAYER_TOTEM_UPDATE", "UNIT_AURA", "NAME_PLATE_UNIT_ADDED", "NAME_PLATE_UNIT_REMOVED", "UNIT_SPELLCAST_SUCCEEDED" }) do
@@ -968,7 +969,7 @@ ev:SetScript("OnEvent", function(_, event, unit, _, spellId)
     elseif event == "UNIT_AURA" then
         if type(unit) ~= "string" then return end
         if unit:sub(1, 9) == "nameplate" then pcall(PurgeUpdate, unit)
-        elseif unit == "player" or unit:find("^party") then pcall(Paint) end
+        elseif unit == "player" or unit:find("^party") then painting = true end
     elseif event == "PLAYER_TOTEM_UPDATE" then
         pcall(Paint)
     elseif event == "PLAYER_REGEN_ENABLED" then
@@ -980,6 +981,7 @@ ev:SetScript("OnEvent", function(_, event, unit, _, spellId)
 end)
 local acc = 0
 ev:SetScript("OnUpdate", function(_, dt)
+    if painting then painting = false; pcall(Paint) end          -- the buff changes of this frame, drawn once
     acc = acc + dt
     if acc < 0.5 then return end
     local passed = acc

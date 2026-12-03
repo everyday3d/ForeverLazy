@@ -160,7 +160,7 @@ local function Side()
 end
 
 local function ArrowHint()
-    if addon.ArrowHidden and addon.ArrowHidden() then Print(L("the compass shows the way. For the big fish arrow too: /lazy arrow")) end
+    if addon.ArrowHidden and addon.ArrowHidden() then Print(L("the compass shows the way.")) end
 end
 
 function R.GoZone(map)

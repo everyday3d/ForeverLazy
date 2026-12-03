@@ -29,7 +29,7 @@ local PAGES = {
     { "Quests and map", { "Quest map", "Services on the map", "Map pins", "Quest tracker", "Finding quests", "Quest hints", "Dungeons and class quests", "Quest sounds", "Library books" } },
     { "Combat", { "Nameplates", "Which plates", "Plates v2", "Plates v1", "Damage meter", "Gear", "Action bars" } },
     { "My class", { "Class options", "Paladin blessings", "Paladin helpers", "Paladin panel", "Hunter pet", "Shaman panel", "Totems", "Shaman buffs", "Shaman helpers" } },
-    { "Bags and items", { "Bags", "Selling and looting", "Item tooltips", "Crafting", "Ore and herb nodes" } },
+    { "Bags and items", { "Bags", "Item help", "Selling and looting", "Item tooltips", "Crafting", "Ore and herb nodes" } },
     { "Fishing", { "Casting", "Fishing helpers", "Fishing bar" } },
     { "Battlegrounds", { "Battleground timers", "Alterac Valley", "Timer bars" } },
     { "Chat and groups", { "Chat", "Player tooltips", "Sharing and party", "The Hive" } },
@@ -503,6 +503,9 @@ local function BuildControls(parent)
     Check(content, L("Shade the areas where the quest mobs are (map and minimap)"), 16,
         function() return DB().questMap ~= false and DB().questMapAreas ~= false end,
         function(v) DB().questMapAreas = OffFlag(v); if v then DB().questMap = nil end; if addon.QuestMapRefresh then addon.QuestMapRefresh() end end)
+    Slider(content, L("Strength of the area shading"), 0.25, 2.5, 0.25, "%.2f",
+        function() return tonumber(DB().questMapShade) or 1 end,
+        function(v) DB().questMapShade = v; if addon.QuestMapRefresh then addon.QuestMapRefresh() end end)
     Check(content, L("Show quest givers (!) and hand-ins (?) on the map"), 16,
         function() return DB().questMap ~= false and DB().questMapGivers ~= false end,
         function(v) DB().questMapGivers = OffFlag(v); if v then DB().questMap = nil end; if addon.QuestMapRefresh then addon.QuestMapRefresh() end end)
@@ -547,6 +550,13 @@ local function BuildControls(parent)
         function() return DB().bagsNewGlow == true end, function(v) DB().bagsNewGlow = v and true or false end)
     Check(content, L("When my bags are full, show the cheapest things I could throw away (/lazy toss shows them any time)"), 16,
         function() return DB().tossPrompt == true end, function(v) DB().tossPrompt = v or nil end)
+    Header(content, "Item help")
+    Check(content, L("Warn me before I destroy an item that starts a quest or that my quest needs"), 16,
+        function() return DB().questItemWarn == true end, function(v) DB().questItemWarn = v or nil end)
+    Check(content, L("Remember what locked chests and doors ask for, and show it in their tooltip"), 16,
+        function() return DB().keyTips == true end, function(v) DB().keyTips = v or nil end)
+    Check(content, L("On a piece that combines into something, list the pieces and how many I have"), 16,
+        function() return DB().combineTips == true end, function(v) DB().combineTips = v or nil end)
     Header(content, "Selling and looting")
     Check(content, L("Sell grey loot when a vendor opens (off until you tick it; items you protect with /lazy keep are never sold)"), 16,
         function() return DB().sellGray == true end, function(v) DB().sellGray = v or nil end)
@@ -704,6 +714,8 @@ local function BuildControls(parent)
     ChatCheck(L("Tabs fade away until the mouse is over them"), "chatTabFade")
     ChatCheck(L("Sticky channels (the input box remembers say, yell, guild, raid ...)"), "chatSticky")
     ChatCheck(L("An extra sound when someone whispers me"), "chatWhisperSound")
+    Check(content, L("Thank people outside my group who buff me (/thank)"), 16,
+        function() return DB().autoThank == true end, function(v) DB().autoThank = v or nil end)
     Slider(content, L("Chat font size"), 8, 24, 1, "%d",
         function() return tonumber(DB().chatFontSize) or 14 end,
         function(v) DB().chatFontSize = v; if addon.ChatApply then addon.ChatApply() end end)
@@ -769,7 +781,7 @@ local function BuildControls(parent)
         function(v) DB().guideScale = v; if _G.ForeverLazy_Guide and _G.ForeverLazy_Guide:IsShown() then _G.ForeverLazy_Guide:SetScale(v) end end)
 
     Header(content, "Arrows")
-    Check(content, L("Show the main arrow (off until you tick it)"), 16,
+    Check(content, L("Show the main arrow (deprecated: use the compass)"), 16,
         function() return DB().waypointArrowOff == false end, function(v) DB().waypointArrowOff = not v end)
     Check(content, L("Simple arrows: one main arrow, plus the ghost and follow arrows. The rest show on the compass."), 16,
         function() return DB().simpleArrows ~= false end, function(v) DB().simpleArrows = v; Changed() end)
@@ -1157,7 +1169,7 @@ local function BuildControls(parent)
         function() return DB().compassPill == true end, function(v) DB().compassPill = v and true or false end)
     Check(content, L("... flash and ding when I reach a guard's spot or my own waypoint"), 40,
         function() return DB().compassArrive == true end, function(v) DB().compassArrive = v and true or false end)
-    Check(content, L("Also show the big arrow to your next stop"), 16,
+    Check(content, L("Also show the big arrow (deprecated: the compass replaces it)"), 16,
         function() return DB().waypointArrowOff == false end, function(v) DB().waypointArrowOff = not v end)
     end
     Check(content, L("In duo mode, show my partner on the compass (even when the arrows are off)"), 16,
@@ -1588,7 +1600,7 @@ local function ShowWelcome()
         text:SetPoint("TOP", by, "BOTTOM", 0, -14)
         text:SetWidth(360); text:SetJustifyH("CENTER")
         text:SetText("|cff4db8ffWelcome to Forever Lazy!|r\n\n"
-            .. "A compass at the top of the screen points at your quests and your next stop (/lazy arrow adds a big arrow). Click OK to open the options, "
+            .. "A compass at the top of the screen points at your quests and your next stop (it replaces the old big arrow). Click OK to open the options, "
             .. "where you can turn features on and off, and take a quick tour of the buttons.\n\n"
             .. "I have also added a few shared macros (type |cffffd100/macro|r and look for |cffffd100Lazy|r) that you can drag to your action bars.\n\n"
             .. "|cffaaaaaaTip: |cffffd100/lazy now|r|cffaaaaaa (or left-click the minimap button) points at the best next thing, and |cffffd100/lazy|r|cffaaaaaa opens the options any time.|r")

@@ -72,8 +72,8 @@ local TIPS = {
     -- compass, travel, journey, lazy mode, waypoints
     ["In duo mode, show my partner on the compass (even when the arrows are off)"] = "Your partner's direction on the compass in duo mode.",
     ["Compass bar at the top of the screen"] = "A compass strip with markers across the top of the screen. Hover a marker to see what it is. As a ghost it shows your body.",
-    ["Show the main arrow (off until you tick it)"] = "The big arrow to your next stop. Hidden or not, reaching a stop still counts. /lazy arrow does the same.",
-    ["Also show the big arrow to your next stop"] = "Off: only the compass shows the way. It points at the same stop the arrow would, and reaching a stop still counts.",
+    ["Show the main arrow (deprecated: use the compass)"] = "The old big arrow. It is being phased out in favor of the compass, which points at the same stop. It still works for now.",
+    ["Also show the big arrow (deprecated: the compass replaces it)"] = "The old big arrow is being phased out. Leave this off and the compass shows the way; reaching a stop still counts.",
     ["... show the next stop in words under the compass"] = "The next stop's name, what to do there and how far it is, under the compass bar.",
     ["Compass size"] = "How big the compass bar is. The arrows keep their own size.",
     ["Lock the compass (untick to drag it)"] = "Locked: it cannot be dragged by accident. This does not lock or unlock the arrows.",
@@ -104,6 +104,7 @@ local TIPS = {
     ["Also announce quests I abandon"] = "Tells your group when you drop a quest. Off unless you tick it.",
     ["Also announce when I loot an item that starts a quest"] = "Tells your group when you loot something that starts a quest. Off unless you tick it.",
     ["... the old, square look for the blessing panel"] = "The plain square panel as it was before. Off, the panel has a rounded gold edge, a rounded button and rows, a round mark in each class's colour, and a red row where a blessing is missing.",
+    ["Thank people outside my group who buff me (/thank)"] = "When a player who is not in your party or raid gives you a buff, you /thank them. Once per person every few minutes, not in combat, dungeons or battlegrounds. If the game does not allow it by itself, a button asks you to click.",
     ["... new items glow in it until I have looked at them"] = "In the Forever Lazy bag window, anything that has just come into your bags pulses blue. It stops when you point at it or close the window.",
     ["When my bags are full, show the cheapest things I could throw away (/lazy toss shows them any time)"] = "A small window with grey things and cheap food and trade goods, cheapest first. Nothing is destroyed unless you click Destroy and then Sure. Quest items and your keep list are never shown.",
     ["... flash and ding when I reach a guard's spot or my own waypoint"] = "When you get to where a guard sent you, or to a waypoint you set, the compass flashes gold and gives a soft ding. Plan stops and hand-ins keep their usual sounds.",
@@ -123,6 +124,7 @@ local TIPS = {
     ["Profession trainers"] = "Marks every profession trainer on the world map and minimap.",
     ["Stable masters"] = "Marks stable masters on the world map and minimap.",
     ["Quest item sparkles: the game's own sparkle on quest items you can loot"] = "Keeps the game's sparkle on quest items. Turning it off needs a game restart.",
+    ["Strength of the area shading"] = "How dark the quest areas are on the map and minimap. 1 is the usual; lower is fainter, 2 and up is bold. The coloured edges stay the same.",
     ["Pin size"] = "How big the quest map's pins are.",
     ["Show my plan's numbered stops on the world map"] = "Your plan's stops, numbered, on the world map.",
     ["... and draw lines between them"] = "Lines joining the plan's stops in order.",
@@ -214,6 +216,9 @@ local TIPS = {
 
     -- bags, selling, items, crafting, gathering
     ["Our bag window instead of the game's bags"] = "All your bags in one window with search and sections.",
+    ["Warn me before I destroy an item that starts a quest or that my quest needs"] = "A red warning shows over the game's question, and the item's tooltip names the quest.",
+    ["Remember what locked chests and doors ask for, and show it in their tooltip"] = "Try a locked one once and it is remembered. /lazy locks lists them.",
+    ["On a piece that combines into something, list the pieces and how many I have"] = "Uses the game's own list of what the item's Use takes.",
     ["Sell grey loot when a vendor opens (off until you tick it; items you protect with /lazy keep are never sold)"] = "Grey items are sold when you open a vendor.",
     ["Faster auto loot: empty the loot window the moment it opens (needs auto loot on in the game's options)"] = "Loot is taken as soon as the window opens.",
     ["Item tooltips show how many I have in bags, bank, mail and worn"] = "Item tooltips count what you own.",

@@ -345,7 +345,8 @@ ev:SetScript("OnEvent", function(_, event, autoLoot, message)
             C_Timer.After(4, function() counting = true; addon.NewItemTrack(CountBags()) end)
         end
     elseif event == "BAG_UPDATE_DELAYED" then
-        if counting then addon.NewItemTrack(CountBags()) end
+        -- (switched off, nothing is counted; switched on again, what I have then is not new)
+        if counting then addon.NewItemTrack(db.bagsNewGlow == true and CountBags() or nil) end
         TossRefresh()
     elseif event == "UI_ERROR_MESSAGE" then
         BagsFull(message)

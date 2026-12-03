@@ -5,7 +5,7 @@
 <p align="center">
   <img alt="Game" src="https://img.shields.io/badge/WoW-Forever-4db8ff?style=for-the-badge">
   <img alt="Interface" src="https://img.shields.io/badge/interface-16001-ffd94d?style=for-the-badge">
-  <img alt="Version" src="https://img.shields.io/badge/version-0.39.3-6bd16b?style=for-the-badge">
+  <img alt="Version" src="https://img.shields.io/badge/version-0.40.0-6bd16b?style=for-the-badge">
   <img alt="License" src="https://img.shields.io/badge/license-GPL--3.0-ff9ad5?style=for-the-badge">
 </p>
 
@@ -17,7 +17,7 @@
 
 <p align="center">
 Forever Lazy is a levelling companion for WoW Forever that does the THINKING for you!!<br>
-It knows your quests, your bags, your professions and the MAP, and it points an ARROW at the next thing worth doing. OHHHHH!
+It knows your quests, your bags, your professions and the MAP, and its COMPASS points at the next thing worth doing. OHHHHH!
 </p>
 
 <p align="center"><i>Brought to you by Sam Skinison and Tank Hanks.</i></p>
@@ -25,6 +25,12 @@ It knows your quests, your bags, your professions and the MAP, and it points an 
 <p align="center">Get it on <a href="https://www.curseforge.com/wow/addons/foreverlazy">CurseForge</a>, or grab the zip from the <a href="https://github.com/everyday3d/ForeverLazy/releases/latest">latest release</a>.</p>
 
 ---
+
+## What's new in 0.40.0
+
+- **The big arrow is deprecated** in favor of the compass. It still works for now.
+- **Auto /thank** and **Item help** (both off until you turn them on).
+- Bigger bag money, a map shading strength slider, speed-ups and fresh quest data.
 
 ## What's new in 0.39.3
 

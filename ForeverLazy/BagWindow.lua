@@ -381,7 +381,7 @@ local function BuildNow()
     end)
 
     frame.free = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    frame.money = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    frame.money = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightLarge")
     return frame
 end
 
@@ -878,9 +878,9 @@ Refresh = function(contentOnly)
     frame.free:ClearAllPoints()
     frame.free:SetPoint("BOTTOMLEFT", 10, 9)
     frame.money:ClearAllPoints()
-    frame.money:SetPoint("BOTTOMRIGHT", -10, 9)
+    frame.money:SetPoint("BOTTOMRIGHT", -10, 7)
     local copper = GetMoney and GetMoney() or 0
-    frame.money:SetText(mine and (GetCoinTextureString and GetCoinTextureString(copper) or tostring(copper)) or "")
+    frame.money:SetText(mine and (GetCoinTextureString and GetCoinTextureString(copper, 16) or tostring(copper)) or "")
     dirty = false
 end
 

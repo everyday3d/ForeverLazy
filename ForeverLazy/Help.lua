@@ -26,11 +26,11 @@ local STEPS = {
       target = function() return _G.ForeverLazy_MinimapButton end },
     { text = "|cffffd100The menu.|r This is what the right-click opens: go somewhere, plan your route, boats, journey, crafting, group, settings. Pick anything to try it.",
       target = nil, onShow = function() if addon.OpenMenu then addon:OpenMenu() end end, onHide = function() if _G.ForeverLazy_Menu then _G.ForeverLazy_Menu:Hide() end end },
-    { text = "|cffffd100The compass and the arrow.|r The compass at the top shows your next stop. The big arrow is off until you type /lazy arrow. Both point the same way. The arrow points at your next stop. It goes to a finished quest you can hand in close by first, then to the closest stop, and it only points at stops in the zone you are in. Right-click it to skip a quest, put one off, or see why it chose this stop.",
+    { text = "|cffffd100The compass and the arrow.|r The compass at the top shows your next stop. The old big arrow is deprecated in favor of the compass. The compass goes to a finished quest you can hand in close by first, then to the closest stop, and it only points at stops in the zone you are in. Right-click a quest in the tracker or quest log to skip it or put it off.",
       target = function() local a = _G.ForeverLazy_WaypointArrow; return a and a:IsShown() and a or nil end },
     { text = "|cffffd100The world map.|r Press M. In the top right there is a search box (\"Go to...\") and a Lazy button. Type a place, a city, a dungeon or a flight point, and press Enter: the arrow plans the whole trip. Your route shows on the map with numbered stops.",
       target = function() local w = _G.WorldMapFrame; return w and w:IsShown() and w or nil end },
-    { text = "|cffffd100The quest log.|r Press L. Under it: Plan my route, Do this next, Skip this. Right-clicking the main arrow does the same. A skipped quest still gets its hand-in when it is close.",
+    { text = "|cffffd100The quest log.|r Press L. Under it: Plan my route, Do this next, Skip this. A skipped quest still gets its hand-in when it is close.",
       target = function() local q = _G.QuestLogFrame; return q and q:IsShown() and q or nil end },
     { text = "|cffffd100The hunt panel.|r When your quests need certain mobs, a small panel lists them. Click one to target it and put a skull on it. Close it with the X; the options bring it back.",
       target = function() local p = _G.ForeverLazy_HuntPanel; return p and p:IsShown() and p or nil end },
@@ -280,6 +280,11 @@ end
 -- What is new
 --------------------------------------------------------------------------------
 local NEW = {
+    { "0.40.0", {
+        "THE BIG ARROW is DEPRECATED: the compass replaces it. It is off unless you turned it on, and still works for now.",
+        "NEW: auto /thank for buffs from strangers (/lazy thank) and Item help: quest item warnings, locked chest and key notes, and combine tips. All off until you turn them on.",
+        "ALSO: bigger money in the bag window, a strength slider for the map's quest shading, speed-ups and fresh quest data from QuestieDB 1.1.10. Fully restart the game after updating.",
+    } },
     { "0.39.3", {
         "BAGS: new items pulse blue in the Forever Lazy bag window, and /lazy toss lists the cheapest things to throw away. A /reload is enough.",
         "Please tell us what you see.",

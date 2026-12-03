@@ -458,6 +458,7 @@ local function Soon()
     C_Timer.After(0.5, function() pending = false; pcall(Refresh) end)
 end
 
+local painting          -- buffs changed: draw at the next frame, once, however many changes came together
 local ev = CreateFrame("Frame")
 for _, e in ipairs({ "PLAYER_LOGIN", "PLAYER_ENTERING_WORLD", "SPELLS_CHANGED", "PLAYER_REGEN_ENABLED", "PLAYER_REGEN_DISABLED", "GROUP_ROSTER_UPDATE", "UNIT_AURA" }) do
     pcall(ev.RegisterEvent, ev, e)
@@ -465,7 +466,7 @@ end
 ev:SetScript("OnEvent", function(_, event, unit)
     if not IsPaladin() then return end
     if event == "UNIT_AURA" then
-        if type(unit) == "string" and (unit == "player" or unit:find("^party")) then pcall(Paint) end
+        if type(unit) == "string" and (unit == "player" or unit:find("^party")) then painting = true end
     elseif event == "PLAYER_REGEN_DISABLED" then
         pcall(Paint)
         if Opt("palFury") and known[FURY] and furyMissing then Print(L("you are fighting without Righteous Fury")) end
@@ -478,6 +479,7 @@ ev:SetScript("OnEvent", function(_, event, unit)
 end)
 local acc = 0
 ev:SetScript("OnUpdate", function(_, dt)
+    if painting then painting = false; pcall(Paint) end          -- the buff changes of this frame, drawn once
     acc = acc + dt
     if acc < 0.5 then return end
     acc = 0

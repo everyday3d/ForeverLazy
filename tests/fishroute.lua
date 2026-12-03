@@ -112,12 +112,12 @@ test("the spot is one in the middle of that zone's pools, not another zone's", f
     eq(R.BestSpot(spots, 1432), nil)
 end)
 
-test("going to a zone is a fish trip, with a word about the arrow", function()
+test("going to a zone is a fish trip, with a word about the compass", function()
     pools = { { uiMapId = 1436, zx = 0.3, zy = 0.4 } }
     went, said = {}, {}
     R.GoZone(1436)
     eq(went[1].map, 1436); eq(went[1].zx, 0.3); eq(went[1].kind, "fish")
-    assert(table.concat(said, " "):find("/lazy arrow", 1, true))
+    assert(table.concat(said, " "):find("compass", 1, true))
     went, said, hidden = {}, {}, false
     R.GoZone(1436); eq(#said, 0)
     R.GoZone(1432); eq(#went, 1, "no spot: no arrow"); assert(said[1]:find("any water", 1, true), said[1])
