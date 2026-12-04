@@ -15,6 +15,7 @@ local READY = {
 }
 local KIND = { Magic = { 0.2, 0.6, 1 }, Curse = { 0.65, 0.2, 1 }, Disease = { 0.65, 0.45, 0.1 }, Poison = { 0.1, 0.8, 0.2 } }
 local UNKNOWN_KIND = { 1, 0.2, 0.8 }
+F.RES_ICON = "Interface\\RaidFrame\\Raid-Icon-Rez"
 
 --------------------------------------------------------------------------------
 -- Statuses: each says what to show for a unit, or nil
@@ -248,7 +249,8 @@ function F.Paint(f, d, db)
     -- the amount is never tested with and/or: it may be hidden
     if db.heals ~= false and not d.offline and not d.dead then F.ShowHeals(f.health, d.heals, d.hpMax)
     else F.ShowHeals(f.health, nil) end
-    f.state:SetText(d.offline and "offline" or (d.dead and "dead" or ""))
+    local res = db.resComing and d.res and d.dead and not d.offline and true or false
+    f.state:SetText(d.offline and "offline" or (res and "res coming" or (d.dead and "dead" or "")))
     f.tint:SetShown(db.aggroTint ~= false and d.aggro and not d.dead and not d.offline and true or false)
 
     local showMana = db.mana and type(d.mpMax) ~= "nil" and type(d.mp) ~= "nil" and not d.offline
@@ -271,6 +273,8 @@ function F.Paint(f, d, db)
                 if v then t:SetColorTexture(v.color[1], v.color[2], v.color[3], 1) else t:SetColorTexture(0, 0, 0, 1) end
             end
         else
+            -- a res on the way takes the middle: nobody else need cast one
+            if spot == "center" and res then v = { icon = F.RES_ICON } end
             PaintSpot(f.spot[spot], v)
         end
     end

@@ -42,7 +42,7 @@ local DEFAULTS = {
     target = true, targettarget = true, targetDebuffs = true, targetBuffs = true, targetDispel = true, hideGameTarget = true,
     targetX = 90, targetY = -140, totX = 340, totY = -152,
     -- the extras, off to start with
-    missingBuffs = false, targetCast = false, combo = false, pet = false,
+    missingBuffs = false, targetCast = false, combo = false, pet = false, resComing = false, energyTick = false,
     petBuffs = true, petDebuffs = true, petFlip = false, petX = -330, petY = -232, hideGamePet = true,
     spots = { border = "dispel", center = "debuff", topleft = "aggro", topright = "mark", bottomleft = "leader", bottomright = "ready" },
 }
@@ -222,6 +222,7 @@ function F.Read(unit, myClass)
     end
     d.dead = Plain(UnitIsDeadOrGhost, unit) and true or false
     d.offline = Plain(UnitIsConnected, unit) == false
+    d.res = d.dead and Plain(UnitHasIncomingResurrection, unit) and true or false     -- someone is already raising them
     local threat = Plain(UnitThreatSituation, unit)
     d.aggro = threat ~= nil and threat >= 2
     d.mark = Plain(GetRaidTargetIndex, unit)

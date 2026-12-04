@@ -280,6 +280,9 @@ end
 -- What is new
 --------------------------------------------------------------------------------
 local NEW = {
+    { "0.44.0", {
+        "PILLBOX UF: see when a res is already on the way, and an energy tick spark for rogues and cats. Both off until you tick them in /pillbox. A /reload is enough.",
+    } },
     { "0.43.0", {
         "PILLBOX UF: missing class buffs, the target's cast bar, combo points and a pet frame. All off until you tick them under Extras in /pillbox. A /reload is enough.",
     } },

@@ -256,6 +256,7 @@ function F.Sample(i)
     if i % 3 == 0 then d.heals = 20 end
     if i % 5 == 1 then d.missing = { "Interface\\Icons\\Spell_Holy_WordFortitude" } end
     d.dead = i == 9
+    d.res = i == 9
     d.offline = i == 10
     d.role = i == 1 and "TANK" or (d.class == "PRIEST" and "HEALER") or "DAMAGER"
     return d
@@ -379,7 +380,7 @@ for _, e in ipairs({ "UNIT_HEALTH", "UNIT_MAXHEALTH", "UNIT_HEAL_PREDICTION", "U
         if unit and buttons[unit] and Raid.dirty then Raid.dirty[unit] = true end
     end)
 end
-for _, e in ipairs({ "RAID_TARGET_UPDATE", "READY_CHECK", "READY_CHECK_CONFIRM", "PARTY_LEADER_CHANGED", "PLAYER_ROLES_ASSIGNED" }) do
+for _, e in ipairs({ "INCOMING_RESURRECT_CHANGED", "RAID_TARGET_UPDATE", "READY_CHECK", "READY_CHECK_CONFIRM", "PARTY_LEADER_CHANGED", "PLAYER_ROLES_ASSIGNED" }) do
     F.On(e, UpdateAll)
 end
 F.On("READY_CHECK_FINISHED", function()

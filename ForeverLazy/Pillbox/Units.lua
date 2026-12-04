@@ -153,7 +153,8 @@ local function Health(f)
     if F.DB().heals ~= false and not gone and not dead then F.ShowHeals(f.health, Get(UnitGetIncomingHeals, unit), most)
     else F.ShowHeals(f.health, nil) end
     if gone or dead then
-        if f.hpText then f.hpText:SetText(gone and "offline" or "dead") end
+        local res = not gone and F.DB().resComing == true and Plain(UnitHasIncomingResurrection, unit)
+        if f.hpText then f.hpText:SetText(gone and "offline" or (res and "res coming" or "dead")) end
     else
         Number(f.hpText, hp)
     end
@@ -475,11 +476,29 @@ local function UsesMana()
     return Plain(UnitPowerType, "player") == 0
 end
 
+-- Energy comes back every two seconds, full bar or not: the spark crosses once per tick, lined up with the last gain seen
+local ENERGY = 3
+local energy = {}             -- tickAt, last
+
+local function UsesEnergy()
+    return Plain(UnitPowerType, "player") == ENERGY
+end
+
+local function WatchEnergy()
+    local v = Plain(UnitPower, "player", ENERGY)
+    if v and energy.last and v > energy.last then energy.tickAt = GetTime() end
+    energy.last = v
+end
+
 local function MoveSpark(f)
     local spark = f.tick
     if not spark then return end
     local at, phase
-    if F.DB().playerTick ~= false and UsesMana() then at, phase = F.TickSpot(GetTime(), mana.spentAt, mana.tickAt) end
+    if UsesEnergy() then
+        if F.DB().energyTick == true and energy.tickAt then at, phase = ((GetTime() - energy.tickAt) % TICK) / TICK, "energy" end
+    elseif F.DB().playerTick ~= false and UsesMana() then
+        at, phase = F.TickSpot(GetTime(), mana.spentAt, mana.tickAt)
+    end
     -- nothing to wait for with a full bar
     if phase == "tick" then
         local now, top = Plain(UnitPower, "player", 0), Plain(UnitPowerMax, "player", 0)
@@ -504,7 +523,9 @@ end
 F.On("UNIT_SPELLCAST_SUCCEEDED", function(_, unit, _, spellId)
     if unit == "player" and CostsMana(spellId) then mana.spentAt, mana.tickAt = GetTime(), nil end
 end)
-F.On("UNIT_POWER_FREQUENT", function(_, unit) if unit == "player" then WatchMana() end end)
+F.On("UNIT_POWER_FREQUENT", function(_, unit) if unit == "player" then WatchMana(); WatchEnergy() end end)
+-- changing form hands me a bar of energy that is not a tick
+F.On("UNIT_DISPLAYPOWER", function(_, unit) if unit == "player" then energy.last = nil end end)
 
 function Units.UpdateAll()
     for _, f in pairs(frames) do Update(f) end
@@ -884,6 +905,8 @@ About({ "UNIT_POWER_UPDATE", "UNIT_POWER_FREQUENT", "UNIT_MAXPOWER", "UNIT_DISPL
 About({ "UNIT_AURA" }, Auras)
 About({ "UNIT_PORTRAIT_UPDATE", "UNIT_MODEL_CHANGED" }, Portrait)
 About({ "UNIT_NAME_UPDATE", "UNIT_LEVEL", "UNIT_CLASSIFICATION_CHANGED" }, Name)
+
+F.On("INCOMING_RESURRECT_CHANGED", function() for _, f in pairs(frames) do Health(f) end end)
 
 local function Refresh(key) local f = frames[key]; if f then Update(f) end end
 F.On("PLAYER_TARGET_CHANGED", function() Refresh("target"); Refresh("targettarget") end)
