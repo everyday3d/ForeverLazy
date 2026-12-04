@@ -361,14 +361,15 @@ F.On("UNIT_SPELLCAST_START", function(_, unit)
     end)
 end)
 
--- /pillbox healtest: for ten seconds, draw my frame as if at half health with a quarter on the way, in made-up numbers
+-- /pillbox healtest: for ten seconds, draw my frame as if at three quarters health with half a bar on the way (so a
+-- quarter of it is overheal), in made-up numbers
 local function HealTest()
     local f = F.Units and F.Units.frames and F.Units.frames.player
     if not f then F.Print("switch the player frame on first"); return end
     f.health:SetMinMaxValues(0, 100)
-    f.health:SetValue(50)
-    F.ShowHeals(f.health, 25, 100)
-    F.Print("for 10 seconds your frame should show half health, then a pale green quarter")
+    f.health:SetValue(75)
+    F.ShowHeals(f.health, 50, 100)
+    F.Print("for 10 seconds your frame should show three quarters health, green to the end, and a red overheal mark there")
     -- what the game made of it, in case nothing green turns up
     local b = f.health.heal
     local function Of(method) local ok, v = pcall(function() return b[method](b) end); return not ok and "?" or (Hidden(v) and "hidden" or tostring(v)) end

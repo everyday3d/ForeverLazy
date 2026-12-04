@@ -88,8 +88,13 @@ end
 -- Heals on the way: a pale bar that starts where the health ends. The amount may be hidden from addons, so nothing is
 -- added up: the bar hangs off the end of the health fill, and whatever would stick out past a full bar is cut off. It sits
 -- one level above the health bar (on the same level the bar's dark backing is painted over it), so names and numbers have
--- to be written on a frame two levels up or more.
-function F.HealBar(health, width)
+-- to be written on a frame three levels up or more.
+--
+-- Overheal: the same trick again. A second, red bar is hung "over" pixels (plus "inset") to the left, behind a window that
+-- wide at the right end of the health bar. Only what would stick out past a full bar lands in the window, so the mark
+-- grows with the amount wasted, up to the window's width, and nothing is ever compared. inset: how much of the right end
+-- is covered (by a portrait)
+function F.HealBar(health, width, over, inset)
     local clip = CreateFrame("Frame", nil, health)
     clip:SetAllPoints()
     clip:SetFrameLevel(health:GetFrameLevel() + 1)
@@ -103,6 +108,22 @@ function F.HealBar(health, width)
     b:SetPoint("BOTTOMLEFT", fill, "BOTTOMRIGHT")
     if width then b:SetWidth(width) end         -- as wide as the health bar, so the two share one scale
     b:Hide()
+    over, inset = over or 12, inset or 0
+    local window = CreateFrame("Frame", nil, health)
+    window:SetPoint("TOPRIGHT", health, "TOPRIGHT", -inset, 0)
+    window:SetPoint("BOTTOMRIGHT", health, "BOTTOMRIGHT", -inset, 0)
+    window:SetWidth(over)
+    window:SetFrameLevel(health:GetFrameLevel() + 2)
+    if window.SetClipsChildren then window:SetClipsChildren(true) end
+    local o = CreateFrame("StatusBar", nil, window)
+    o:SetFrameLevel(health:GetFrameLevel() + 2)
+    o:SetStatusBarTexture(WHITE)
+    o:SetStatusBarColor(1, 0.3, 0.2, 0.9)
+    o:SetPoint("TOPLEFT", fill, "TOPRIGHT", -(over + inset), 0)
+    o:SetPoint("BOTTOMLEFT", fill, "BOTTOMRIGHT", -(over + inset), 0)
+    if width then o:SetWidth(width) end
+    o:Hide()
+    b.over = o
     health.heal = b
     return b
 end
@@ -115,8 +136,12 @@ function F.ShowHeals(health, amount, hpMax)
         b:SetMinMaxValues(0, hpMax)
         b:SetValue(amount)
         b:Show()
+        b.over:SetMinMaxValues(0, hpMax)
+        b.over:SetValue(amount)
+        b.over:Show()
     else
         b:Hide()
+        b.over:Hide()
     end
 end
 
@@ -131,7 +156,7 @@ function F.MakeFace(parent)
 
     local top = CreateFrame("Frame", nil, f)
     top:SetAllPoints()
-    top:SetFrameLevel(f:GetFrameLevel() + 3)
+    top:SetFrameLevel(f:GetFrameLevel() + 4)
     f.top = top
 
     -- the whole square washed light red while something is attacking them; under the name and the spots
@@ -189,6 +214,7 @@ function F.SizeFace(f, db)
     f.power:SetHeight(4)
     f.power:SetShown(mana > 0)
     f.health.heal:SetWidth(db.width)
+    f.health.heal.over:SetWidth(db.width)
     f.name:SetWidth(db.width - 6)
     local corner = math.max(7, math.floor(db.height * 0.24))
     for spot in pairs(CORNER) do f.spot[spot]:SetSize(corner, corner) end

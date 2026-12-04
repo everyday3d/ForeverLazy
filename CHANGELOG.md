@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.48.0
+
+A `/reload` is enough after updating.
+
+### New
+- **Pillbox UF overheal mark:** when a heal on the way is bigger than the missing health, a red mark shows at the right end of the health bar. It comes with incoming heals.
+
+### Changed
+- **The seal watcher pulses** with a red glow when your seal has five seconds or less left.
+
 ## 0.47.0
 
 A `/reload` is enough after updating.

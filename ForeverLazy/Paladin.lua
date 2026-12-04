@@ -3,7 +3,7 @@
 --   aura            the same for your aura: lights up when none of yours is on.
 --   Righteous Fury  for tanking: lights up when it is missing, and says so when a fight starts without it.
 --   cleanse         one button for me and each party member: it changes colour when there is something to take off.
---   seal watcher    an icon showing whichever seal is on me and how long it has left (/lazy sealwatch).
+--   seal watcher    an icon showing whichever seal is on me and how long it has left; it pulses when low (/lazy sealwatch).
 --   /lazy paladin              what is on     /lazy paladin all | off     turn everything on or off
 -- In the menus: left-click casts and keeps it as your pick, right-click only picks it. The game's rules: every cast needs its
 -- own click, and addons cannot change what a button casts during a fight (colours and numbers still update).
@@ -172,12 +172,32 @@ function P.SealCast(name)
     end
 end
 
+-- running low: the icon throbs, with a red halo that swells around it, about twice a second
+local function Pulse(f, dt)
+    if not f.low then return end
+    f.beat = (f.beat + dt * 2) % 1
+    local wave = 0.5 - 0.5 * math.cos(f.beat * 2 * math.pi)
+    f:SetAlpha(1 - 0.5 * wave)
+    f.halo:SetAlpha(0.25 + 0.65 * wave)
+    local out = 3 + 7 * wave
+    f.halo:ClearAllPoints()
+    f.halo:SetPoint("TOPLEFT", -out, out); f.halo:SetPoint("BOTTOMRIGHT", out, -out)
+end
+
+local function SetLow(low)
+    if low == watch.low then return end
+    watch.low, watch.beat = low, 0
+    watch.halo:SetShown(low)
+    if low then Pulse(watch, 0) end
+end
+
 local function PaintWatch()
     if not (watch and watch:IsShown()) then return end
     local s = P.SealNow()
     if s then
         local left = s.ends and (s.ends - GetTime()) or nil
         local soon = left ~= nil and left < SEAL_SOON
+        SetLow(soon)
         watch.bg:SetColorTexture(soon and 0.85 or 0.1, soon and 0.15 or 0.6, 0.1, 1)
         watch.icon:SetTexture(s.icon or "Interface\\Icons\\INV_Misc_QuestionMark")
         watch.icon:SetDesaturated(false)
@@ -189,8 +209,9 @@ local function PaintWatch()
             if s.ends then watch.sweep:SetCooldown(s.ends - s.duration, s.duration); watch.sweep:Show()
             else watch.sweep:Hide() end
         end
-        watch:SetAlpha(1)
+        if not soon then watch:SetAlpha(1) end
     else
+        SetLow(false)
         local fighting = InCombatLockdown()
         watch.bg:SetColorTexture(fighting and 0.85 or 0.55, fighting and 0.1 or 0.55, fighting and 0.1 or 0.55, 1)
         watch.icon:SetTexture("Interface\\Icons\\Ability_ThunderBolt")          -- greyed out: a place to see and drag
@@ -210,6 +231,11 @@ local function BuildWatch()
     f:SetClampedToScreen(true)
     f:SetMovable(true)
     f:RegisterForDrag("LeftButton")
+    f.halo = f:CreateTexture(nil, "BACKGROUND", nil, -1)
+    f.halo:SetColorTexture(1, 0.15, 0.1, 1)
+    f.halo:Hide()
+    f.low, f.beat = false, 0
+    f:SetScript("OnUpdate", Pulse)
     f.bg = f:CreateTexture(nil, "BACKGROUND")
     f.bg:SetAllPoints()
     f.icon = f:CreateTexture(nil, "ARTWORK")

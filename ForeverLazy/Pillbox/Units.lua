@@ -624,8 +624,10 @@ local function Build(spec)
 
     f.health = Bar(body, shape, spec.bodyW, spec.healthH)
     f.health:SetPoint("TOPLEFT")
-    local heal = F.HealBar(f.health, spec.bodyW)
+    -- the target's portrait hides the right end of its bar, so its overheal mark sits left of that
+    local heal = F.HealBar(f.health, spec.bodyW, spec.small and 16 or 24, spec.right and spec.height / 2 or 0)
     Mask(heal, heal:GetStatusBarTexture(), shape, body)      -- the heals keep to the pill too
+    Mask(heal.over, heal.over:GetStatusBarTexture(), shape, body)
     f.power = Bar(body, shape, spec.bodyW, spec.powerH)
     f.power:SetPoint("TOPLEFT", f.health, "BOTTOMLEFT", 0, -1)
     if spec.xp then
@@ -663,7 +665,7 @@ local function Build(spec)
     -- what is written on the health bar stands on a frame of its own, above the heals on the way
     local words = CreateFrame("Frame", nil, f.health)
     words:SetAllPoints()
-    words:SetFrameLevel(f.health:GetFrameLevel() + 2)
+    words:SetFrameLevel(f.health:GetFrameLevel() + 3)
     f.name = Text(words, near, into * (covered + 6))
     f.name:SetWidth(spec.small and (spec.bodyW - covered - 14) or 100)
     f.name:SetJustifyH(near)

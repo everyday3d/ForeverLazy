@@ -240,9 +240,16 @@ test("the seal watcher shows whichever seal is on, picked or not, and says when 
     now = now + 17
     Events().scripts.OnUpdate(nil, 1)
     assert(Colour(w) == "red" and w.text.text == "3")
+    local alpha
+    w.SetAlpha = function(_, v) alpha = v end
+    assert(w.low and w.halo.shown, "it pulses when low")
+    w.scripts.OnUpdate(w, 0.25)
+    local dim = alpha
+    w.scripts.OnUpdate(w, 0.25)
+    assert(dim and dim < 0.6 and alpha > 0.9, "the alpha goes down and comes back: " .. tostring(dim) .. " " .. tostring(alpha))
     auras["playerHELPFUL"] = {}
     Events().scripts.OnUpdate(nil, 1)
-    assert(w.name.text == "No seal")
+    assert(w.name.text == "No seal" and not w.low and not w.halo.shown, "no pulse without a seal")
     assert(P.ShortSeal("Seal of the Crusader") == "Crusader")
 end)
 

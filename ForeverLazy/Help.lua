@@ -280,6 +280,9 @@ end
 -- What is new
 --------------------------------------------------------------------------------
 local NEW = {
+    { "0.48.0", {
+        "OVERHEAL: the Pillbox UF frames mark in red when a heal on the way is more than is missing. And the seal watcher pulses when your seal has five seconds or less.",
+    } },
     { "0.47.0", {
         "SEAL WATCHER for paladins (off until you turn it on: /lazy sealwatch): the seal you have on and its time left. And incoming heals now show on the Pillbox UF frames.",
     } },
