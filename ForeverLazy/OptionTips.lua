@@ -270,6 +270,7 @@ local TIPS = {
     ["Voice speed"] = "How fast steps are read aloud.",
     ["Sound when I arrive at the quest spot"] = "A sound when you get there.",
     ["Remind me about unspent talent points and new skills at my trainer (/lazy talents)"] = "A reminder about talents and new skills.",
+    ["Level-up card: how the level went, when I ding"] = "A card with the level's time, quests, distance, money and deaths. A button on it puts that in your chat box.",
     ["Pedometer: count how far I walk on foot"] = "Counts your distance today, this level and in total.",
     ["Show the pedometer readout on the screen (click it for all the numbers)"] = "A small distance readout on screen.",
 

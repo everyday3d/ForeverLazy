@@ -280,6 +280,9 @@ end
 -- What is new
 --------------------------------------------------------------------------------
 local NEW = {
+    { "0.45.0", {
+        "LEVEL-UP CARD (off until you turn it on, Options > Extras > Alerts): time, quests, distance, money and deaths for the level, with a button to share it. /lazy levelcard shows it. Restart the game after updating.",
+    } },
     { "0.44.0", {
         "PILLBOX UF: see when a res is already on the way, and an energy tick spark for rogues and cats. Both off until you tick them in /pillbox. A /reload is enough.",
     } },

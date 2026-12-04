@@ -833,6 +833,9 @@ local function BuildControls(parent)
     Header(content, "Alerts")
     Check(content, L("Sound when I arrive at the quest spot"), 16,
         function() return DB().arrivalSound end, function(v) DB().arrivalSound = v end)
+    Check(content, L("Level-up card: how the level went, when I ding"), 16,
+        function() return DB().levelCard == true end, function(v) DB().levelCard = v and true or nil end)
+    Button(content, L("Show the card now"), 16, 150, function() addon:HandleExtraCommand("levelcard", "") end, true)
 
     ------------------------------------------------------------- Visibility
     Header(content, "Hide arrows")

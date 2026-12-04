@@ -289,6 +289,7 @@ local COMMANDS = {
         { "/lazy inn, repair, flight, bank, ah, mailbox, stable", "The nearest one" },
         { "/lazy boat <place>, hearth, fp", "Boats, hearthstone, flight points" },
         { "/lazy way <x> <y> [name], way here, way list", "Your own waypoints" },
+        { "/lazy levelcard, levelcard on|off", "The level-up card: how your level went" },
         { "/lazy journey", "Your zone by zone route to 60" } } },
     { "Quests", {
         { "/lazy class, dungeons, bag, nextzone, chain, farm", "Class quests, dungeons, the sleeping bag chain, next zone, chains, farming" },

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.45.0
+
+A full game restart is needed after updating.
+
+### New
+- **Level-up card** (off until you turn it on): when you ding, see how the level went: time played, quests handed in, distance walked, money made and deaths. One button puts it in your chat box to share. `/lazy levelcard` shows it any time.
+
 ## 0.44.0
 
 A `/reload` is enough after updating.
