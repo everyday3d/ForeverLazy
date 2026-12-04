@@ -280,6 +280,9 @@ end
 -- What is new
 --------------------------------------------------------------------------------
 local NEW = {
+    { "0.47.0", {
+        "SEAL WATCHER for paladins (off until you turn it on: /lazy sealwatch): the seal you have on and its time left. And incoming heals now show on the Pillbox UF frames.",
+    } },
     { "0.46.0", {
         "COMPASS: a skin for your class (Options > Compass > My class), and the place you are heading for now glows and grows as you close in. Restart the game after updating.",
     } },

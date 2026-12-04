@@ -230,5 +230,44 @@ test("/lazy paladin all and off, and standing up and down still builds", functio
     assert(not db.palSeal and not Find("ForeverLazy_Paladin").shown)
 end)
 
+test("the seal watcher shows whichever seal is on, picked or not, and says when there is none", function()
+    combat = false
+    auras["playerHELPFUL"] = { { name = "Devotion Aura" }, { name = "Seal of Light", expirationTime = now + 20, duration = 30 } }
+    assert(addon:HandleExtraCommand("sealwatch", "on"))
+    local w = Find("ForeverLazy_SealWatch")
+    assert(w.shown and db.palSealWatch and not Find("ForeverLazy_Paladin").shown, "it stands on its own")
+    assert(w.name.text == "Light" and w.text.text == "20" and Colour(w) == "green", w.name.text .. " " .. w.text.text)
+    now = now + 17
+    Events().scripts.OnUpdate(nil, 1)
+    assert(Colour(w) == "red" and w.text.text == "3")
+    auras["playerHELPFUL"] = {}
+    Events().scripts.OnUpdate(nil, 1)
+    assert(w.name.text == "No seal")
+    assert(P.ShortSeal("Seal of the Crusader") == "Crusader")
+end)
+
+test("buffs hidden in a fight: it counts from my own casts, and a judgement uses the seal up", function()
+    local real = C_UnitAuras.GetAuraDataByIndex
+    C_UnitAuras.GetAuraDataByIndex = function() error("hidden") end
+    C_Spell = { GetSpellName = function(id) return ({ "Seal of Command", "Judgement", "Holy Light" })[id] end }
+    local ev, w = Events(), Find("ForeverLazy_SealWatch")
+    local function cast(id) ev.scripts.OnEvent(ev, "UNIT_SPELLCAST_SUCCEEDED", "player", "guid", id); ev.scripts.OnUpdate(nil, 1) end
+    combat = true
+    cast(1)
+    assert(w.name.text == "Command" and w.text.text == "30", w.name.text .. " " .. w.text.text)
+    cast(3)
+    assert(w.name.text == "Command", "another spell leaves the seal alone")
+    cast(2)
+    assert(w.name.text == "No seal" and Colour(w) == "red")
+    cast(1)
+    now = now + 31
+    ev.scripts.OnUpdate(nil, 1)
+    assert(w.name.text == "No seal", "its time ran out")
+    combat = false
+    C_UnitAuras.GetAuraDataByIndex, C_Spell = real, nil
+    addon:HandleExtraCommand("sealwatch", "")
+    assert(not db.palSealWatch and not w.shown)
+end)
+
 print(string.format("\n%d passed, %d failed", passed, failed))
 os.exit(failed == 0 and 0 or 1)

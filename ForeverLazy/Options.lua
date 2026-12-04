@@ -1000,6 +1000,7 @@ local function BuildControls(parent)
     PalCheck(L("Aura button: red when none of your auras is on, with a pop-out menu"), "palAura")
     PalCheck(L("Righteous Fury button for tanking, with a warning when a fight starts without it"), "palFury")
     PalCheck(L("Cleanse buttons for you and your party: they change colour when there is something to take off"), "palCleanse")
+    PalCheck(L("Seal watcher: an icon showing the seal you have on and its time left (size and lock below)"), "palSealWatch")
     Label(content, L("Point at the seal or aura button and your choices pop out: left-click one to cast it and keep it, right-click to only pick it. In a fight the menu casts, but your usual one stays as it was."))
     y = y - 36
 
@@ -1007,7 +1008,7 @@ local function BuildControls(parent)
     Slider(content, L("Paladin panel size"), 0.5, 2, 0.1, "%.1f", function() return tonumber(DB().palScale) or 1 end,
         function(v) DB().palScale = v; PalRedraw() end)
     Check(content, L("Lock the paladin panel (untick to drag it by its title)"), 16,
-        function() return DB().palLocked == true end, function(v) DB().palLocked = v and true or nil end)
+        function() return DB().palLocked == true end, function(v) DB().palLocked = v and true or nil; PalRedraw() end)
     Check(content, L("Stand the paladin panel up and down"), 16,
         function() return DB().palVertical == true end, function(v) DB().palVertical = v and true or nil; PalRedraw() end)
     Check(content, L("Open the seal and aura menus the other way"), 16,

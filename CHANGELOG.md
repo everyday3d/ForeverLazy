@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.47.0
+
+A `/reload` is enough after updating.
+
+### Fixed
+- **Pillbox UF incoming heals now show.** The pale green stretch was being drawn underneath the health bar's background.
+
+### New
+- **Seal watcher** for paladins (off until you turn it on: `/lazy sealwatch`): an icon showing whichever seal you have on, counting down. Red in the last five seconds, or in a fight with no seal. Drag it where you want it.
+
 ## 0.46.0
 
 A full game restart is needed after updating.

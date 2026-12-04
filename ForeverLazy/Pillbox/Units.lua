@@ -660,12 +660,16 @@ local function Build(spec)
     local covered = spec.height / 2                -- how much of the bars the portrait hides
     local near, far = spec.right and "RIGHT" or "LEFT", spec.right and "LEFT" or "RIGHT"
     local into = spec.right and -1 or 1
-    f.name = Text(f.health, near, into * (covered + 6))
+    -- what is written on the health bar stands on a frame of its own, above the heals on the way
+    local words = CreateFrame("Frame", nil, f.health)
+    words:SetAllPoints()
+    words:SetFrameLevel(f.health:GetFrameLevel() + 2)
+    f.name = Text(words, near, into * (covered + 6))
     f.name:SetWidth(spec.small and (spec.bodyW - covered - 14) or 100)
     f.name:SetJustifyH(near)
     f.name:SetWordWrap(false)
     if not spec.small then
-        f.hpText = Text(f.health, far, -into * 18)
+        f.hpText = Text(words, far, -into * 18)
         -- health is the number to read from across the room: bigger and outlined, the others stay small
         pcall(f.hpText.SetFont, f.hpText, STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF", 18, "OUTLINE")
         f.mpText = Text(f.power, far, -into * 14)

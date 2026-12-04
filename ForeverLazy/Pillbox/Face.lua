@@ -87,14 +87,15 @@ end
 
 -- Heals on the way: a pale bar that starts where the health ends. The amount may be hidden from addons, so nothing is
 -- added up: the bar hangs off the end of the health fill, and whatever would stick out past a full bar is cut off. It sits
--- on the health bar's own level, so the names and numbers written there stay on top of it.
+-- one level above the health bar (on the same level the bar's dark backing is painted over it), so names and numbers have
+-- to be written on a frame two levels up or more.
 function F.HealBar(health, width)
     local clip = CreateFrame("Frame", nil, health)
     clip:SetAllPoints()
-    clip:SetFrameLevel(health:GetFrameLevel())
+    clip:SetFrameLevel(health:GetFrameLevel() + 1)
     if clip.SetClipsChildren then clip:SetClipsChildren(true) end
     local b = CreateFrame("StatusBar", nil, clip)
-    b:SetFrameLevel(health:GetFrameLevel())
+    b:SetFrameLevel(health:GetFrameLevel() + 1)
     b:SetStatusBarTexture(WHITE)
     b:SetStatusBarColor(0.45, 1, 0.55, 0.6)
     local fill = health:GetStatusBarTexture()

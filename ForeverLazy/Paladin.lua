@@ -3,6 +3,7 @@
 --   aura            the same for your aura: lights up when none of yours is on.
 --   Righteous Fury  for tanking: lights up when it is missing, and says so when a fight starts without it.
 --   cleanse         one button for me and each party member: it changes colour when there is something to take off.
+--   seal watcher    an icon showing whichever seal is on me and how long it has left (/lazy sealwatch).
 --   /lazy paladin              what is on     /lazy paladin all | off     turn everything on or off
 -- In the menus: left-click casts and keeps it as your pick, right-click only picks it. The game's rules: every cast needs its
 -- own click, and addons cannot change what a button casts during a fight (colours and numbers still update).
@@ -14,7 +15,7 @@ local Print = addon.Print
 local function DB() return addon.GetDB() end
 local function Opt(key) local d = DB(); return d and d[key] == true end
 
-local KEYS = { "palSeal", "palAura", "palFury", "palCleanse" }
+local KEYS = { "palSeal", "palAura", "palFury", "palCleanse", "palSealWatch" }
 local SEALS = { "Seal of Righteousness", "Seal of Command", "Seal of the Crusader", "Seal of Wisdom", "Seal of Light", "Seal of Justice", "Seal of Fury" }
 local AURAS = { "Devotion Aura", "Retribution Aura", "Concentration Aura", "Sanctity Aura", "Shadow Resistance Aura", "Frost Resistance Aura", "Fire Resistance Aura" }
 local FURY = "Righteous Fury"
@@ -116,6 +117,139 @@ local function TimeText(left)
     if not left or left <= 0 then return "" end
     if left >= 60 then return string.format("%dm", math.floor(left / 60)) end
     return string.format("%d", math.ceil(left))
+end
+
+--------------------------------------------------------------------------------
+-- The seal watcher: whichever seal is on me. Not a button, so it may change in the middle of a fight
+--------------------------------------------------------------------------------
+local SEAL_LASTS, SEAL_SOON = 30, 5
+local watch                 -- the frame
+local seal                  -- { name, ends, duration, icon }: the seal I believe is on me
+local lasts = {}            -- how long each seal was seen to last
+
+function P.IsSeal(name) return type(name) == "string" and name:find("^Seal of ") ~= nil end
+function P.IsJudgement(name) return type(name) == "string" and name:find("^Judge?ment") ~= nil end
+function P.ShortSeal(name) return (name:gsub("^Seal of the ", ""):gsub("^Seal of ", "")) end
+
+-- the seal among my buffs, and whether the game kept any buff from me while I looked
+local function ReadSeal()
+    if not (C_UnitAuras and C_UnitAuras.GetAuraDataByIndex) then return nil, true end
+    local hidden = false
+    for i = 1, 40 do
+        local ok, a = pcall(C_UnitAuras.GetAuraDataByIndex, "player", i, "HELPFUL")
+        if not ok then return nil, true end
+        if not a then break end
+        if not Plain(a.name) then hidden = true
+        elseif P.IsSeal(a.name) then return a, false end
+    end
+    return nil, hidden
+end
+
+-- what the game shows wins. When it hides my buffs, I go by what I last saw or cast
+function P.SealNow()
+    local now = GetTime()
+    local a, hidden = ReadSeal()
+    if a then
+        local duration = Plain(a.duration) and a.duration and a.duration > 0 and a.duration or lasts[a.name] or SEAL_LASTS
+        lasts[a.name] = duration
+        local ends
+        if Plain(a.expirationTime) and a.expirationTime and a.expirationTime > 0 then ends = a.expirationTime
+        elseif seal and seal.name == a.name then ends = seal.ends end
+        seal = { name = a.name, ends = ends, duration = duration, icon = (Plain(a.icon) and a.icon) or Texture(a.name) }
+    elseif not hidden or (seal and seal.ends and seal.ends <= now) then
+        seal = nil
+    end
+    return seal
+end
+
+-- my own casts: a seal starts its time, a judgement uses the seal up
+function P.SealCast(name)
+    if P.IsSeal(name) then
+        local duration = lasts[name] or SEAL_LASTS
+        seal = { name = name, ends = GetTime() + duration, duration = duration, icon = Texture(name) }
+    elseif P.IsJudgement(name) then
+        seal = nil
+    end
+end
+
+local function PaintWatch()
+    if not (watch and watch:IsShown()) then return end
+    local s = P.SealNow()
+    if s then
+        local left = s.ends and (s.ends - GetTime()) or nil
+        local soon = left ~= nil and left < SEAL_SOON
+        watch.bg:SetColorTexture(soon and 0.85 or 0.1, soon and 0.15 or 0.6, 0.1, 1)
+        watch.icon:SetTexture(s.icon or "Interface\\Icons\\INV_Misc_QuestionMark")
+        watch.icon:SetDesaturated(false)
+        watch.text:SetText(left and TimeText(left) or "")
+        watch.name:SetText(P.ShortSeal(s.name))
+        local key = s.name .. (s.ends or "")
+        if watch.key ~= key then
+            watch.key = key
+            if s.ends then watch.sweep:SetCooldown(s.ends - s.duration, s.duration); watch.sweep:Show()
+            else watch.sweep:Hide() end
+        end
+        watch:SetAlpha(1)
+    else
+        local fighting = InCombatLockdown()
+        watch.bg:SetColorTexture(fighting and 0.85 or 0.55, fighting and 0.1 or 0.55, fighting and 0.1 or 0.55, 1)
+        watch.icon:SetTexture("Interface\\Icons\\Ability_ThunderBolt")          -- greyed out: a place to see and drag
+        watch.icon:SetDesaturated(true)
+        watch.sweep:Hide()
+        watch.key = nil
+        watch.text:SetText("")
+        watch.name:SetText(L("No seal"))
+        watch:SetAlpha(fighting and 1 or 0.85)
+    end
+end
+
+local function BuildWatch()
+    local f = CreateFrame("Frame", "ForeverLazy_SealWatch", UIParent)
+    f:SetSize(48, 48)
+    f:SetFrameStrata("HIGH")
+    f:SetClampedToScreen(true)
+    f:SetMovable(true)
+    f:RegisterForDrag("LeftButton")
+    f.bg = f:CreateTexture(nil, "BACKGROUND")
+    f.bg:SetAllPoints()
+    f.icon = f:CreateTexture(nil, "ARTWORK")
+    f.icon:SetPoint("TOPLEFT", 3, -3); f.icon:SetPoint("BOTTOMRIGHT", -3, 3)
+    f.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    f.sweep = CreateFrame("Cooldown", nil, f, "CooldownFrameTemplate")
+    f.sweep:SetAllPoints(f.icon)
+    f.sweep:SetReverse(true)
+    f.sweep:SetHideCountdownNumbers(true)
+    local over = CreateFrame("Frame", nil, f)           -- the number and the name stay above the sweep
+    over:SetAllPoints()
+    over:SetFrameLevel((f:GetFrameLevel() or 1) + 5)
+    f.text = over:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+    f.text:SetPoint("CENTER")
+    f.name = over:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    f.name:SetPoint("TOP", f, "BOTTOM", 0, -2)
+    f:SetScript("OnDragStart", function(self) self:StartMoving() end)
+    f:SetScript("OnDragStop", function(self)
+        self:StopMovingOrSizing()
+        local point, _, _, x, y = self:GetPoint()
+        DB().pos = DB().pos or {}
+        DB().pos.sealwatch = { point = point, x = x, y = y }
+    end)
+    f:Hide()
+    return f
+end
+
+local function RefreshWatch()
+    if not (IsPaladin() and Opt("palSealWatch")) then
+        if watch then watch:Hide() end
+        return
+    end
+    watch = watch or BuildWatch()
+    local p = DB().pos and DB().pos.sealwatch or { point = "CENTER", x = 0, y = 150 }
+    watch:ClearAllPoints()
+    watch:SetPoint(p.point, UIParent, p.point, p.x, p.y)
+    watch:SetScale(P.Scale())
+    watch:EnableMouse(DB().palLocked ~= true)           -- locked: clicks go through it
+    watch:Show()
+    PaintWatch()
 end
 
 --------------------------------------------------------------------------------
@@ -397,6 +531,7 @@ end
 local function Refresh()
     local d = DB()
     if not d then return end
+    RefreshWatch()                                  -- not a secure frame: this one need not wait for the fight to end
     local wanted = IsPaladin() and (Opt("palSeal") or Opt("palAura") or Opt("palFury") or Opt("palCleanse"))
     if InCombatLockdown() then waiting = true; return end
     waiting = false
@@ -460,12 +595,16 @@ end
 
 local painting          -- buffs changed: draw at the next frame, once, however many changes came together
 local ev = CreateFrame("Frame")
-for _, e in ipairs({ "PLAYER_LOGIN", "PLAYER_ENTERING_WORLD", "SPELLS_CHANGED", "PLAYER_REGEN_ENABLED", "PLAYER_REGEN_DISABLED", "GROUP_ROSTER_UPDATE", "UNIT_AURA" }) do
+for _, e in ipairs({ "PLAYER_LOGIN", "PLAYER_ENTERING_WORLD", "SPELLS_CHANGED", "PLAYER_REGEN_ENABLED", "PLAYER_REGEN_DISABLED", "GROUP_ROSTER_UPDATE", "UNIT_AURA", "UNIT_SPELLCAST_SUCCEEDED" }) do
     pcall(ev.RegisterEvent, ev, e)
 end
-ev:SetScript("OnEvent", function(_, event, unit)
+ev:SetScript("OnEvent", function(_, event, unit, _, spellId)
     if not IsPaladin() then return end
-    if event == "UNIT_AURA" then
+    if event == "UNIT_SPELLCAST_SUCCEEDED" then
+        if unit ~= "player" or not spellId or not Plain(spellId) then return end
+        local name = (C_Spell and C_Spell.GetSpellName and C_Spell.GetSpellName(spellId)) or (GetSpellInfo and GetSpellInfo(spellId))
+        if name and Plain(name) then P.SealCast(name); painting = true end
+    elseif event == "UNIT_AURA" then
         if type(unit) == "string" and (unit == "player" or unit:find("^party")) then painting = true end
     elseif event == "PLAYER_REGEN_DISABLED" then
         pcall(Paint)
@@ -479,11 +618,11 @@ ev:SetScript("OnEvent", function(_, event, unit)
 end)
 local acc = 0
 ev:SetScript("OnUpdate", function(_, dt)
-    if painting then painting = false; pcall(Paint) end          -- the buff changes of this frame, drawn once
+    if painting then painting = false; pcall(Paint); pcall(PaintWatch) end          -- the buff changes of this frame, drawn once
     acc = acc + dt
     if acc < 0.5 then return end
     acc = 0
-    if IsPaladin() then pcall(Paint) end
+    if IsPaladin() then pcall(Paint); pcall(PaintWatch) end
 end)
 
 --------------------------------------------------------------------------------
@@ -492,6 +631,20 @@ end)
 local prev = addon.HandleExtraCommand
 function addon:HandleExtraCommand(cmd, rest)
     local c = (cmd or ""):lower()
+    if c == "sealwatch" then
+        local a = ((rest or ""):lower():gsub("^%s+", ""):gsub("%s+$", ""))
+        local db = DB()
+        if a == "reset" then if db.pos then db.pos.sealwatch = nil end
+        elseif a == "on" then db.palSealWatch = true
+        elseif a == "off" then db.palSealWatch = nil
+        else db.palSealWatch = (not db.palSealWatch) or nil end
+        Print(db.palSealWatch and L("seal watcher: on, above the middle of your screen (drag it where you want it)") or L("seal watcher: off"))
+        if not IsPaladin() then Print(L("it only works on a paladin")) end
+        if addon.RefreshOptions then addon.RefreshOptions() end
+        local ok, err = pcall(RefreshWatch)
+        if not ok then Print("seal watcher hit an error: " .. tostring(err)) end
+        return true
+    end
     if c == "paladin" or c == "pally" then
         local a = ((rest or ""):lower():gsub("^%s+", ""):gsub("%s+$", ""))
         local db = DB()

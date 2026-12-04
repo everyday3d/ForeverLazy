@@ -307,9 +307,73 @@ local function Check()
     Say("mana", UnitPower, unit, 0)
     Say("in range", UnitInRange, unit)
     Say("threat", UnitThreatSituation, unit)
+    Say("heals on the way", UnitGetIncomingHeals, unit)
     local a = Aura(unit, 1, "HARMFUL")
     if not a then F.Print("debuff kind: no debuff on them right now")
     else F.Print("debuff kind: " .. (Hidden(a.dispelName) and "HIDDEN from addons" or tostring(a.dispelName))) end
+end
+
+-- /pillbox heals: for half a minute, say what the game tells me about heals on the way, to see why a bar does not show
+local HEAL_WATCH = 30
+local watch = { till = 0, news = 0 }
+
+local function Watching() return GetTime ~= nil and GetTime() < watch.till end
+
+local function HealWord(unit)
+    if not UnitGetIncomingHeals then return "the game has no such call" end
+    local ok, v = pcall(UnitGetIncomingHeals, unit)
+    if not ok then return "refused" end
+    if Hidden(v) then return "an amount, hidden from addons" end
+    return tostring(v)
+end
+
+-- the pale bar only has room where health is missing
+local function RoomWord(unit)
+    local hp, most = Plain(UnitHealth, unit), Plain(UnitHealthMax, unit)
+    if not (hp and most) then return "health hidden" end
+    return hp >= most and "FULL health, so no room for the bar" or ("missing " .. (most - hp))
+end
+
+local function HealLine(unit) return unit .. ": " .. HealWord(unit) .. " (" .. RoomWord(unit) .. ")" end
+
+local function WatchHeals()
+    watch.till, watch.news = (GetTime and GetTime() or 0) + HEAL_WATCH, 0
+    F.Print("watching heals for " .. HEAL_WATCH .. " seconds: cast a heal that has a cast time on someone who is hurt")
+    F.Print("heals setting: " .. (F.DB().heals ~= false and "on" or "OFF") .. "; " .. HealLine("player"))
+    if C_Timer then C_Timer.After(HEAL_WATCH, function()
+        F.Print("done watching: the game sent " .. watch.news .. " heal notices")
+    end) end
+end
+
+F.On("UNIT_HEAL_PREDICTION", function(_, unit)
+    if not (Watching() and unit) then return end
+    if not (unit == "player" or unit == "target" or unit:find("^party") or unit:find("^raid")) then return end
+    watch.news = watch.news + 1
+    if watch.news <= 8 then F.Print("heal notice, " .. HealLine(unit)) end
+end)
+
+-- asked in the middle of my cast too, in case the game never sends a notice
+F.On("UNIT_SPELLCAST_START", function(_, unit)
+    if unit ~= "player" or not (Watching() and C_Timer) then return end
+    C_Timer.After(0.3, function()
+        F.Print("mid-cast, " .. HealLine("player"))
+        if UnitExists and UnitExists("target") then F.Print("mid-cast, " .. HealLine("target")) end
+    end)
+end)
+
+-- /pillbox healtest: for ten seconds, draw my frame as if at half health with a quarter on the way, in made-up numbers
+local function HealTest()
+    local f = F.Units and F.Units.frames and F.Units.frames.player
+    if not f then F.Print("switch the player frame on first"); return end
+    f.health:SetMinMaxValues(0, 100)
+    f.health:SetValue(50)
+    F.ShowHeals(f.health, 25, 100)
+    F.Print("for 10 seconds your frame should show half health, then a pale green quarter")
+    -- what the game made of it, in case nothing green turns up
+    local b = f.health.heal
+    local function Of(method) local ok, v = pcall(function() return b[method](b) end); return not ok and "?" or (Hidden(v) and "hidden" or tostring(v)) end
+    F.Print("heal bar: shown " .. Of("IsVisible") .. ", width " .. Of("GetWidth") .. ", height " .. Of("GetHeight") .. ", level " .. Of("GetFrameLevel"))
+    if C_Timer then C_Timer.After(10, F.Units.UpdateAll) end
 end
 
 local function Command(text)
@@ -327,6 +391,10 @@ local function Command(text)
         if F.Apply then F.Apply() end
     elseif cmd == "check" then
         Check()
+    elseif cmd == "heals" then
+        WatchHeals()
+    elseif cmd == "healtest" then
+        HealTest()
     elseif F.ToggleOptions then
         F.ToggleOptions()
     end

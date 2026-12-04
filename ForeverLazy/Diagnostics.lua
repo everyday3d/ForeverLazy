@@ -281,6 +281,7 @@ local COMMANDS = {
         { "/lazy steps, steps reset, steps show|hide, steps on|off", "The pedometer: how far you have walked" },
         { "/lazy shaman, shaman all, shaman off", "Shaman helpers (off until you turn them on)" },
         { "/lazy paladin, paladin all, paladin off", "Paladin helpers (off until you turn them on)" },
+        { "/lazy sealwatch, sealwatch reset", "Paladin: an icon showing the seal you have on and its time left" },
         { "/lazy version", "Which version you are running" },
         { "/lazy blessings on|off, blessings solo, blessings debug, blessings reset", "Paladin blessings: one button for the group, a blessing for each class" },
         { "/lazy l10n, l10n use <code>, l10n missing", "Languages: what is translated, pick one, list what needs translating" } } },

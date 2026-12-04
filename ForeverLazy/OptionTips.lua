@@ -185,6 +185,7 @@ local TIPS = {
     -- my class
     ["Show every class's settings"] = "Also lists the settings made for other classes.",
     ["Paladin blessings: one button blesses the next player who needs it (shows for a paladin in a group)"] = "A panel that blesses your group one click at a time.",
+    ["Seal watcher: an icon showing the seal you have on and its time left (size and lock below)"] = "Whichever seal is on you, counting down. Red in the last five seconds, or in a fight with none. Drag it where you want it.",
     ["Paladin panel size"] = "How big the paladin panel is.",
     ["Lock the paladin panel (untick to drag it by its title)"] = "Locked: it cannot be dragged by accident. This does not lock anything else.",
     ["Stand the paladin panel up and down"] = "The buttons in a column instead of a row. Their menus then open to the side.",
