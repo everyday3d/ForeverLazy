@@ -17,6 +17,8 @@ local ICON = {
 local TOMBSTONE = "Interface\\AddOns\\" .. ADDON .. "\\media\\tombstone.tga"
 -- facing is measured as the game does it: 0 is north and it grows to the left (west is a quarter turn)
 local DIRECTIONS = { { "N", 0 }, { "W", math.pi / 2 }, { "S", math.pi }, { "E", 3 * math.pi / 2 } }
+-- the ruler skin's numbers, as a compass card counts them (clockwise), at the bearings the game counts (to the left)
+local DEGREES = { { "45", 7 * math.pi / 4 }, { "135", 5 * math.pi / 4 }, { "225", 3 * math.pi / 4 }, { "315", math.pi / 4 } }
 local CLOSE = 12          -- markers this near each other on the bar share a tooltip
 local LABEL_ROOM = 40     -- a distance is left out when another one is written this near
 
@@ -237,6 +239,10 @@ function addon.CompassMenu()
             if addon.RefreshOptions then addon.RefreshOptions() end
             if addon.Print then addon.Print(L("compass bar off. /lazy compass brings it back.")) end
         end },
+        { text = L("Skin: ") .. L(addon.CompassSkinName and addon.CompassSkinName() or "Usual") .. L("  (click for the next)"), fn = function()
+            if addon.CompassNextSkin then addon.CompassNextSkin() end
+            if addon.RefreshOptions then addon.RefreshOptions() end
+        end },
         { text = L("All the options"), fn = function() db.optPage = "Compass"; if addon.OpenOptions then addon:OpenOptions() end end },
     }, L("Compass"))
 end
@@ -280,7 +286,26 @@ local function Prepare(bar, m)
     end
 end
 
+local function Degrees(bar, facing, half)
+    local on = bar.skin ~= nil and bar.skin.degrees == true and facing ~= nil
+    if not bar.degrees then
+        if not on then return end
+        bar.degrees = {}
+        for i, d in ipairs(DEGREES) do
+            local fs = bar:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
+            fs:SetText(d[1])
+            bar.degrees[i] = fs
+        end
+    end
+    for i, d in ipairs(DEGREES) do
+        local fs = bar.degrees[i]
+        local x = on and addon.CompassOffset(d[2], facing, half)
+        if x then fs:ClearAllPoints(); fs:SetPoint("CENTER", bar, "CENTER", x, -4); fs:Show() else fs:Hide() end
+    end
+end
+
 local function Directions(bar, facing, half)
+    Degrees(bar, facing, half)
     local on = DB().compassDirections == true and facing ~= nil
     local pill = bar.pillOn == true
     if not bar.letters then
@@ -293,15 +318,22 @@ local function Directions(bar, facing, half)
             fs.plainFont = { font, size, flags }
             bar.letters[i] = fs
         end
-        bar.lettersPill = nil
+        bar.lettersLook = nil
     end
-    -- the pill has bigger, bolder letters; the plain bar keeps the small ones
-    if bar.lettersPill ~= pill then
-        bar.lettersPill = pill
+    -- the pill and the skins have bigger, bolder letters; the plain bar keeps the small ones
+    local skin = bar.skin
+    local look = bar.look or (pill and "pill" or "plain")
+    if bar.lettersLook ~= look then
+        bar.lettersLook = look
         for i, d in ipairs(DIRECTIONS) do
             local fs = bar.letters[i]
             local north = d[1] == "N"
-            if pill then
+            pcall(fs.SetShadowColor, fs, 0, 0, 0, (skin and skin.flags == "") and 0 or 1)
+            if skin then
+                pcall(fs.SetFont, fs, skin.font or STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF", 15, skin.flags or "OUTLINE")
+                local c = north and skin.north or skin.letter
+                fs:SetTextColor(c[1], c[2], c[3])
+            elseif pill then
                 pcall(fs.SetFont, fs, STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF", 15, "OUTLINE")
                 if north then fs:SetTextColor(1, 0.55, 0.48) else fs:SetTextColor(0.93, 0.95, 0.98) end
             else
@@ -397,7 +429,7 @@ local function Flash(bar)
         end)
         bar.flash = f
     end
-    local pill = bar.pillOn == true
+    local pill = bar.pillOn == true and not bar.skin          -- the skins glow as a plain strip
     local h = bar:GetHeight()
     f.rect:SetShown(not pill)
     for _, d in ipairs(f.round) do d:SetSize(h, h); d:SetShown(pill) end

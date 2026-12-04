@@ -30,6 +30,7 @@ local PAGES = {
     { "Combat", { "Nameplates", "Which plates", "Plates v2", "Plates v1", "Damage meter", "Gear", "Action bars" } },
     { "My class", { "Class options", "Paladin blessings", "Paladin helpers", "Paladin panel", "Hunter pet", "Shaman panel", "Totems", "Shaman buffs", "Shaman helpers" } },
     { "Bags and items", { "Bags", "Item help", "Selling and looting", "Item tooltips", "Crafting", "Ore and herb nodes" } },
+    { "Pillbox UF", { "Pillbox UF frames" } },
     { "Fishing", { "Casting", "Fishing helpers", "Fishing bar" } },
     { "Battlegrounds", { "Battleground timers", "Alterac Valley", "Timer bars" } },
     { "Chat and groups", { "Chat", "Player tooltips", "Sharing and party", "The Hive" } },
@@ -608,6 +609,23 @@ local function BuildControls(parent)
         { "hunter", "Hunter" }, { "caster", "Caster" }, { "healer", "Healer" }, { "tank", "Tank" } })
     Button(content, L("Show the stats it reads from my gear"), 16, 250, function() addon:HandleExtraCommand("gear", "stats") end, true)
 
+    Header(content, "Pillbox UF frames")
+    local standalone = C_AddOns and C_AddOns.IsAddOnLoaded and C_AddOns.IsAddOnLoaded("PillboxUF")
+    if standalone then
+        Label(content, L("The Pillbox UF addon is installed, so its frames and settings are the ones in use: type /pillbox."))
+        y = y - 36
+    else
+        Check(content, L("Use Pillbox UF: pill unit frames and raid frames in place of the game's (then /reload)"), 16,
+            function() return DB().pillbox == true end, function(v)
+                DB().pillbox = v or nil
+                addon.Print(L("type /reload to switch the Pillbox UF frames ") .. (v and "on" or "off"))
+            end)
+        Button(content, L("Open Pillbox UF settings"), 16, 220, function()
+            local F = ns.Pillbox and ns.Pillbox.F
+            if F and F.running then F.ToggleOptions() else addon.Print(L("tick Use Pillbox UF and /reload first")) end
+        end, true)
+    end
+
     Header(content, "Nameplates")
     Check(content, L("Quest icons on nameplates (sword, loot bag, gold !)"), 16,
         function() return DB().questPlates ~= false end, function(v) DB().questPlates = OffFlag(v); if addon.QuestPlatesRefresh then addon.QuestPlatesRefresh() end end)
@@ -1169,6 +1187,10 @@ local function BuildControls(parent)
         function() return DB().compassPill == true end, function(v) DB().compassPill = v and true or false end)
     Check(content, L("... flash and ding when I reach a guard's spot or my own waypoint"), 40,
         function() return DB().compassArrive == true end, function(v) DB().compassArrive = v and true or false end)
+    local skins = {}
+    for _, skin in ipairs(addon.CompassSkins or {}) do skins[#skins + 1] = { skin.key, skin.name } end
+    Radio(content, L("Compass skin (Usual is the classic or pill look):"), "compassSkin", skins,
+        function() return DB().compassSkin or "usual" end, function(v) DB().compassSkin = v ~= "usual" and v or nil end)
     Check(content, L("Also show the big arrow (deprecated: the compass replaces it)"), 16,
         function() return DB().waypointArrowOff == false end, function(v) DB().waypointArrowOff = not v end)
     end

@@ -76,16 +76,89 @@ function addon.CompassMake(frameName)
     return f
 end
 
--- the look the bar has now; changes the bar when the option was switched. Returns true for the pill
+-- Skins (db.compassSkin): a picture behind the markers, drawn by tools/make_compass_skins.ps1, with its own letter colours.
+-- The markers behave as on the pill. "usual" (the default) is the classic or pill bar.
+local SKIN_PATH = "Interface\\AddOns\\" .. tostring(ADDON) .. "\\media\\skins\\skin_"
+-- the gryphon end caps are the game's own action bar art
+local GRYPHON = "Interface\\MainMenuBar\\UI-MainMenuBar-EndCap-Human"
+local SKINS = {
+    { key = "usual", name = "Usual" },
+    { key = "parchment", name = "Parchment", letter = { 0.23, 0.15, 0.06 }, north = { 0.6, 0.12, 0.08 }, font = "Fonts\\MORPHEUS.TTF", flags = "", dim = 0.55 },
+    { key = "gold", name = "Gold trim", letter = { 0.95, 0.84, 0.54 }, north = { 1, 0.82, 0 } },
+    { key = "minimal", name = "Minimal", letter = { 1, 1, 1 }, north = { 1, 0.4, 0.35 } },
+    { key = "neon", name = "Neon", letter = { 0.62, 0.96, 1 }, north = { 1, 0.31, 0.85 } },
+    { key = "banner", name = "Faction banner", letter = { 1, 1, 1 }, north = { 1, 0.82, 0 } },
+    { key = "ruler", name = "Ruler", letter = { 0.91, 0.94, 0.86 }, north = { 1, 0.42, 0.29 }, degrees = true },
+    { key = "frost", name = "Snowstorm", letter = { 1, 1, 1 }, north = { 1, 0.9, 0.45 }, dim = 0.6 },
+    { key = "gryphon", name = "Gryphons", letter = { 1, 0.82, 0 }, north = { 1, 0.4, 0.3 }, caps = true },
+}
+addon.CompassSkins = SKINS
+
+-- the skin picked, or nil for the usual look (also when a saved name is not one of ours)
+function addon.CompassSkin(db)
+    local key = db and db.compassSkin
+    for i = 2, #SKINS do if SKINS[i].key == key then return SKINS[i], i end end
+    return nil, 1
+end
+
+-- for the right-click menu and the settings button: on to the next one, round again after the last
+function addon.CompassNextSkin()
+    local db = addon.GetDB()
+    local _, i = addon.CompassSkin(db)
+    local nxt = SKINS[i % #SKINS + 1]
+    db.compassSkin = nxt.key ~= "usual" and nxt.key or nil
+    return nxt.name
+end
+
+function addon.CompassSkinName()
+    local _, i = addon.CompassSkin(addon.GetDB())
+    return SKINS[i].name
+end
+
+local function SkinFile(skin)
+    if skin.key ~= "banner" then return SKIN_PATH .. skin.key .. ".tga" end
+    local faction = UnitFactionGroup and UnitFactionGroup("player")
+    return SKIN_PATH .. (faction == "Horde" and "banner_h" or "banner_a") .. ".tga"
+end
+
+local function ShowSkin(bar, skin)
+    if skin then
+        if not bar.art then
+            bar.art = bar:CreateTexture(nil, "BACKGROUND")
+            bar.art:SetPoint("TOPLEFT", bar, "TOPLEFT", -20, 12)
+            bar.art:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", 20, -12)
+        end
+        bar.art:SetTexture(SkinFile(skin))
+    end
+    if bar.art then bar.art:SetShown(skin ~= nil) end
+    local caps = skin ~= nil and skin.caps == true
+    if caps and not bar.caps then
+        bar.caps = {}
+        for i, side in ipairs({ "LEFT", "RIGHT" }) do
+            local cap = bar:CreateTexture(nil, "ARTWORK")
+            cap:SetTexture(GRYPHON)
+            cap:SetSize(64, 64)
+            cap:SetPoint("CENTER", bar, side, i == 1 and -20 or 20, 10)
+            if i == 2 then cap:SetTexCoord(1, 0, 0, 1) end       -- the same gryphon, facing the other way
+            bar.caps[i] = cap
+        end
+    end
+    for _, cap in ipairs(bar.caps or {}) do cap:SetShown(caps) end
+end
+
+-- the look the bar has now; changes the bar when the options were switched. Returns true when markers go the pill's way
 local function StyleBar(bar)
     local db = addon.GetDB()
-    local pill = db ~= nil and db.compassPill == true
-    if bar.pillOn ~= pill then
-        bar.pillOn = pill
+    local skin = addon.CompassSkin(db)
+    local pill = skin ~= nil or (db ~= nil and db.compassPill == true)
+    local look = skin and skin.key or (pill and "pill" or "plain")
+    if bar.look ~= look then
+        bar.look, bar.skin, bar.pillOn = look, skin, pill
         bar:SetHeight(pill and PILL_H or 18)
         if bar.bg then bar.bg:SetShown(not pill) end
         if bar.tick then bar.tick:SetShown(not pill) end
-        for _, part in ipairs(bar.pillParts or {}) do part:SetShown(pill) end
+        for _, part in ipairs(bar.pillParts or {}) do part:SetShown(pill and not skin) end
+        ShowSkin(bar, skin)
     end
     return pill
 end
@@ -148,7 +221,8 @@ function addon.CompassPlace(bar, sources, pinst, px, py, facing)
                             m:SetSize(14, 18)
                         end
                     elseif pill then
-                        m.tex:SetTexture(DISC); m.tex:SetVertexColor(s[4][1], s[4][2], s[4][3], 1)
+                        local k = bar.skin and bar.skin.dim or 1          -- darker dots on the pale skins
+                        m.tex:SetTexture(DISC); m.tex:SetVertexColor(s[4][1] * k, s[4][2] * k, s[4][3] * k, 1)
                         m.tex:ClearAllPoints(); m.tex:SetSize(10, 10); m.tex:SetPoint("CENTER")
                         m:SetSize(12, 18)
                     else

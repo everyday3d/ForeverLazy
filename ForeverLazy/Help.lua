@@ -280,6 +280,11 @@ end
 -- What is new
 --------------------------------------------------------------------------------
 local NEW = {
+    { "0.41.0", {
+        "NEW: compass skins. Parchment, Gold trim, Minimal, Neon, Faction banner, Ruler, Snowstorm and Gryphons. Right-click the compass to change.",
+        "NEW: Pillbox UF unit and raid frames are built in, off until you tick them on the Pillbox UF page in the options and /reload.",
+        "Fully restart the game after updating.",
+    } },
     { "0.40.0", {
         "THE BIG ARROW is DEPRECATED: the compass replaces it. It is off unless you turned it on, and still works for now.",
         "NEW: auto /thank for buffs from strangers (/lazy thank) and Item help: quest item warnings, locked chest and key notes, and combine tips. All off until you turn them on.",

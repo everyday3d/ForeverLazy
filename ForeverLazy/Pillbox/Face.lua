@@ -1,0 +1,227 @@
+-- Made from PillboxUF\Face.lua by tools/sync_pillbox.ps1: change it there, not here.
+-- The look of one unit square, and the statuses that can be put on its corners, centre and border. Raid frames use it
+-- today; unit frames can use the same pieces.
+local ADDON, host = ...
+host.Pillbox = host.Pillbox or { embedded = true, host = host }
+local ns = host.Pillbox
+local F = ns.F
+
+local WHITE = "Interface\\Buttons\\WHITE8X8"
+local MARKS = "Interface\\TargetingFrame\\UI-RaidTargetingIcons"
+local READY = {
+    ready = "Interface\\RaidFrame\\ReadyCheck-Ready",
+    notready = "Interface\\RaidFrame\\ReadyCheck-NotReady",
+    waiting = "Interface\\RaidFrame\\ReadyCheck-Waiting",
+}
+local KIND = { Magic = { 0.2, 0.6, 1 }, Curse = { 0.65, 0.2, 1 }, Disease = { 0.65, 0.45, 0.1 }, Poison = { 0.1, 0.8, 0.2 } }
+local UNKNOWN_KIND = { 1, 0.2, 0.8 }
+
+--------------------------------------------------------------------------------
+-- Statuses: each says what to show for a unit, or nil
+--   { color = {r,g,b} }  a coloured square or border      { icon = texture, coords = {..} }  a picture
+--------------------------------------------------------------------------------
+F.STATUSES = {
+    { id = "none", name = "Nothing", get = function() return nil end },
+    { id = "dispel", name = "Debuff I can remove", get = function(d)
+        if d.dispel then return { color = KIND[d.dispel.kind or ""] or UNKNOWN_KIND, icon = d.dispel.icon } end
+    end },
+    { id = "debuff", name = "Any debuff", get = function(d)
+        local a = d.dispel or d.debuff
+        if a then return { color = { 0.9, 0.15, 0.15 }, icon = a.icon } end
+    end },
+    { id = "aggro", name = "Has aggro", get = function(d) if d.aggro then return { color = { 1, 0.1, 0.1 } } end end },
+    { id = "mark", name = "Raid mark", get = function(d)
+        local m = d.mark
+        if m and m >= 1 and m <= 8 then
+            local col, row = (m - 1) % 4, math.floor((m - 1) / 4)
+            return { color = { 1, 0.9, 0.3 }, icon = MARKS, coords = { col * 0.25, (col + 1) * 0.25, row * 0.25, (row + 1) * 0.25 } }
+        end
+    end },
+    { id = "ready", name = "Ready check", get = function(d)
+        local t = READY[d.ready or ""]
+        if t then return { color = d.ready == "ready" and { 0.2, 0.9, 0.2 } or { 0.9, 0.3, 0.2 }, icon = t } end
+    end },
+    { id = "leader", name = "Group leader", get = function(d)
+        if d.leader then return { color = { 1, 0.8, 0.1 }, icon = "Interface\\GroupFrame\\UI-Group-LeaderIcon" } end
+    end },
+    { id = "tank", name = "Tank role", get = function(d) if d.role == "TANK" then return { color = { 0.3, 0.6, 1 } } end end },
+    { id = "healer", name = "Healer role", get = function(d) if d.role == "HEALER" then return { color = { 0.3, 1, 0.5 } } end end },
+}
+
+local byId = {}
+for _, s in ipairs(F.STATUSES) do byId[s.id] = s end
+
+function F.StatusName(id) return (byId[id] or byId.none).name end
+
+function F.Status(id, d)
+    local s = byId[id] or byId.none
+    return s.get(d)
+end
+
+-- the status after this one, for a button that steps through them
+function F.NextStatus(id, back)
+    local n = #F.STATUSES
+    for i, s in ipairs(F.STATUSES) do
+        if s.id == id then return F.STATUSES[(i - 1 + (back and -1 or 1)) % n + 1].id end
+    end
+    return F.STATUSES[1].id
+end
+
+F.SPOTS = { "topleft", "topright", "center", "bottomleft", "bottomright", "border" }
+F.SPOT_NAMES = { topleft = "Top left", topright = "Top right", center = "Centre", bottomleft = "Bottom left",
+                 bottomright = "Bottom right", border = "Border" }
+local CORNER = { topleft = "TOPLEFT", topright = "TOPRIGHT", bottomleft = "BOTTOMLEFT", bottomright = "BOTTOMRIGHT" }
+
+--------------------------------------------------------------------------------
+-- Building and painting
+--------------------------------------------------------------------------------
+local function Bar(parent)
+    local b = CreateFrame("StatusBar", nil, parent)
+    b:SetStatusBarTexture(WHITE)
+    b.back = b:CreateTexture(nil, "BACKGROUND")
+    b.back:SetAllPoints()
+    b.back:SetColorTexture(0.08, 0.08, 0.1, 0.95)
+    return b
+end
+
+-- the face sits on a frame of its own, so fading it never touches the secure button under it
+function F.MakeFace(parent)
+    local f = CreateFrame("Frame", nil, parent)
+    f:SetAllPoints()
+    f.health = Bar(f)
+    f.power = Bar(f)
+    f.power:SetStatusBarColor(0.15, 0.4, 0.95)
+
+    local top = CreateFrame("Frame", nil, f)
+    top:SetAllPoints()
+    top:SetFrameLevel(f:GetFrameLevel() + 3)
+    f.top = top
+
+    -- the whole square washed light red while something is attacking them; under the name and the spots
+    f.tint = top:CreateTexture(nil, "BACKGROUND")
+    f.tint:SetAllPoints()
+    f.tint:SetColorTexture(1, 0.35, 0.35, 0.55)
+    f.tint:Hide()
+
+    f.name = top:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    f.name:SetPoint("CENTER", 0, 8)
+    f.name:SetWordWrap(false)
+    f.state = top:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    f.state:SetPoint("BOTTOM", 0, 6)
+
+    f.border = {}
+    for _, side in ipairs({ "TOP", "BOTTOM", "LEFT", "RIGHT" }) do
+        local t = top:CreateTexture(nil, "BORDER")
+        if side == "TOP" or side == "BOTTOM" then
+            t:SetPoint(side .. "LEFT"); t:SetPoint(side .. "RIGHT"); t:SetHeight(2)
+        else
+            t:SetPoint("TOP" .. side); t:SetPoint("BOTTOM" .. side); t:SetWidth(2)
+        end
+        f.border[#f.border + 1] = t
+    end
+
+    f.spot = {}
+    for spot, point in pairs(CORNER) do
+        local t = top:CreateTexture(nil, "OVERLAY")
+        local x = point:find("LEFT") and 2 or -2
+        local y = point:find("TOP") and -2 or 2
+        t:SetPoint(point, x, y)
+        f.spot[spot] = t
+    end
+    local c = top:CreateTexture(nil, "OVERLAY")
+    c:SetPoint("CENTER", 0, -6)
+    f.spot.center = c
+    return f
+end
+
+function F.SizeFace(f, db)
+    local mana = db.mana and 4 or 0
+    f.health:ClearAllPoints()
+    f.health:SetPoint("TOPLEFT")
+    f.health:SetPoint("BOTTOMRIGHT", 0, mana)
+    f.power:ClearAllPoints()
+    f.power:SetPoint("BOTTOMLEFT")
+    f.power:SetPoint("BOTTOMRIGHT")
+    f.power:SetHeight(4)
+    f.power:SetShown(mana > 0)
+    f.name:SetWidth(db.width - 6)
+    local corner = math.max(7, math.floor(db.height * 0.24))
+    for spot in pairs(CORNER) do f.spot[spot]:SetSize(corner, corner) end
+    local middle = math.max(10, math.floor(db.height * 0.4))
+    f.spot.center:SetSize(middle, middle)
+end
+
+local function PaintSpot(t, v)
+    if not v then t:Hide(); return end
+    if v.icon then
+        t:SetTexture(v.icon)
+        local c = v.coords
+        if c then t:SetTexCoord(c[1], c[2], c[3], c[4]) else t:SetTexCoord(0, 1, 0, 1) end
+    else
+        t:SetTexCoord(0, 1, 0, 1)
+        t:SetColorTexture(v.color[1], v.color[2], v.color[3], 1)
+    end
+    t:Show()
+end
+
+local function ClassColor(class, on)
+    if on == false then return 0.35, 0.7, 0.35 end
+    local c = RAID_CLASS_COLORS and class and RAID_CLASS_COLORS[class]
+    if c then return c.r, c.g, c.b end
+    return 0.35, 0.7, 0.35
+end
+
+-- d: what F.Read gives (or a sample for the preview)
+function F.Paint(f, d, db)
+    f.name:SetText(d.name)
+    local r, g, b = ClassColor(d.class, db.classColor)
+    if d.offline then r, g, b = 0.35, 0.35, 0.35 elseif d.dead then r, g, b = 0.4, 0.1, 0.1 end
+    f.health:SetStatusBarColor(r * 0.75, g * 0.75, b * 0.75)
+    if d.offline or d.dead then
+        f.health:SetMinMaxValues(0, 1)
+        f.health:SetValue(1)
+    elseif type(d.hpMax) ~= "nil" and type(d.hp) ~= "nil" then      -- type() is allowed on a hidden value
+        f.health:SetMinMaxValues(0, d.hpMax)       -- may be hidden values: the bar draws them anyway
+        f.health:SetValue(d.hp)
+    end
+    f.state:SetText(d.offline and "offline" or (d.dead and "dead" or ""))
+    f.tint:SetShown(db.aggroTint ~= false and d.aggro and not d.dead and not d.offline and true or false)
+
+    local showMana = db.mana and type(d.mpMax) ~= "nil" and type(d.mp) ~= "nil" and not d.offline
+    if showMana then
+        f.power:SetMinMaxValues(0, d.mpMax)
+        f.power:SetValue(d.mp)
+    else
+        f.power:SetMinMaxValues(0, 1)
+        f.power:SetValue(0)
+    end
+
+    for _, spot in ipairs(F.SPOTS) do
+        local v = F.Status(db.spots[spot], d)
+        if spot == "border" then
+            for _, t in ipairs(f.border) do
+                if v then t:SetColorTexture(v.color[1], v.color[2], v.color[3], 1) else t:SetColorTexture(0, 0, 0, 1) end
+            end
+        else
+            PaintSpot(f.spot[spot], v)
+        end
+    end
+end
+
+-- fade a unit that is out of range; the answer may be hidden, in which case the game does the fading
+function F.Range(f, unit, db)
+    if not (db.rangeFade and UnitInRange) or (UnitIsUnit and F.Hidden(UnitIsUnit(unit, "player")) == false and UnitIsUnit(unit, "player")) then
+        f:SetAlpha(1)
+        return
+    end
+    local ok, inRange, checked = pcall(UnitInRange, unit)
+    if not ok then f:SetAlpha(1); return end
+    if F.Hidden(inRange) then
+        if f.SetAlphaFromBoolean then f:SetAlphaFromBoolean(inRange, 1, 0.4) else f:SetAlpha(1) end
+    elseif not F.Hidden(checked) and checked and not inRange then
+        f:SetAlpha(0.4)
+    else
+        f:SetAlpha(1)
+    end
+end
+do local h = select(2, ...); if h and h.addon then h.addon.loaded = h.addon.loaded or {}; h.addon.loaded["Pillbox\\Face.lua"] = true end end

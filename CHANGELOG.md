@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.41.0
+
+Fully restart the game after updating (this version adds new files).
+
+### New
+- **Compass skins.** Parchment, Gold trim, Minimal, Neon, Faction banner, Ruler, Snowstorm and Gryphons, besides the usual look. Pick one under Compass in the options, or right-click the compass.
+- **Pillbox UF built in.** Pill-shaped player, target, target of target, party and raid frames. Off until you tick it on the new Pillbox UF page in the options and /reload. Set them up with `/pillbox`.
+- **Keep the game's party and raid frames** if you like: Pillbox's can be switched off on their own.
+- If you have the separate Pillbox UF addon installed, that one is used instead.
+
 ## 0.40.0
 
 Fully restart the game after updating (this version adds new files).

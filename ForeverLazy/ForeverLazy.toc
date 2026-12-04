@@ -1,11 +1,11 @@
 ## Interface: 16001
 ## Title: Forever Lazy
 ## Notes: Never think about where to go next. Arrows, an XP-weighted quest route planner, quest-chain guides, class quests, dungeons and library books for WoW Forever.
-## Version: 0.40.0
+## Version: 0.41.0
 ## Author: everyday3d
 ## License: GPL-3.0-or-later
 ## X-Website: https://github.com/everyday3d/ForeverLazy
-## SavedVariables: ForeverLazyDB, LRXPTDB
+## SavedVariables: ForeverLazyDB, LRXPTDB, ForeverLazyPillboxDB
 ## OptionalDeps: Questie, QuestieDB, TomTom, ForeverLazyCompass
 
 libs\libs.xml
@@ -114,4 +114,9 @@ Help.lua
 Guide.lua
 Coach.lua
 Meter.lua
+Pillbox\Core.lua
+Pillbox\Face.lua
+Pillbox\Raid.lua
+Pillbox\Units.lua
+Pillbox\Options.lua
 Modules.lua

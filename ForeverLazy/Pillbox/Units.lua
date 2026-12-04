@@ -1,0 +1,819 @@
+-- Made from PillboxUF\Units.lua by tools/sync_pillbox.ps1: change it there, not here.
+-- The pill shaped unit frames: me, my target and my target's target. A round portrait caps one end, with name and level,
+-- health, mana (or rage or energy), and then what each one needs: experience and rested for me, buffs and debuffs.
+-- Hidden values go straight to the bars and texts, never into sums or comparisons.
+local ADDON, host = ...
+host.Pillbox = host.Pillbox or { embedded = true, host = host }
+local ns = host.Pillbox
+local F = ns.F
+
+local Units = {}
+F.Units = Units
+
+local WHITE = "Interface\\Buttons\\WHITE8X8"
+local DISC = "Interface\\CharacterFrame\\TempPortraitAlphaMask"          -- a white disc
+local MEDIA = "Interface\\AddOns\\" .. ADDON .. "\\media\\"
+local RIM = { 0.56, 0.63, 0.7 }
+local ICONS, ICON = 9, 20
+local BIG, BIGS = 30, 4          -- buffs I can strip off my target: their size, and how many places
+
+-- width/height: the whole frame (the portrait circle is as tall as it); bodyX/bodyW/bodyH: the bars (tools/make_pill.lua);
+-- right: the portrait caps the right end instead of the left
+local SPECS = {
+    { key = "player", unit = "player", on = "player", title = "You", pos = "player", hide = "hideGamePlayer", game = "PlayerFrame",
+      width = 240, height = 60, bodyX = 30, bodyW = 210, bodyH = 46, healthH = 27, powerH = 13, model = 40,
+      xp = true, flip = "playerFlip", rows = { { filter = "HELPFUL", option = "playerBuffs", cancel = true }, { filter = "HARMFUL", option = "playerDebuffs" } } },
+    { key = "target", unit = "target", on = "target", title = "Target", pos = "target", hide = "hideGameTarget", game = "TargetFrame",
+      width = 240, height = 60, bodyX = 0, bodyW = 210, bodyH = 46, healthH = 28, powerH = 17, model = 40, right = true,
+      watch = true, strip = true, flip = "targetFlip", rows = { { filter = "HARMFUL", option = "targetDebuffs" }, { filter = "HELPFUL", option = "targetBuffs" } } },
+    { key = "targettarget", unit = "targettarget", on = "targettarget", title = "Target of target", pos = "tot",
+      width = 150, height = 36, bodyX = 18, bodyW = 132, bodyH = 28, healthH = 20, powerH = 7, model = 24,
+      watch = true, small = true, flip = "totFlip", icon = 14, icons = 6,
+      rows = { { filter = "HELPFUL", option = "totBuffs" }, { filter = "HARMFUL", option = "totDebuffs" } } },
+}
+Units.SPECS = SPECS
+
+local frames = {}                 -- key -> frame
+Units.frames = frames
+local pending = false
+local gameHidden = {}
+
+local function InCombat() return InCombatLockdown and InCombatLockdown() end
+local function Has(v) return type(v) ~= "nil" end       -- allowed even on a hidden value
+
+local function Get(fn, ...)
+    if not fn then return nil end
+    local ok, v = pcall(fn, ...)
+    if ok then return v end
+end
+
+-- a value that can be tested and compared, or nil
+local function Plain(fn, ...)
+    local v = Get(fn, ...)
+    if F.Hidden(v) then return nil end
+    return v
+end
+
+-- keep a texture inside a shape; the mask is made by the same frame as the texture
+local function Mask(owner, texture, file, over)
+    local m = owner:CreateMaskTexture()
+    m:SetTexture(file, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+    m:SetAllPoints(over)
+    texture:AddMaskTexture(m)
+end
+
+local function Disc(owner, layer, size, r, g, b)
+    local t = owner:CreateTexture(nil, layer)
+    t:SetTexture(DISC)
+    t:SetVertexColor(r, g, b, 1)
+    t:SetSize(size, size)
+    return t
+end
+
+local function Fill(bar, value, top)
+    if Has(value) and Has(top) then
+        bar:SetMinMaxValues(0, top)
+        bar:SetValue(value)
+    else
+        bar:SetMinMaxValues(0, 1)
+        bar:SetValue(0)
+    end
+end
+
+-- a number on a bar; if the game will not let it be written, the bar is simply left without one
+local function Number(fs, value)
+    if not fs then return end
+    if not (Has(value) and pcall(fs.SetText, fs, value)) then fs:SetText("") end
+end
+
+-- the target frames can only be placed when they are on screen: while the options are open and nothing is locked
+local function Arranging()
+    return not F.DB().locked and F.OptionsOpen and F.OptionsOpen() and true or false
+end
+
+-- arranging with nobody there: stand-in text, so the frame can be placed
+local function Placing(f)
+    return f.spec.watch and Arranging() and not Plain(UnitExists, f.spec.unit)
+end
+
+--------------------------------------------------------------------------------
+-- Drawing
+--------------------------------------------------------------------------------
+local function Portrait(f)
+    local unit = f.spec.unit
+    -- a unit too far away to be drawn has no model: the flat picture stands in
+    local three = F.DB().player3d == true and Plain(UnitIsVisible, unit) ~= false and not Placing(f)
+    f.model:SetShown(three)
+    f.flat:SetShown(not three)
+    if three then
+        f.model:SetUnit(unit)
+        f.model:SetPortraitZoom(1)
+    elseif SetPortraitTexture then
+        pcall(SetPortraitTexture, f.flat, unit)
+    end
+end
+
+-- class colour for players (plain green when that is unticked), friendly / neutral / hostile for everything else, grey when someone else has the kill
+function F.UnitColor(unit)
+    if unit ~= "player" and Plain(UnitIsTapDenied, unit) then return 0.45, 0.45, 0.45 end
+    if unit == "player" or Plain(UnitIsPlayer, unit) then
+        if F.DB().classColor == false then return 0.35, 0.7, 0.35 end
+        local ok, _, class = pcall(UnitClass, unit)
+        local c = ok and not F.Hidden(class) and class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
+        if c then return c.r, c.g, c.b end
+    else
+        local reaction = Plain(UnitReaction, unit, "player")
+        if reaction then
+            if reaction <= 3 then return 0.85, 0.2, 0.2 end
+            if reaction == 4 then return 0.9, 0.75, 0.15 end
+            return 0.25, 0.7, 0.3
+        end
+    end
+    return 0.35, 0.7, 0.35
+end
+
+local function Health(f)
+    local unit = f.spec.unit
+    if Placing(f) then
+        Fill(f.health, 1, 1)
+        if f.hpText then f.hpText:SetText("") end
+        f.health:SetStatusBarColor(0.25, 0.35, 0.5)
+        return
+    end
+    local dead = Plain(UnitIsDeadOrGhost, unit)
+    local gone = Plain(UnitIsConnected, unit) == false
+    local hp = Get(UnitHealth, unit)
+    Fill(f.health, hp, Get(UnitHealthMax, unit))
+    if gone or dead then
+        if f.hpText then f.hpText:SetText(gone and "offline" or "dead") end
+    else
+        Number(f.hpText, hp)
+    end
+    local r, g, b = F.UnitColor(unit)
+    f.health:SetStatusBarColor(r * 0.75, g * 0.75, b * 0.75)
+end
+
+local function Power(f)
+    local unit = f.spec.unit
+    local kind, token
+    if UnitPowerType then
+        local ok, k, t = pcall(UnitPowerType, unit)
+        if ok and not F.Hidden(k) then kind, token = k, t end
+    end
+    local value = Get(UnitPower, unit, kind)
+    local top = Get(UnitPowerMax, unit, kind)
+    if Placing(f) then value, top = nil, nil end
+    Fill(f.power, value, top)
+    -- a creature with no mana at all: leave the number off
+    if F.Hidden(top) or (top and top > 0) then Number(f.mpText, value) elseif f.mpText then f.mpText:SetText("") end
+    local c = PowerBarColor and token and not F.Hidden(token) and PowerBarColor[token]
+    if c and token ~= "MANA" then f.power:SetStatusBarColor(c.r, c.g, c.b)
+    else f.power:SetStatusBarColor(0.17, 0.38, 0.84) end
+end
+
+-- "24", "??" for far above me, "+" for elites
+function F.LevelText(level, kind)
+    if not level then return "" end
+    local s = level < 0 and "??" or tostring(level)
+    if kind == "elite" then s = s .. "+" elseif kind == "rareelite" then s = s .. "+ rare" elseif kind == "rare" then s = s .. " rare"
+    elseif kind == "worldboss" then s = "boss" end
+    return s
+end
+
+local function Name(f)
+    local unit = f.spec.unit
+    if Placing(f) then
+        f.name:SetText(f.spec.title)
+        if f.level then f.level:SetText("") end
+        return
+    end
+    f.name:SetText(Get(UnitName, unit))
+    if not f.level then return end
+    local level = Get(UnitLevel, unit)
+    if F.Hidden(level) then Number(f.level, level)
+    else f.level:SetText(F.LevelText(level, Plain(UnitClassification, unit))) end
+end
+
+-- how far the bar would reach with the rested bonus added, or nil when it cannot be worked out
+function F.RestedReach(xp, rested, top)
+    if not (xp and rested and top) or F.Hidden(xp) or F.Hidden(rested) or F.Hidden(top) then return nil end
+    if rested <= 0 or top <= 0 then return nil end
+    return math.min(top, xp + rested)
+end
+
+-- the zzz: resting, with rested experience still to be gained (not at the top level, not already full at 150%)
+function F.Gaining(resting, level, cap, rested, top)
+    if not resting then return false end
+    if level and cap and level >= cap then return false end
+    if rested and top and top > 0 and rested >= top * 1.5 then return false end
+    return true
+end
+
+local function Resting(f)
+    if not f.zzz then return end
+    local show = F.DB().playerResting ~= false
+        and F.Gaining(Plain(IsResting), Plain(UnitLevel, "player"), Plain(GetMaxPlayerLevel), Plain(GetXPExhaustion), Plain(UnitXPMax, "player"))
+    f.zzz:SetShown(show and true or false)
+end
+
+local function Experience(f)
+    if not f.xp then return end
+    local xp, top = Get(UnitXP, "player"), Get(UnitXPMax, "player")
+    local level = Plain(UnitLevel, "player")
+    local cap = Plain(GetMaxPlayerLevel)
+    local maxed = level and cap and level >= cap
+    local show = F.DB().playerXP ~= false and Has(xp) and Has(top) and not maxed
+    f.xp:SetShown(show and true or false)
+    f.power:SetHeight(show and f.spec.powerH or f.spec.powerH + 5)     -- the mana bar takes the strip's room when there is none
+    if not show then return end
+    Fill(f.xp, xp, top)
+    local reach = F.RestedReach(xp, Get(GetXPExhaustion), top)
+    Fill(f.xp.rested, reach or 0, reach and top or 1)
+end
+
+-- the clock sweep over an icon: the part of the aura that has run out goes dark
+local function Sweep(cd, unit, a)
+    -- the game can hand the timing straight to the sweep, which works even when it hides the numbers from addons
+    if C_UnitAuras.GetAuraDuration and cd.SetCooldownFromDurationObject and Has(a.auraInstanceID) then
+        local ok, timing = pcall(C_UnitAuras.GetAuraDuration, unit, a.auraInstanceID)
+        if ok and Has(timing) and pcall(cd.SetCooldownFromDurationObject, cd, timing, true) then cd:Show(); return end
+    end
+    local length, ends = a.duration, a.expirationTime
+    if Has(length) and Has(ends) and not F.Hidden(length) and not F.Hidden(ends) and length > 0 then
+        cd:SetCooldown(ends - length, length)
+        cd:Show()
+    else
+        cd:Hide()          -- no end to it
+    end
+end
+
+-- the game's own tooltip for the aura at that place in the row
+local function Tip(owner, t, unit, filter, i)
+    if not (GameTooltip and t:IsShown()) then return end
+    GameTooltip:SetOwner(owner, "ANCHOR_BOTTOMRIGHT")
+    local set = GameTooltip.SetUnitAura
+    if not (set and pcall(set, GameTooltip, unit, i, filter)) then
+        set = filter == "HARMFUL" and GameTooltip.SetUnitDebuff or GameTooltip.SetUnitBuff
+        if not (set and pcall(set, GameTooltip, unit, i)) then GameTooltip:Hide(); return end
+    end
+    GameTooltip:Show()
+end
+
+local function Hover(area, t, unit, filter, i)
+    area:SetScript("OnEnter", function(self) Tip(self, t, unit, filter, t.index or i) end)
+    area:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+end
+
+-- the spell that takes a buff off an enemy, by class: which kinds of buff it removes
+local STRIP = {
+    PRIEST = { id = 527, kinds = { Magic = true } },                     -- Dispel Magic
+    SHAMAN = { id = 370, kinds = { Magic = true } },                     -- Purge
+    WARLOCK = { id = 19505, kinds = { Magic = true }, pet = true },      -- Devour Magic (felhunter)
+    HUNTER = { id = 19801, kinds = { Enrage = true, [""] = true } },     -- Tranquilizing Shot
+}
+
+-- my dispel as { name, kinds }, or nil when I have none (yet)
+function F.StripSpell()
+    local class = UnitClass and select(2, UnitClass("player"))
+    local s = class and STRIP[class]
+    if not s then return nil end
+    local info = C_Spell and C_Spell.GetSpellInfo
+    local name = info and (Plain(info, s.id) or {}).name or Plain(GetSpellInfo, s.id)
+    if not name then return nil end
+    -- asked by name, the game only answers for what is in my spellbook (any rank)
+    local mine = (info and Plain(info, name)) or (not info and Plain(GetSpellInfo, name))
+    if s.pet then mine = Plain(IsSpellKnown, s.id, true) end
+    if not mine then return nil end
+    return { name = name, kinds = s.kinds }
+end
+
+local strip                     -- found when the frames are placed
+
+-- a buff on an enemy that my dispel removes (never claimed when the game hides the kind)
+local function CanStrip(unit, a)
+    if not (strip and F.DB().targetDispel ~= false and Plain(UnitCanAttack, "player", unit)) then return false end
+    local kind = a.dispelName
+    return Has(kind) and not F.Hidden(kind) and strip.kinds[kind] == true
+end
+
+local function Show(icon, unit, a, i)
+    icon.index = i
+    icon:SetTexture(a.icon)
+    icon:Show()
+    icon.ring:Show()
+    if icon.hover then icon.hover:Show() end
+    Sweep(icon.sweep, unit, a)
+end
+
+local function Clear(icon)
+    icon.index = nil
+    icon:Hide(); icon.ring:Hide(); icon.sweep:Hide()
+    if icon.hover then icon.hover:Hide() end
+end
+
+-- the rows of round icons above or under a frame
+local function Auras(f)
+    local big = 0
+    for r, row in ipairs(f.spec.rows) do
+        local icons, n = f.rows[r], 0
+        if F.DB()[row.option] ~= false and C_UnitAuras and C_UnitAuras.GetAuraDataByIndex and not Placing(f) then
+            for i = 1, 40 do
+                local ok, a = pcall(C_UnitAuras.GetAuraDataByIndex, f.spec.unit, i, row.filter)
+                if not ok or not a then break end
+                if f.strip and row.filter == "HELPFUL" and big < BIGS and CanStrip(f.spec.unit, a) then
+                    big = big + 1
+                    Show(f.strip[big], f.spec.unit, a, i)
+                elseif n < #icons then
+                    n = n + 1
+                    Show(icons[n], f.spec.unit, a, i)
+                end
+            end
+        end
+        for i = n + 1, #icons do Clear(icons[i]) end
+    end
+    if f.strip then
+        for i = big + 1, BIGS do Clear(f.strip[i]) end
+    end
+end
+--------------------------------------------------------------------------------
+-- My cast bar, over the mana bar while I cast or channel
+--------------------------------------------------------------------------------
+-- what I am casting: name, start and end in seconds (nil when the game hides them), channelled
+local function Casting()
+    if UnitCastingInfo then
+        local ok, name, _, _, start, finish = pcall(UnitCastingInfo, "player")
+        if ok and Has(name) then return name, start, finish, false end
+    end
+    if UnitChannelInfo then
+        local ok, name, _, _, start, finish = pcall(UnitChannelInfo, "player")
+        if ok and Has(name) then return name, start, finish, true end
+    end
+end
+
+local function CastStep(cast)
+    if not cast.finish then return end            -- the game is timing this one itself
+    local now = GetTime()
+    if now >= cast.finish then cast:Hide(); return end
+    -- a cast fills up, a channel drains. Counted from the start of the cast: the clock itself is a huge number, too coarse
+    -- for a bar to hold, and it would move in jumps
+    cast:SetValue(math.max(0, cast.channel and (cast.finish - now) or (now - cast.start)))
+    cast.time:SetText(string.format("%.1f", cast.finish - now))
+end
+
+local function Cast(f)
+    local cast = f.cast
+    if not cast then return end
+    local name, start, finish, channel
+    if F.DB().playerCast ~= false then name, start, finish, channel = Casting() end
+    if not Has(name) then cast.finish = nil; cast:Hide(); return end
+    cast.name:SetText(name)
+    cast.time:SetText("")
+    cast.channel, cast.finish = channel, nil
+    cast:SetStatusBarColor(channel and 0.2 or 0.95, channel and 0.75 or 0.68, channel and 0.4 or 0.15)
+    if Has(start) and Has(finish) and not F.Hidden(start) and not F.Hidden(finish) then
+        cast.start, cast.finish = start / 1000, finish / 1000
+        cast:SetMinMaxValues(0, cast.finish - cast.start)
+        cast:Show()
+        CastStep(cast)
+    else
+        -- hidden times: the game can still run the bar from its own timing, when this client has that
+        local get = channel and UnitChannelDuration or UnitCastingDuration
+        local ok, timing = pcall(get or error, "player")
+        if ok and Has(timing) and cast.SetTimerDuration and pcall(cast.SetTimerDuration, cast, timing) then cast:Show()
+        else cast:Hide() end
+    end
+end
+
+for _, e in ipairs({ "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_STOP", "UNIT_SPELLCAST_FAILED", "UNIT_SPELLCAST_INTERRUPTED",
+                     "UNIT_SPELLCAST_DELAYED", "UNIT_SPELLCAST_SUCCEEDED", "UNIT_SPELLCAST_CHANNEL_START",
+                     "UNIT_SPELLCAST_CHANNEL_UPDATE", "UNIT_SPELLCAST_CHANNEL_STOP" }) do
+    F.On(e, function(_, unit)
+        if unit == "player" and frames.player then Cast(frames.player) end
+    end)
+end
+
+-- the game's own cast bar, which mine replaces
+local castHidden = false
+local function HideGameCast()
+    if castHidden then return end
+    for _, name in ipairs({ "PlayerCastingBarFrame", "CastingBarFrame" }) do
+        local bar = _G[name]
+        if bar then
+            bar:UnregisterAllEvents()
+            bar:Hide()
+            castHidden = true
+        end
+    end
+end
+
+local function Update(f)
+    Name(f); Cast(f); Portrait(f); Health(f); Power(f); Experience(f); Resting(f); Auras(f)
+end
+
+--------------------------------------------------------------------------------
+-- The mana tick (MP5): after mana is spent, a spark crosses the bar in the five seconds before spirit regen starts again;
+-- after that it crosses once for every two-second regen tick
+--------------------------------------------------------------------------------
+local WAIT, TICK = 5, 2
+local mana = {}               -- spentAt, tickAt, last (the mana seen last, when the game lets it be read)
+
+-- how far across the spark is (0-1) and "wait" or "tick"; nil before anything has happened
+function F.TickSpot(now, spentAt, tickAt)
+    if spentAt and now - spentAt < WAIT then return (now - spentAt) / WAIT, "wait" end
+    local from = tickAt or (spentAt and spentAt + WAIT)
+    if not from then return nil end
+    return ((now - from) % TICK) / TICK, "tick"
+end
+
+-- does this spell cost mana?
+local function CostsMana(spellId)
+    local get = (C_Spell and C_Spell.GetSpellPowerCost) or GetSpellPowerCost
+    local costs = Plain(get, spellId)
+    for _, c in ipairs(type(costs) == "table" and costs or {}) do
+        if not F.Hidden(c.type) and not F.Hidden(c.cost) and c.type == 0 and (c.cost or 0) > 0 then return true end
+    end
+    return false
+end
+
+local function UsesMana()
+    return Plain(UnitPowerType, "player") == 0
+end
+
+local function MoveSpark(f)
+    local spark = f.tick
+    if not spark then return end
+    local at, phase
+    if F.DB().playerTick ~= false and UsesMana() then at, phase = F.TickSpot(GetTime(), mana.spentAt, mana.tickAt) end
+    -- nothing to wait for with a full bar
+    if phase == "tick" then
+        local now, top = Plain(UnitPower, "player", 0), Plain(UnitPowerMax, "player", 0)
+        if now and top and now >= top then at = nil end
+    end
+    if not at then spark:Hide(); return end
+    local from, to = f.spec.height - f.spec.bodyX, f.spec.bodyW - 4      -- the part the portrait leaves in sight
+    spark:ClearAllPoints()
+    spark:SetPoint("CENTER", f.power, "LEFT", from + at * (to - from), 0)
+    if phase == "wait" then spark:SetColorTexture(1, 0.82, 0.2, 0.95) else spark:SetColorTexture(1, 1, 1, 0.9) end
+    spark:Show()
+end
+
+-- mana that goes up outside the wait is a regen tick: line the spark up with it
+local function WatchMana()
+    local v = Plain(UnitPower, "player", 0)
+    local now = GetTime()
+    if v and mana.last and v > mana.last and not (mana.spentAt and now - mana.spentAt < WAIT) then mana.tickAt = now end
+    mana.last = v
+end
+
+F.On("UNIT_SPELLCAST_SUCCEEDED", function(_, unit, _, spellId)
+    if unit == "player" and CostsMana(spellId) then mana.spentAt, mana.tickAt = GetTime(), nil end
+end)
+F.On("UNIT_POWER_FREQUENT", function(_, unit) if unit == "player" then WatchMana() end end)
+
+function Units.UpdateAll()
+    for _, f in pairs(frames) do Update(f) end
+end
+
+--------------------------------------------------------------------------------
+-- Building
+--------------------------------------------------------------------------------
+-- a bar inside the body: its outer end follows the body's round end
+local function Bar(body, shape, width, height)
+    local b = CreateFrame("StatusBar", nil, body)
+    b:SetStatusBarTexture(WHITE)
+    b:SetSize(width, height)
+    b.back = b:CreateTexture(nil, "BACKGROUND")
+    b.back:SetAllPoints()
+    b.back:SetColorTexture(0.12, 0.12, 0.15, 1)
+    Mask(b, b.back, shape, body)
+    Mask(b, b:GetStatusBarTexture(), shape, body)
+    return b
+end
+
+local function Text(bar, side, x, font)
+    local fs = bar:CreateFontString(nil, "OVERLAY", font or "GameFontHighlightSmall")
+    fs:SetPoint(side, x, 0)
+    return fs
+end
+
+local function NewSweep(parent, over)
+    local cd = CreateFrame("Cooldown", nil, parent, "CooldownFrameTemplate")
+    cd:SetAllPoints(over)
+    cd:SetSwipeTexture(DISC)                  -- a round sweep for a round icon
+    cd:SetSwipeColor(0, 0, 0, 0.7)
+    cd:SetDrawEdge(false)
+    cd:SetDrawBling(false)
+    cd:SetReverse(true)
+    cd:SetHideCountdownNumbers(true)
+    cd:Hide()
+    return cd
+end
+
+-- the big places above the target for buffs I can strip: each a secure button, set up once, that casts my dispel on the
+-- target. The game itself picks which buff the dispel takes.
+local function BuildStrip(f)
+    f.strip = {}
+    for i = 1, BIGS do
+        local x = (i - 1) * (BIG + 4)
+        local ring = Disc(f, "BORDER", BIG + 4, 1, 0.82, 0.1)
+        ring:SetPoint("BOTTOMLEFT", f, "TOPLEFT", x, 2)
+        local t = f:CreateTexture(nil, "ARTWORK")
+        t:SetSize(BIG, BIG)
+        t:SetPoint("CENTER", ring, "CENTER")
+        Mask(f, t, DISC, t)
+        t.ring = ring
+        t.sweep = NewSweep(f, t)
+        local b = CreateFrame("Button", "PillboxUF_Strip" .. i, f, "SecureActionButtonTemplate")
+        b:SetSize(BIG, BIG)
+        b:SetPoint("BOTTOMLEFT", f, "TOPLEFT", x + 2, 4)
+        b:SetFrameLevel(f:GetFrameLevel() + 8)
+        b:RegisterForClicks("LeftButtonUp", "LeftButtonDown")
+        b:SetAttribute("type1", "macro")
+        t.cast = b
+        Hover(b, t, f.spec.unit, "HELPFUL", i)
+        ring:Hide(); t:Hide()
+        f.strip[i] = t
+    end
+end
+
+local function Build(spec)
+    local f = CreateFrame("Button", "PillboxUF_" .. spec.key .. "Frame", UIParent, "SecureUnitButtonTemplate")
+    f.spec = spec
+    f:SetSize(spec.width, spec.height)
+    f:SetAttribute("unit", spec.unit)
+    f:SetAttribute("*type1", "target")
+    f:SetAttribute("*type2", "togglemenu")
+    f:RegisterForClicks("AnyUp")
+    f:SetMovable(true)
+    f:SetClampedToScreen(true)
+    ClickCastFrames = ClickCastFrames or {}
+    ClickCastFrames[f] = true
+
+    -- the body: a rim, a dark fill, and the bars on it
+    local shape = MEDIA .. (spec.right and "pill_left.tga" or "pill.tga")
+    local body = CreateFrame("Frame", nil, f)
+    body:SetSize(spec.bodyW, spec.bodyH)
+    body:SetPoint("TOPLEFT", spec.bodyX, -(spec.height - spec.bodyH) / 2)
+    local rim = f:CreateTexture(nil, "BACKGROUND")
+    rim:SetTexture(shape)
+    rim:SetVertexColor(RIM[1], RIM[2], RIM[3], 1)
+    rim:SetPoint("TOPLEFT", body, "TOPLEFT", -2, 2)
+    rim:SetPoint("BOTTOMRIGHT", body, "BOTTOMRIGHT", 2, -2)
+    local back = body:CreateTexture(nil, "BACKGROUND")
+    back:SetTexture(shape)
+    back:SetVertexColor(0.04, 0.04, 0.06, 1)
+    back:SetAllPoints()
+    f.body = body
+
+    f.health = Bar(body, shape, spec.bodyW, spec.healthH)
+    f.health:SetPoint("TOPLEFT")
+    f.power = Bar(body, shape, spec.bodyW, spec.powerH)
+    f.power:SetPoint("TOPLEFT", f.health, "BOTTOMLEFT", 0, -1)
+    if spec.xp then
+        f.xp = Bar(body, shape, spec.bodyW, 4)
+        f.xp:SetPoint("BOTTOMLEFT", body, "BOTTOMLEFT")
+        f.xp:SetStatusBarColor(0.55, 0.3, 0.82)
+        -- rested reaches further than the experience, drawn behind it
+        f.xp.rested = CreateFrame("StatusBar", nil, f.xp)
+        f.xp.rested:SetStatusBarTexture(WHITE)
+        f.xp.rested:SetAllPoints()
+        f.xp.rested:SetStatusBarColor(0.25, 0.49, 0.86, 0.45)
+        Mask(f.xp.rested, f.xp.rested:GetStatusBarTexture(), shape, body)
+    end
+
+    -- the portrait: a round cap over one end
+    local face = CreateFrame("Frame", nil, f)
+    face:SetSize(spec.height, spec.height)
+    face:SetPoint(spec.right and "TOPRIGHT" or "TOPLEFT")
+    face:SetFrameLevel(f:GetFrameLevel() + 6)
+    Disc(face, "BACKGROUND", spec.height, RIM[1], RIM[2], RIM[3]):SetPoint("CENTER")
+    Disc(face, "BORDER", spec.height - 4, 0.14, 0.14, 0.18):SetPoint("CENTER")
+    f.flat = face:CreateTexture(nil, "ARTWORK")
+    f.flat:SetSize(spec.height - 4, spec.height - 4)
+    f.flat:SetPoint("CENTER")
+    Mask(face, f.flat, DISC, f.flat)
+    -- a 3D model cannot be cut round, so it is the largest square that stays inside the circle
+    f.model = CreateFrame("PlayerModel", nil, face)
+    f.model:SetSize(spec.model, spec.model)
+    f.model:SetPoint("CENTER")
+
+    -- texts: the name by the portrait, the numbers at the round end
+    local covered = spec.height / 2                -- how much of the bars the portrait hides
+    local near, far = spec.right and "RIGHT" or "LEFT", spec.right and "LEFT" or "RIGHT"
+    local into = spec.right and -1 or 1
+    f.name = Text(f.health, near, into * (covered + 6))
+    f.name:SetWidth(spec.small and (spec.bodyW - covered - 14) or 100)
+    f.name:SetJustifyH(near)
+    f.name:SetWordWrap(false)
+    if not spec.small then
+        f.hpText = Text(f.health, far, -into * 18)
+        -- health is the number to read from across the room: bigger and outlined, the others stay small
+        pcall(f.hpText.SetFont, f.hpText, STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF", 18, "OUTLINE")
+        f.mpText = Text(f.power, far, -into * 14)
+        f.level = Text(f.power, near, into * (covered + 6), "GameFontNormalSmall")
+    end
+
+    -- the icons; Arrange() puts each row above or under the frame
+    local size = spec.icon or ICON
+    f.rows = {}
+    for r, row in ipairs(spec.rows) do
+        f.rows[r] = {}
+        for i = 1, spec.icons or ICONS do
+            local x = (spec.right and 0 or spec.height) + (i - 1) * (size + 3)
+            local ring = Disc(f, "BORDER", size + 2, RIM[1], RIM[2], RIM[3])
+            if row.filter == "HARMFUL" then ring:SetVertexColor(0.9, 0.2, 0.2, 1) end
+            local t = f:CreateTexture(nil, "ARTWORK")
+            t:SetSize(size, size)
+            t:SetPoint("CENTER", ring, "CENTER")
+            Mask(f, t, DISC, t)
+            t.ring, t.x = ring, x
+            t.sweep = NewSweep(f, t)
+            -- right-click to drop a buff: a secure button that always stands for the same place in the row, so it works
+            -- without being changed in combat
+            if row.cancel then
+                local b = CreateFrame("Button", "PillboxUF_Cancel" .. i, f, "SecureActionButtonTemplate")
+                b:SetSize(size, size)
+                b:SetFrameLevel(f:GetFrameLevel() + 8)
+                b:RegisterForClicks("RightButtonUp", "RightButtonDown")
+                b:SetAttribute("type2", "cancelaura")
+                b:SetAttribute("unit", "player")
+                b:SetAttribute("filter", row.filter)
+                b:SetAttribute("index", i)
+                t.cancel = b
+                Hover(b, t, spec.unit, row.filter, i)     -- the button takes the mouse, so it shows the tooltip too
+            else
+                local area = CreateFrame("Frame", nil, f)
+                area:SetAllPoints(t)
+                area:SetFrameLevel(f:GetFrameLevel() + 8)
+                area:EnableMouse(true)
+                area:Hide()
+                t.hover = area
+                Hover(area, t, spec.unit, row.filter, i)
+            end
+            ring:Hide(); t:Hide()
+            f.rows[r][i] = t
+        end
+    end
+    if spec.strip then BuildStrip(f) end
+
+    F.Draggable(f, f, spec.pos .. "X", spec.pos .. "Y")
+    f:SetScript("OnShow", function() Update(f) end)
+
+    if spec.key == "player" then
+        -- the zzz sits over the top of the portrait, above the 3D model
+        local over = CreateFrame("Frame", nil, f)
+        over:SetAllPoints()
+        over:SetFrameLevel(f:GetFrameLevel() + 12)
+        f.zzz = over:CreateTexture(nil, "OVERLAY")
+        f.zzz:SetTexture("Interface\\CharacterFrame\\UI-StateIcon")
+        f.zzz:SetTexCoord(0, 0.5, 0, 0.421875)          -- the game's own resting picture
+        f.zzz:SetSize(26, 26)
+        f.zzz:SetPoint("CENTER", f, "TOPLEFT", 8, -6)
+        f.zzz:Hide()
+        -- the spark sits on its own layer over the mana bar
+        local layer = CreateFrame("Frame", nil, f.power)
+        layer:SetAllPoints()
+        f.tick = layer:CreateTexture(nil, "OVERLAY")
+        f.tick:SetSize(3, spec.powerH + 2)
+        f.tick:Hide()
+        layer:SetScript("OnUpdate", function() MoveSpark(f) end)
+        f.tickLayer = layer
+    end
+
+    if spec.key == "player" then
+        local cast = Bar(body, shape, spec.bodyW, spec.powerH)
+        cast:ClearAllPoints()
+        cast:SetAllPoints(f.power)                 -- it grows and shrinks with the mana bar
+        cast:SetFrameLevel(f.power:GetFrameLevel() + 3)     -- over the numbers and the tick spark
+        cast.name = Text(cast, "LEFT", spec.height - spec.bodyX + 6)
+        cast.name:SetWidth(120); cast.name:SetJustifyH("LEFT"); cast.name:SetWordWrap(false)
+        cast.time = Text(cast, "RIGHT", -14)
+        cast:SetScript("OnUpdate", CastStep)
+        cast:Hide()
+        f.cast = cast
+    end
+
+    -- the target's target has no news of its own, so it is looked at a few times a second while shown
+    if spec.key == "targettarget" then
+        local since = 0
+        f:SetScript("OnUpdate", function(_, elapsed)
+            since = since + elapsed
+            if since < 0.2 then return end
+            since = 0
+            Name(f); Health(f); Power(f); Auras(f)
+            local who = Plain(UnitGUID, spec.unit)
+            if who ~= f.who then f.who = who; Portrait(f) end
+        end)
+    end
+    return f
+end
+
+--------------------------------------------------------------------------------
+-- Showing and placing (never in combat)
+--------------------------------------------------------------------------------
+local function Pin(region, f, above, x, y)
+    region:ClearAllPoints()
+    region:SetPoint(above and "BOTTOMLEFT" or "TOPLEFT", f, above and "TOPLEFT" or "BOTTOMLEFT", x, above and y or -y)
+end
+
+-- buffs above and debuffs under, or the other way round; the big dispel places go on top of whatever is above
+local function Arrange(f)
+    local db, spec = F.DB(), f.spec
+    local flipped = db[spec.flip] == true
+    local lift = 0
+    for r, row in ipairs(spec.rows) do
+        local above = (row.filter == "HELPFUL") ~= flipped
+        local shown = db[row.option] ~= false
+        if above and shown then lift = (spec.icon or ICON) + 4 end
+        for _, t in ipairs(f.rows[r]) do
+            Pin(t.ring, f, above, t.x - 1, 1)
+            if t.cancel then
+                Pin(t.cancel, f, above, t.x, 2)
+                t.cancel:SetShown(shown)
+            end
+        end
+    end
+    for i, t in ipairs(f.strip or {}) do
+        local x = (i - 1) * (BIG + 4)
+        Pin(t.ring, f, true, x, 2 + lift)
+        Pin(t.cast, f, true, x + 2, 4 + lift)
+    end
+end
+
+function Units.Apply()
+    if InCombat() then pending = true; return end
+    pending = false
+    local db = F.DB()
+    for _, spec in ipairs(SPECS) do
+        local on = db[spec.on] ~= false
+        local f = frames[spec.key]
+        if not f and on then
+            f = Build(spec)
+            frames[spec.key] = f
+        end
+        if f then
+            f:ClearAllPoints()
+            f:SetPoint("TOPLEFT", UIParent, "CENTER", db[spec.pos .. "X"], db[spec.pos .. "Y"])
+            if f.strip then
+                strip = F.StripSpell()
+                local use = strip ~= nil and db.targetDispel ~= false
+                for _, slot in ipairs(f.strip) do
+                    if use then slot.cast:SetAttribute("macrotext", "/cast [@target,harm,nodead] " .. strip.name) end
+                    slot.cast:SetShown(use)
+                end
+            end
+            Arrange(f)
+
+            -- target frames come and go with the unit; while being arranged they stay up
+            if spec.watch and on and not Arranging() then
+                RegisterUnitWatch(f)
+            else
+                if spec.watch and UnregisterUnitWatch then UnregisterUnitWatch(f) end
+                f:SetShown(on)
+            end
+            Update(f)
+        end
+        if spec.key == "player" and on and db.playerCast ~= false and db.hideGameCast then HideGameCast() end
+        if on and spec.hide and db[spec.hide] and not gameHidden[spec.game] and _G[spec.game] and RegisterStateDriver then
+            RegisterStateDriver(_G[spec.game], "visibility", "hide")
+            gameHidden[spec.game] = true
+        end
+    end
+end
+
+local applyRest = F.Apply
+F.Apply = function()
+    if applyRest then applyRest() end
+    Units.Apply()
+end
+
+--------------------------------------------------------------------------------
+-- Events
+--------------------------------------------------------------------------------
+F.On("PLAYER_LOGIN", function() Units.Apply() end)
+F.On("PLAYER_REGEN_ENABLED", function() if pending then Units.Apply() end end)
+F.On("PLAYER_ENTERING_WORLD", function() Units.UpdateAll() end)
+F.On("SPELLS_CHANGED", function() Units.Apply() end)      -- a dispel just learned
+
+local function About(events, fn)
+    for _, e in ipairs(events) do
+        F.On(e, function(_, unit)
+            local f = unit and frames[unit]
+            if f then fn(f) end
+        end)
+    end
+end
+About({ "UNIT_HEALTH", "UNIT_MAXHEALTH", "UNIT_CONNECTION", "UNIT_FLAGS", "UNIT_FACTION" }, Health)
+About({ "UNIT_POWER_UPDATE", "UNIT_POWER_FREQUENT", "UNIT_MAXPOWER", "UNIT_DISPLAYPOWER" }, Power)
+About({ "UNIT_AURA" }, Auras)
+About({ "UNIT_PORTRAIT_UPDATE", "UNIT_MODEL_CHANGED" }, Portrait)
+About({ "UNIT_NAME_UPDATE", "UNIT_LEVEL", "UNIT_CLASSIFICATION_CHANGED" }, Name)
+
+local function Refresh(key) local f = frames[key]; if f then Update(f) end end
+F.On("PLAYER_TARGET_CHANGED", function() Refresh("target"); Refresh("targettarget") end)
+F.On("UNIT_TARGET", function(_, unit) if unit == "target" then Refresh("targettarget") end end)
+
+local function Mine() local f = frames.player; if f then Experience(f); Resting(f) end end
+for _, e in ipairs({ "PLAYER_XP_UPDATE", "UPDATE_EXHAUSTION", "PLAYER_UPDATE_RESTING" }) do F.On(e, Mine) end
+F.On("PLAYER_LEVEL_UP", function() Refresh("player") end)
+do local h = select(2, ...); if h and h.addon then h.addon.loaded = h.addon.loaded or {}; h.addon.loaded["Pillbox\\Units.lua"] = true end end

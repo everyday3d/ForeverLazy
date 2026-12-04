@@ -121,5 +121,39 @@ test("the same marker used again after a dot shows a block again when the pill i
     eq(bar.markers[2].scale, 1)
 end)
 
+test("a skin puts its picture behind the markers, and the usual look comes back after", function()
+    db.compassPill, db.compassSkin = false, "neon"
+    Draw()
+    eq(bar.look, "neon"); eq(bar.pillOn, true); eq(bar.h, 24)
+    assert(bar.art.shown and bar.art.texture:find("skin_neon.tga", 1, true), tostring(bar.art.texture))
+    for _, part in ipairs(bar.pillParts) do eq(part.shown, false, "pill part under a skin") end
+    db.compassSkin = nil
+    Draw()
+    eq(bar.look, "plain"); eq(bar.pillOn, false); eq(bar.art.shown, false)
+    db.compassSkin = "nonsense"
+    Draw(); eq(bar.look, "plain")
+    db.compassSkin = nil
+end)
+
+test("the banner follows my faction, the gryphons get their end caps, the ruler its numbers", function()
+    UnitFactionGroup = function() return "Horde" end
+    db.compassSkin = "banner"; Draw()
+    assert(bar.art.texture:find("banner_h", 1, true))
+    UnitFactionGroup = nil
+    db.compassSkin = "gryphon"; Draw()
+    eq(#bar.caps, 2); eq(bar.caps[1].shown, true)
+    db.compassSkin = "ruler"; Draw()
+    eq(bar.caps[1].shown, false); eq(#bar.degrees, 4); eq(bar.degrees[1].shown, true)
+    db.compassSkin = "gold"; Draw()
+    eq(bar.degrees[1].shown, false)
+    db.compassSkin = nil
+end)
+
+test("next skin goes round all of them and back to the usual", function()
+    db.compassSkin = nil
+    local seen = {}
+    for _ = 1, #addon.CompassSkins do seen[#seen + 1] = addon.CompassNextSkin() end
+    eq(#seen, 9); eq(seen[#seen], "Usual"); eq(db.compassSkin, nil)
+end)
 print(string.format("\n%d passed, %d failed", passed, failed))
 os.exit(failed == 0 and 0 or 1)
