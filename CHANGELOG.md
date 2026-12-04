@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.46.0
+
+A full game restart is needed after updating.
+
+### New
+- **My class compass skin:** a different look for each of the nine classes, picked for you.
+- **Closing-in glow:** over the last 60 yards, the marker you're heading for glows, grows and pulses faster. On to start with; you can switch it off.
+
 ## 0.45.0
 
 A full game restart is needed after updating.

@@ -1190,6 +1190,8 @@ local function BuildControls(parent)
         function() return DB().compassPill == true end, function(v) DB().compassPill = v and true or false end)
     Check(content, L("... flash and ding when I reach a guard's spot or my own waypoint"), 40,
         function() return DB().compassArrive == true end, function(v) DB().compassArrive = v and true or false end)
+    Check(content, L("... glow and grow as I close in on where I am heading"), 40,
+        function() return DB().compassGlow == true end, function(v) DB().compassGlow = v and true or false end)
     local skins = {}
     for _, skin in ipairs(addon.CompassSkins or {}) do skins[#skins + 1] = { skin.key, skin.name } end
     Radio(content, L("Compass skin (Usual is the classic or pill look):"), "compassSkin", skins,

@@ -239,6 +239,7 @@ function addon.CompassMenu()
             if addon.RefreshOptions then addon.RefreshOptions() end
             if addon.Print then addon.Print(L("compass bar off. /lazy compass brings it back.")) end
         end },
+        Switch("Glow when closing in", "compassGlow"),
         { text = L("Skin: ") .. L(addon.CompassSkinName and addon.CompassSkinName() or "Usual") .. L("  (click for the next)"), fn = function()
             if addon.CompassNextSkin then addon.CompassNextSkin() end
             if addon.RefreshOptions then addon.RefreshOptions() end
@@ -449,6 +450,52 @@ function addon.CompassArrived(bar)
     return true
 end
 
+--------------------------------------------------------------------------------
+-- Closing in (compassGlow, on to start with): the place I am heading for glows and grows over the last stretch, and pulses
+-- faster the nearer I get
+--------------------------------------------------------------------------------
+local NEAR = 60            -- yards
+
+-- is this marker somewhere I am going (and not a person, a lesser quest or my body)?
+local function Heading(info)
+    local who = info and info.who
+    if not who then return false end
+    return who == "Next stop" or who == "Focused quest" or who == "My pin" or who:find(" target$") ~= nil
+end
+
+-- how far in I am: 0 at the edge of the stretch, 1 on the spot; nil when further off
+function addon.CompassCloseness(yards)
+    if not yards or yards >= NEAR then return nil end
+    return 1 - math.max(0, yards) / NEAR
+end
+
+-- near: from CompassCloseness, or nil to put the marker back as it was
+local function Glow(m, near)
+    if not near then
+        if m.glowOn then
+            m.glowOn = false
+            m.glow:Hide()
+            m.icon:SetSize(16, 16)
+        end
+        return
+    end
+    if not m.glow then
+        m.glow = m:CreateTexture(nil, "ARTWORK")
+        m.glow:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask")
+        m.glow:SetVertexColor(1, 0.82, 0.2, 1)
+        m.glow:SetBlendMode("ADD")
+        m.glow:SetPoint("CENTER")
+    end
+    local beat = math.abs(math.sin((GetTime and GetTime() or 0) * (3 + 5 * near)))
+    local size = 14 + 16 * near + 4 * beat
+    m.glow:SetSize(size, size)
+    m.glow:SetAlpha(0.2 + 0.25 * near + 0.25 * beat)
+    m.glow:Show()
+    local icon = 16 + 8 * near
+    m.icon:SetSize(icon, icon)
+    m.glowOn = true
+end
+
 -- drawn: the markers on the bar now, most important first: { { marker =, source =, offset = }, ... }
 -- a source is { instance, x, y, colour, letter, raid icon, { who =, name =, wp = } }
 function addon.CompassDraw(bar, drawn, facing, px, py)
@@ -463,6 +510,7 @@ function addon.CompassDraw(bar, drawn, facing, px, py)
         bar.tipList, bar.tipPool, bar.written = list, pool, written
     end
     local count, taken = 0, 0
+    local glowed = false                -- one marker at a time: the most important place I am heading for
     for _, d in ipairs(drawn) do
         local m, s = d.marker, d.source
         Prepare(bar, m)
@@ -530,6 +578,9 @@ function addon.CompassDraw(bar, drawn, facing, px, py)
             m.icon:Show()
             m:SetSize(18, 18)
         end
+        local near = db.compassGlow == true and not glowed and Heading(info) and addon.CompassCloseness(yards) or nil
+        if near then glowed = true end
+        Glow(m, near)
         local text = ""
         if (db.compassDistance == true or (info and info.kind == "corpse")) and yards then
             local room = true

@@ -129,7 +129,7 @@ test("size stays within its limits, and the right-click menu switches things", f
     addon.ShowMenu = function(list) items = list end
     db.compassDirections = nil
     bar.scripts.OnMouseUp(bar, "LeftButton"); assert(not items)
-    bar.scripts.OnMouseUp(bar, "RightButton"); assert(items and #items == 11)
+    bar.scripts.OnMouseUp(bar, "RightButton"); assert(items and #items == 12)
     items[1].fn(); assert(db.compassDirections == true)
     items[9].fn(); assert(db.compassBar == false)
     items[5].fn(); assert(db.compassPill == true, "the soft pill look is in the menu")

@@ -149,11 +149,43 @@ test("the banner follows my faction, the gryphons get their end caps, the ruler 
     db.compassSkin = nil
 end)
 
+test("my class skin is the picture for my class, and the gold one when the class is not known", function()
+    db.compassSkin = "class"
+    UnitClass = function() return "Druid", "DRUID" end
+    bar.look = nil; Draw()
+    assert(bar.art.texture:find("skin_class_druid.tga", 1, true), tostring(bar.art.texture))
+    for _, class in ipairs({ "warrior", "paladin", "hunter", "rogue", "priest", "shaman", "mage", "warlock", "druid" }) do
+        local file = io.open("ForeverLazy/media/skins/skin_class_" .. class .. ".tga", "rb")
+        assert(file, "no picture for " .. class); file:close()
+    end
+    UnitClass = function() return nil end
+    bar.look = nil; Draw()
+    assert(bar.art.texture:find("skin_gold.tga", 1, true))
+    UnitClass, db.compassSkin = nil, nil
+    Draw()
+end)
+
+test("closing in: only where I am heading glows, only when ticked, and the marker is put back after", function()
+    eq(addon.CompassCloseness(60), nil); eq(addon.CompassCloseness(nil), nil); eq(addon.CompassCloseness(0), 1); eq(addon.CompassCloseness(30), 0.5)
+    local function draw(y)
+        local s = { { 1, 0, y, { 1, 1, 1 }, nil, nil, { who = "In my group", name = "A" } },
+                    { 1, 0, y, { 1, 1, 1 }, nil, 1, { who = "My pin", name = "Pin" } } }
+        addon.CompassDraw(bar, { { marker = bar.markers[1], source = s[1], offset = 0 }, { marker = bar.markers[2], source = s[2], offset = 0 } }, 0, 0, 0)
+    end
+    draw(10); assert(not bar.markers[2].glow, "off until ticked")
+    db.compassGlow = true
+    draw(100); assert(not bar.markers[2].glow, "too far off")
+    draw(15)
+    local m = bar.markers[2]
+    assert(m.glow.shown and m.icon.w == 22 and not bar.markers[1].glow, "the pin glows, the person does not")
+    draw(100); assert(not m.glow.shown and m.icon.w == 16)
+    db.compassGlow = nil
+end)
 test("next skin goes round all of them and back to the usual", function()
     db.compassSkin = nil
     local seen = {}
     for _ = 1, #addon.CompassSkins do seen[#seen + 1] = addon.CompassNextSkin() end
-    eq(#seen, 9); eq(seen[#seen], "Usual"); eq(db.compassSkin, nil)
+    eq(#seen, 10); eq(seen[#seen], "Usual"); eq(db.compassSkin, nil)
 end)
 print(string.format("\n%d passed, %d failed", passed, failed))
 os.exit(failed == 0 and 0 or 1)

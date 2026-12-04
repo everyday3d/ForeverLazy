@@ -64,6 +64,7 @@ local DEFAULTS = {
     compassPill = true,            -- the soft pill look (false: the plain bar)
     bagsNewGlow = true,            -- new items pulse in our bag window
     compassArrive = true,          -- flash and ding on reaching a guard's spot or my own waypoint
+    compassGlow = true,            -- the place I am heading for glows and grows as I close in
     showHistory = true,
     stuckAlert = true,
     acceptShared = true,

@@ -280,6 +280,9 @@ end
 -- What is new
 --------------------------------------------------------------------------------
 local NEW = {
+    { "0.46.0", {
+        "COMPASS: a skin for your class (Options > Compass > My class), and the place you are heading for now glows and grows as you close in. Restart the game after updating.",
+    } },
     { "0.45.0", {
         "LEVEL-UP CARD (off until you turn it on, Options > Extras > Alerts): time, quests, distance, money and deaths for the level, with a button to share it. /lazy levelcard shows it. Restart the game after updating.",
     } },

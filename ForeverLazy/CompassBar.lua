@@ -91,6 +91,7 @@ local SKINS = {
     { key = "ruler", name = "Ruler", letter = { 0.91, 0.94, 0.86 }, north = { 1, 0.42, 0.29 }, degrees = true },
     { key = "frost", name = "Snowstorm", letter = { 1, 1, 1 }, north = { 1, 0.9, 0.45 }, dim = 0.6 },
     { key = "gryphon", name = "Gryphons", letter = { 1, 0.82, 0 }, north = { 1, 0.4, 0.3 }, caps = true },
+    { key = "class", name = "My class", letter = { 1, 1, 1 }, north = { 1, 0.82, 0 } },       -- one picture for each class
 }
 addon.CompassSkins = SKINS
 
@@ -116,6 +117,10 @@ function addon.CompassSkinName()
 end
 
 local function SkinFile(skin)
+    if skin.key == "class" then
+        local _, class = UnitClass("player")
+        return SKIN_PATH .. (class and ("class_" .. class:lower()) or "gold") .. ".tga"
+    end
     if skin.key ~= "banner" then return SKIN_PATH .. skin.key .. ".tga" end
     local faction = UnitFactionGroup and UnitFactionGroup("player")
     return SKIN_PATH .. (faction == "Horde" and "banner_h" or "banner_a") .. ".tga"
