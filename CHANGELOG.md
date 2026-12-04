@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.42.0
+
+A `/reload` is enough after updating.
+
+### New
+- **Incoming heals on the Pillbox UF frames.** A pale green stretch past the end of a health bar shows the heals being cast on that unit, yours and everyone else's. It is on the player, target, target of target, party and raid frames. Untick "Show heals on the way" in `/pillbox` if you would rather not see it.
+
 ## 0.41.0
 
 Fully restart the game after updating (this version adds new files).

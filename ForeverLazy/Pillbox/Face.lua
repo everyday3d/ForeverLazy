@@ -84,11 +84,46 @@ local function Bar(parent)
     return b
 end
 
+-- Heals on the way: a pale bar that starts where the health ends. The amount may be hidden from addons, so nothing is
+-- added up: the bar hangs off the end of the health fill, and whatever would stick out past a full bar is cut off. It sits
+-- on the health bar's own level, so the names and numbers written there stay on top of it.
+function F.HealBar(health, width)
+    local clip = CreateFrame("Frame", nil, health)
+    clip:SetAllPoints()
+    clip:SetFrameLevel(health:GetFrameLevel())
+    if clip.SetClipsChildren then clip:SetClipsChildren(true) end
+    local b = CreateFrame("StatusBar", nil, clip)
+    b:SetFrameLevel(health:GetFrameLevel())
+    b:SetStatusBarTexture(WHITE)
+    b:SetStatusBarColor(0.45, 1, 0.55, 0.6)
+    local fill = health:GetStatusBarTexture()
+    b:SetPoint("TOPLEFT", fill, "TOPRIGHT")
+    b:SetPoint("BOTTOMLEFT", fill, "BOTTOMRIGHT")
+    if width then b:SetWidth(width) end         -- as wide as the health bar, so the two share one scale
+    b:Hide()
+    health.heal = b
+    return b
+end
+
+-- amount nil: nothing to show (switched off, dead, offline, or the game has no such call)
+function F.ShowHeals(health, amount, hpMax)
+    local b = health.heal
+    if not b then return end
+    if type(amount) ~= "nil" and type(hpMax) ~= "nil" then      -- type() is allowed on a hidden value
+        b:SetMinMaxValues(0, hpMax)
+        b:SetValue(amount)
+        b:Show()
+    else
+        b:Hide()
+    end
+end
+
 -- the face sits on a frame of its own, so fading it never touches the secure button under it
 function F.MakeFace(parent)
     local f = CreateFrame("Frame", nil, parent)
     f:SetAllPoints()
     f.health = Bar(f)
+    F.HealBar(f.health)
     f.power = Bar(f)
     f.power:SetStatusBarColor(0.15, 0.4, 0.95)
 
@@ -144,6 +179,7 @@ function F.SizeFace(f, db)
     f.power:SetPoint("BOTTOMRIGHT")
     f.power:SetHeight(4)
     f.power:SetShown(mana > 0)
+    f.health.heal:SetWidth(db.width)
     f.name:SetWidth(db.width - 6)
     local corner = math.max(7, math.floor(db.height * 0.24))
     for spot in pairs(CORNER) do f.spot[spot]:SetSize(corner, corner) end
@@ -184,6 +220,9 @@ function F.Paint(f, d, db)
         f.health:SetMinMaxValues(0, d.hpMax)       -- may be hidden values: the bar draws them anyway
         f.health:SetValue(d.hp)
     end
+    -- the amount is never tested with and/or: it may be hidden
+    if db.heals ~= false and not d.offline and not d.dead then F.ShowHeals(f.health, d.heals, d.hpMax)
+    else F.ShowHeals(f.health, nil) end
     f.state:SetText(d.offline and "offline" or (d.dead and "dead" or ""))
     f.tint:SetShown(db.aggroTint ~= false and d.aggro and not d.dead and not d.offline and true or false)
 

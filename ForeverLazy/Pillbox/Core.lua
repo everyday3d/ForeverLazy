@@ -37,7 +37,7 @@ local DEFAULTS = {
         [25] = { width = 72, height = 42, spacing = 3, horizontal = false, x = -300, y = 80 },
         [40] = { width = 64, height = 36, spacing = 3, horizontal = false, x = -300, y = 80 },
     },
-    mana = true, rangeFade = true, aggroTint = true, classColor = true, solo = false, group = true, hideGame = true, locked = false,
+    mana = true, rangeFade = true, aggroTint = true, classColor = true, solo = false, heals = true, group = true, hideGame = true, locked = false,
     player = true, player3d = true, playerXP = true, playerBuffs = true, playerDebuffs = true, playerFlip = false, playerTick = true, playerResting = true, playerCast = true, hideGameCast = true, targetFlip = false, totFlip = false, totBuffs = true, totDebuffs = true, hideGamePlayer = true, playerX = -330, playerY = -140,
     target = true, targettarget = true, targetDebuffs = true, targetBuffs = true, targetDispel = true, hideGameTarget = true,
     targetX = 90, targetY = -140, totX = 340, totY = -152,
@@ -155,6 +155,7 @@ function F.Read(unit, myClass)
     d.name = Raw(UnitName, unit)
     if UnitClass then local ok, _, class = pcall(UnitClass, unit); if ok and not Hidden(class) then d.class = class end end
     d.hp, d.hpMax = Raw(UnitHealth, unit), Raw(UnitHealthMax, unit)
+    d.heals = Raw(UnitGetIncomingHeals, unit)       -- everyone's heals on the way, mine included
     if Plain(UnitPowerType, unit) == 0 then
         d.mp, d.mpMax = Raw(UnitPower, unit, 0), Raw(UnitPowerMax, unit, 0)
     end

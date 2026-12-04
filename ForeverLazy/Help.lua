@@ -280,6 +280,9 @@ end
 -- What is new
 --------------------------------------------------------------------------------
 local NEW = {
+    { "0.42.0", {
+        "PILLBOX UF: heals on the way now show on its frames as a pale green stretch past the health. A /reload is enough.",
+    } },
     { "0.41.0", {
         "NEW: compass skins. Parchment, Gold trim, Minimal, Neon, Faction banner, Ruler, Snowstorm and Gryphons. Right-click the compass to change.",
         "NEW: Pillbox UF unit and raid frames are built in, off until you tick them on the Pillbox UF page in the options and /reload.",

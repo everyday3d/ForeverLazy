@@ -137,13 +137,17 @@ local function Health(f)
     if Placing(f) then
         Fill(f.health, 1, 1)
         if f.hpText then f.hpText:SetText("") end
+        F.ShowHeals(f.health, nil)
         f.health:SetStatusBarColor(0.25, 0.35, 0.5)
         return
     end
     local dead = Plain(UnitIsDeadOrGhost, unit)
     local gone = Plain(UnitIsConnected, unit) == false
     local hp = Get(UnitHealth, unit)
-    Fill(f.health, hp, Get(UnitHealthMax, unit))
+    local most = Get(UnitHealthMax, unit)
+    Fill(f.health, hp, most)
+    if F.DB().heals ~= false and not gone and not dead then F.ShowHeals(f.health, Get(UnitGetIncomingHeals, unit), most)
+    else F.ShowHeals(f.health, nil) end
     if gone or dead then
         if f.hpText then f.hpText:SetText(gone and "offline" or "dead") end
     else
@@ -567,6 +571,8 @@ local function Build(spec)
 
     f.health = Bar(body, shape, spec.bodyW, spec.healthH)
     f.health:SetPoint("TOPLEFT")
+    local heal = F.HealBar(f.health, spec.bodyW)
+    Mask(heal, heal:GetStatusBarTexture(), shape, body)      -- the heals keep to the pill too
     f.power = Bar(body, shape, spec.bodyW, spec.powerH)
     f.power:SetPoint("TOPLEFT", f.health, "BOTTOMLEFT", 0, -1)
     if spec.xp then
@@ -803,7 +809,7 @@ local function About(events, fn)
         end)
     end
 end
-About({ "UNIT_HEALTH", "UNIT_MAXHEALTH", "UNIT_CONNECTION", "UNIT_FLAGS", "UNIT_FACTION" }, Health)
+About({ "UNIT_HEALTH", "UNIT_MAXHEALTH", "UNIT_HEAL_PREDICTION", "UNIT_CONNECTION", "UNIT_FLAGS", "UNIT_FACTION" }, Health)
 About({ "UNIT_POWER_UPDATE", "UNIT_POWER_FREQUENT", "UNIT_MAXPOWER", "UNIT_DISPLAYPOWER" }, Power)
 About({ "UNIT_AURA" }, Auras)
 About({ "UNIT_PORTRAIT_UPDATE", "UNIT_MODEL_CHANGED" }, Portrait)

@@ -173,6 +173,7 @@ local function Build()
     y = y - 114     -- the rest is the same for every size
     for _, row in ipairs({
         { "Use Pillbox's party and raid frames", "group", "Unticked, you keep the game's own party and raid frames and Pillbox's are put away. The unit frames are not touched. /reload after changing it." },
+        { "Show heals on the way (all frames)", "heals", "A pale green stretch past the end of a health bar: the heals being cast on that unit, yours and everyone else's." },
         { "Mana bar", "mana", "A thin mana bar along the bottom of each party and raid square." },
         { "Light red square on anyone with aggro", "aggroTint", "Washes a square light red while something is attacking that player." },
         { "Fade players out of range", "rangeFade", "Players too far away to reach are drawn faded." },
@@ -254,9 +255,9 @@ local function Build()
         for size, b in pairs(sizeButtons) do b:SetEnabled(size ~= F.editing) end
         lock:SetText(db.locked and "Unlock the frames" or "Lock the frames")
         -- the big sample is a double-size square with everything on it at once
-        local sample = { width = 144, height = 84, mana = db.mana, aggroTint = db.aggroTint, classColor = db.classColor, spots = db.spots }
+        local sample = { width = 144, height = 84, mana = db.mana, aggroTint = db.aggroTint, classColor = db.classColor, spots = db.spots, heals = db.heals }
         F.SizeFace(big.face, sample)
-        F.Paint(big.face, { name = "Sample", class = "PALADIN", hp = 70, hpMax = 100, mp = 60, mpMax = 100, aggro = true,
+        F.Paint(big.face, { name = "Sample", class = "PALADIN", hp = 70, hpMax = 100, heals = 18,mp = 60, mpMax = 100, aggro = true,
             leader = true, mark = 8, ready = "ready", role = "TANK",
             dispel = { icon = "Interface\\Icons\\Spell_Shadow_CurseOfTounges", kind = "Magic" } }, sample)
     end

@@ -248,6 +248,7 @@ function F.Sample(i)
     d.leader = i == 1
     d.mark = i == 3 and 8 or nil
     d.ready = i % 4 == 0 and "ready" or (i == 6 and "notready") or nil
+    if i % 3 == 0 then d.heals = 20 end
     d.dead = i == 9
     d.offline = i == 10
     d.role = i == 1 and "TANK" or (d.class == "PRIEST" and "HEALER") or "DAMAGER"
@@ -365,7 +366,7 @@ end)
 F.On("GROUP_ROSTER_UPDATE", function() Raid.Apply(); UpdateAll() end)
 F.On("PLAYER_ENTERING_WORLD", function() Raid.Apply(); UpdateAll() end)     -- a raid zone sets the size
 
-for _, e in ipairs({ "UNIT_HEALTH", "UNIT_MAXHEALTH", "UNIT_POWER_UPDATE", "UNIT_MAXPOWER", "UNIT_DISPLAYPOWER", "UNIT_AURA",
+for _, e in ipairs({ "UNIT_HEALTH", "UNIT_MAXHEALTH", "UNIT_HEAL_PREDICTION", "UNIT_POWER_UPDATE", "UNIT_MAXPOWER", "UNIT_DISPLAYPOWER", "UNIT_AURA",
                      "UNIT_NAME_UPDATE", "UNIT_CONNECTION", "UNIT_FLAGS", "UNIT_THREAT_SITUATION_UPDATE" }) do
     F.On(e, function(_, unit)
         if unit and buttons[unit] and Raid.dirty then Raid.dirty[unit] = true end
