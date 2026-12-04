@@ -30,6 +30,10 @@ local SPECS = {
       width = 150, height = 36, bodyX = 18, bodyW = 132, bodyH = 28, healthH = 20, powerH = 7, model = 24,
       watch = true, small = true, flip = "totFlip", icon = 14, icons = 6,
       rows = { { filter = "HELPFUL", option = "totBuffs" }, { filter = "HARMFUL", option = "totDebuffs" } } },
+    { key = "pet", unit = "pet", on = "pet", title = "Pet", pos = "pet", hide = "hideGamePet", game = "PetFrame",
+      width = 150, height = 36, bodyX = 18, bodyW = 132, bodyH = 28, healthH = 20, powerH = 7, model = 24,
+      watch = true, small = true, flip = "petFlip", icon = 14, icons = 6,
+      rows = { { filter = "HELPFUL", option = "petBuffs" }, { filter = "HARMFUL", option = "petDebuffs" } } },
 }
 Units.SPECS = SPECS
 
@@ -340,16 +344,16 @@ local function Auras(f)
     end
 end
 --------------------------------------------------------------------------------
--- My cast bar, over the mana bar while I cast or channel
+-- The cast bar, over the mana bar while casting or channelling: mine, and the target's
 --------------------------------------------------------------------------------
--- what I am casting: name, start and end in seconds (nil when the game hides them), channelled
-local function Casting()
+-- what the unit is casting: name, start and end in seconds (nil when the game hides them), channelled
+local function Casting(unit)
     if UnitCastingInfo then
-        local ok, name, _, _, start, finish = pcall(UnitCastingInfo, "player")
+        local ok, name, _, _, start, finish = pcall(UnitCastingInfo, unit)
         if ok and Has(name) then return name, start, finish, false end
     end
     if UnitChannelInfo then
-        local ok, name, _, _, start, finish = pcall(UnitChannelInfo, "player")
+        local ok, name, _, _, start, finish = pcall(UnitChannelInfo, unit)
         if ok and Has(name) then return name, start, finish, true end
     end
 end
@@ -368,7 +372,9 @@ local function Cast(f)
     local cast = f.cast
     if not cast then return end
     local name, start, finish, channel
-    if F.DB().playerCast ~= false then name, start, finish, channel = Casting() end
+    local db, wanted = F.DB(), nil
+    if f.spec.key == "player" then wanted = db.playerCast ~= false else wanted = db.targetCast == true and not Placing(f) end
+    if wanted then name, start, finish, channel = Casting(f.spec.unit) end
     if not Has(name) then cast.finish = nil; cast:Hide(); return end
     cast.name:SetText(name)
     cast.time:SetText("")
@@ -382,7 +388,7 @@ local function Cast(f)
     else
         -- hidden times: the game can still run the bar from its own timing, when this client has that
         local get = channel and UnitChannelDuration or UnitCastingDuration
-        local ok, timing = pcall(get or error, "player")
+        local ok, timing = pcall(get or error, f.spec.unit)
         if ok and Has(timing) and cast.SetTimerDuration and pcall(cast.SetTimerDuration, cast, timing) then cast:Show()
         else cast:Hide() end
     end
@@ -392,7 +398,8 @@ for _, e in ipairs({ "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_STOP", "UNIT_SPELLC
                      "UNIT_SPELLCAST_DELAYED", "UNIT_SPELLCAST_SUCCEEDED", "UNIT_SPELLCAST_CHANNEL_START",
                      "UNIT_SPELLCAST_CHANNEL_UPDATE", "UNIT_SPELLCAST_CHANNEL_STOP" }) do
     F.On(e, function(_, unit)
-        if unit == "player" and frames.player then Cast(frames.player) end
+        local f = (unit == "player" or unit == "target") and frames[unit]
+        if f then Cast(f) end
     end)
 end
 
@@ -410,8 +417,33 @@ local function HideGameCast()
     end
 end
 
+-- my combo points on the target (rogues, and druids as a cat): five pips on the target frame's lower edge
+local function Combo(f)
+    if not f.combo then return end
+    local n = 0
+    if F.DB().combo == true and not Placing(f) then n = Plain(GetComboPoints, "player", "target") or 0 end
+    for i, pip in ipairs(f.combo) do pip:SetShown(i <= n) end
+end
+
+-- a hunter pet's mood: 1 unhappy, 2 content, 3 happy
+local MOOD = { { 0.375, 0.5625 }, { 0.1875, 0.375 }, { 0, 0.1875 } }
+local function Mood(f)
+    if not f.mood then return end
+    local get = (C_PetInfo and C_PetInfo.GetPetHappiness) or GetPetHappiness
+    local m = MOOD[Plain(get) or 0]
+    if m then f.mood.picture:SetTexCoord(m[1], m[2], 0, 0.359375) end
+    f.mood:SetShown(m ~= nil)
+end
+
 local function Update(f)
-    Name(f); Cast(f); Portrait(f); Health(f); Power(f); Experience(f); Resting(f); Auras(f)
+    Name(f); Cast(f); Portrait(f); Health(f); Power(f); Experience(f); Resting(f); Auras(f); Combo(f); Mood(f)
+end
+
+for _, e in ipairs({ "UNIT_POWER_UPDATE", "UNIT_POWER_FREQUENT", "UNIT_COMBO_POINTS", "PLAYER_COMBO_POINTS" }) do
+    F.On(e, function() if frames.target then Combo(frames.target) end end)
+end
+for _, e in ipairs({ "UNIT_HAPPINESS", "PET_UI_UPDATE" }) do
+    F.On(e, function() if frames.pet then Mood(frames.pet) end end)
 end
 
 --------------------------------------------------------------------------------
@@ -686,14 +718,46 @@ local function Build(spec)
         f.tickLayer = layer
     end
 
-    if spec.key == "player" then
+    if spec.key == "target" then
+        local over = CreateFrame("Frame", nil, f)
+        over:SetAllPoints()
+        over:SetFrameLevel(f:GetFrameLevel() + 7)
+        f.combo = {}
+        for i = 1, 5 do
+            local pip = CreateFrame("Frame", nil, over)
+            pip:SetSize(12, 12)
+            pip:SetPoint("CENTER", body, "BOTTOMLEFT", 22 + (i - 1) * 14, 0)
+            Disc(pip, "BACKGROUND", 12, 0.05, 0.05, 0.07):SetPoint("CENTER")
+            -- the fifth is red: time to finish
+            Disc(pip, "ARTWORK", 8, 1, i == 5 and 0.25 or 0.78, i == 5 and 0.2 or 0.1):SetPoint("CENTER")
+            pip:Hide()
+            f.combo[i] = pip
+        end
+    end
+
+    if spec.key == "pet" then
+        local mood = CreateFrame("Frame", nil, f)
+        mood:SetSize(15, 15)
+        mood:SetPoint("CENTER", f, "BOTTOMLEFT", 5, 5)
+        mood:SetFrameLevel(f:GetFrameLevel() + 9)
+        mood.picture = mood:CreateTexture(nil, "OVERLAY")
+        mood.picture:SetTexture("Interface\\PetPaperDollFrame\\UI-PetHappiness")
+        mood.picture:SetAllPoints()
+        mood:Hide()
+        f.mood = mood
+    end
+
+    if spec.key == "player" or spec.key == "target" then
         local cast = Bar(body, shape, spec.bodyW, spec.powerH)
         cast:ClearAllPoints()
         cast:SetAllPoints(f.power)                 -- it grows and shrinks with the mana bar
         cast:SetFrameLevel(f.power:GetFrameLevel() + 3)     -- over the numbers and the tick spark
-        cast.name = Text(cast, "LEFT", spec.height - spec.bodyX + 6)
+        -- keep the words clear of the portrait, whichever end it caps
+        local covered = spec.height - (spec.right and 0 or spec.bodyX) + 6
+        if spec.right then covered = spec.height - (spec.width - spec.bodyW - spec.bodyX) + 6 end
+        cast.name = Text(cast, "LEFT", spec.right and 14 or covered)
         cast.name:SetWidth(120); cast.name:SetJustifyH("LEFT"); cast.name:SetWordWrap(false)
-        cast.time = Text(cast, "RIGHT", -14)
+        cast.time = Text(cast, "RIGHT", spec.right and -covered or -14)
         cast:SetScript("OnUpdate", CastStep)
         cast:Hide()
         f.cast = cast
@@ -780,6 +844,12 @@ function Units.Apply()
             Update(f)
         end
         if spec.key == "player" and on and db.playerCast ~= false and db.hideGameCast then HideGameCast() end
+        -- the game's own combo points float where its target frame was: put them away with it
+        if spec.key == "target" and on and db.combo == true and db.hideGameTarget and not gameHidden.ComboFrame and ComboFrame then
+            ComboFrame:UnregisterAllEvents()
+            ComboFrame:Hide()
+            gameHidden.ComboFrame = true
+        end
         if on and spec.hide and db[spec.hide] and not gameHidden[spec.game] and _G[spec.game] and RegisterStateDriver then
             RegisterStateDriver(_G[spec.game], "visibility", "hide")
             gameHidden[spec.game] = true
@@ -822,4 +892,5 @@ F.On("UNIT_TARGET", function(_, unit) if unit == "target" then Refresh("targetta
 local function Mine() local f = frames.player; if f then Experience(f); Resting(f) end end
 for _, e in ipairs({ "PLAYER_XP_UPDATE", "UPDATE_EXHAUSTION", "PLAYER_UPDATE_RESTING" }) do F.On(e, Mine) end
 F.On("PLAYER_LEVEL_UP", function() Refresh("player") end)
+F.On("UNIT_PET", function(_, unit) if unit == "player" then Refresh("pet") end end)
 do local h = select(2, ...); if h and h.addon then h.addon.loaded = h.addon.loaded or {}; h.addon.loaded["Pillbox\\Units.lua"] = true end end

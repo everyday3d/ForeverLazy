@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.43.0
+
+A `/reload` is enough after updating.
+
+### New
+Four extras for the Pillbox UF frames. All are off until you tick them under Extras in `/pillbox`.
+- **Missing class buffs** on party and raid squares: a small icon for Fortitude, Intellect, Mark of the Wild or a blessing that someone lacks and your group can cast.
+- **Target's cast bar**, in the target's mana bar.
+- **Combo points** on the target frame, for rogues and cat druids.
+- **Pet frame**, with a hunter pet's mood.
+
 ## 0.42.0
 
 A `/reload` is enough after updating.

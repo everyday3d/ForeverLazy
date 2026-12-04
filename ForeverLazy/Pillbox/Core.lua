@@ -41,6 +41,9 @@ local DEFAULTS = {
     player = true, player3d = true, playerXP = true, playerBuffs = true, playerDebuffs = true, playerFlip = false, playerTick = true, playerResting = true, playerCast = true, hideGameCast = true, targetFlip = false, totFlip = false, totBuffs = true, totDebuffs = true, hideGamePlayer = true, playerX = -330, playerY = -140,
     target = true, targettarget = true, targetDebuffs = true, targetBuffs = true, targetDispel = true, hideGameTarget = true,
     targetX = 90, targetY = -140, totX = 340, totY = -152,
+    -- the extras, off to start with
+    missingBuffs = false, targetCast = false, combo = false, pet = false,
+    petBuffs = true, petDebuffs = true, petFlip = false, petX = -330, petY = -232, hideGamePet = true,
     spots = { border = "dispel", center = "debuff", topleft = "aggro", topright = "mark", bottomleft = "leader", bottomright = "ready" },
 }
 F.DEFAULTS = DEFAULTS
@@ -145,6 +148,64 @@ function F.Debuffs(unit, myClass)
         if a then mine = { icon = a.icon } end
     end
     return mine, any
+end
+
+--------------------------------------------------------------------------------
+-- Long class buffs someone is going without
+--------------------------------------------------------------------------------
+-- who casts it, and the spells that count (every rank of a spell shares its name). not: classes it is no use to
+F.BUFFS = {
+    { class = "PRIEST", ids = { 1243, 21562 }, names = { "Power Word: Fortitude", "Prayer of Fortitude" } },
+    { class = "MAGE", ids = { 1459, 23028 }, names = { "Arcane Intellect", "Arcane Brilliance" }, no = { WARRIOR = true, ROGUE = true } },
+    { class = "DRUID", ids = { 1126, 21849 }, names = { "Mark of the Wild", "Gift of the Wild" } },
+    { class = "PALADIN", ids = { 19740, 25782, 19742, 25894, 20217, 25898, 1038, 25895, 19977, 25890, 20911, 25899 },
+      names = { "Blessing of Might", "Greater Blessing of Might", "Blessing of Wisdom", "Greater Blessing of Wisdom",
+                "Blessing of Kings", "Greater Blessing of Kings", "Blessing of Salvation", "Greater Blessing of Salvation",
+                "Blessing of Light", "Greater Blessing of Light", "Blessing of Sanctuary", "Greater Blessing of Sanctuary" } },
+}
+
+local function SpellName(id, english)
+    return (C_Spell and Plain(C_Spell.GetSpellName, id)) or Plain(GetSpellInfo, id) or english
+end
+
+-- the classes in my group, me included
+function F.GroupClasses()
+    local out = {}
+    local function Add(unit)
+        if not UnitClass then return end
+        local ok, _, class = pcall(UnitClass, unit)
+        if ok and class and not Hidden(class) then out[class] = true end
+    end
+    Add("player")
+    local raid = IsInRaid and IsInRaid()
+    for i = 1, (GetNumGroupMembers and GetNumGroupMembers() or 0) do Add((raid and "raid" or "party") .. i) end
+    return out
+end
+
+-- the icons of the buffs this unit lacks, or nil: nothing missing, or no telling (too far off, or the game hides the names)
+function F.Missing(unit, class, present)
+    if Plain(UnitIsVisible, unit) == false or Plain(UnitIsConnected, unit) == false then return nil end
+    local have = {}
+    for i = 1, 40 do
+        local a = Aura(unit, i, "HELPFUL")
+        if not a then break end
+        if Hidden(a.name) then return nil end
+        if a.name then have[a.name] = true end
+    end
+    local out = {}
+    for _, buff in ipairs(F.BUFFS) do
+        if present[buff.class] and not (buff.no and class and buff.no[class]) then
+            local got = false
+            for n, id in ipairs(buff.ids) do
+                if have[SpellName(id, buff.names[n])] then got = true; break end
+            end
+            if not got then
+                local icon = (C_Spell and Plain(C_Spell.GetSpellTexture, buff.ids[1])) or Plain(GetSpellTexture, buff.ids[1])
+                out[#out + 1] = icon or "Interface\\Icons\\INV_Misc_QuestionMark"
+            end
+        end
+    end
+    if out[1] then return out end
 end
 
 --------------------------------------------------------------------------------
@@ -261,7 +322,7 @@ local function Command(text)
         if F.Apply then F.Apply() end
     elseif cmd == "reset" then
         for _, size in ipairs(F.SIZES) do db.sizes[size].x, db.sizes[size].y = DEFAULTS.sizes[size].x, DEFAULTS.sizes[size].y end
-        for _, k in ipairs({ "playerX", "playerY", "targetX", "targetY", "totX", "totY" }) do db[k] = DEFAULTS[k] end
+        for _, k in ipairs({ "playerX", "playerY", "targetX", "targetY", "totX", "totY", "petX", "petY" }) do db[k] = DEFAULTS[k] end
         if F.Apply then F.Apply() end
     elseif cmd == "check" then
         Check()

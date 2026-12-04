@@ -102,7 +102,12 @@ local function Update(unit)
     local b = buttons[unit]
     if not (b and b:IsVisible()) then return end
     local db = F.DB()
-    F.Paint(b.face, F.Read(unit, myClass), db)
+    local d = F.Read(unit, myClass)
+    if db.missingBuffs then
+        Raid.classes = Raid.classes or F.GroupClasses()
+        d.missing = F.Missing(unit, d.class, Raid.classes)
+    end
+    F.Paint(b.face, d, db)
     F.Range(b.face, unit, db)
 end
 
@@ -249,6 +254,7 @@ function F.Sample(i)
     d.mark = i == 3 and 8 or nil
     d.ready = i % 4 == 0 and "ready" or (i == 6 and "notready") or nil
     if i % 3 == 0 then d.heals = 20 end
+    if i % 5 == 1 then d.missing = { "Interface\\Icons\\Spell_Holy_WordFortitude" } end
     d.dead = i == 9
     d.offline = i == 10
     d.role = i == 1 and "TANK" or (d.class == "PRIEST" and "HEALER") or "DAMAGER"
@@ -363,7 +369,8 @@ end)
 F.On("PLAYER_REGEN_ENABLED", function()
     if not anchor then Build(); HideGameFrames() elseif pending then Raid.Apply() end
 end)
-F.On("GROUP_ROSTER_UPDATE", function() Raid.Apply(); UpdateAll() end)
+F.On("GROUP_ROSTER_UPDATE", function() Raid.classes = nil; Raid.Apply(); UpdateAll() end)
+F.On("PLAYER_REGEN_ENABLED", UpdateAll)          -- buff names the game hid in the fight can be read again
 F.On("PLAYER_ENTERING_WORLD", function() Raid.Apply(); UpdateAll() end)     -- a raid zone sets the size
 
 for _, e in ipairs({ "UNIT_HEALTH", "UNIT_MAXHEALTH", "UNIT_HEAL_PREDICTION", "UNIT_POWER_UPDATE", "UNIT_MAXPOWER", "UNIT_DISPLAYPOWER", "UNIT_AURA",

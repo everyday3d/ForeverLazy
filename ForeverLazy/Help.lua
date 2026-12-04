@@ -280,6 +280,9 @@ end
 -- What is new
 --------------------------------------------------------------------------------
 local NEW = {
+    { "0.43.0", {
+        "PILLBOX UF: missing class buffs, the target's cast bar, combo points and a pet frame. All off until you tick them under Extras in /pillbox. A /reload is enough.",
+    } },
     { "0.42.0", {
         "PILLBOX UF: heals on the way now show on its frames as a pale green stretch past the health. A /reload is enough.",
     } },

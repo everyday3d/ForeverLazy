@@ -166,6 +166,13 @@ function F.MakeFace(parent)
     local c = top:CreateTexture(nil, "OVERLAY")
     c:SetPoint("CENTER", 0, -6)
     f.spot.center = c
+    -- missing class buffs: a small row along the bottom of the health bar
+    f.missing = {}
+    for i = 1, 4 do
+        local t = top:CreateTexture(nil, "ARTWORK")
+        t:Hide()
+        f.missing[i] = t
+    end
     return f
 end
 
@@ -185,6 +192,24 @@ function F.SizeFace(f, db)
     for spot in pairs(CORNER) do f.spot[spot]:SetSize(corner, corner) end
     local middle = math.max(10, math.floor(db.height * 0.4))
     f.spot.center:SetSize(middle, middle)
+    f.missingSize = math.max(8, math.floor(db.height * 0.22))
+    for _, t in ipairs(f.missing) do t:SetSize(f.missingSize, f.missingSize) end
+end
+
+-- icons: textures of the buffs to show, or nil
+local function PaintMissing(f, icons)
+    local n = icons and math.min(#icons, #f.missing) or 0
+    local step = (f.missingSize or 9) + 1
+    for i, t in ipairs(f.missing) do
+        if i <= n then
+            t:ClearAllPoints()
+            t:SetPoint("BOTTOM", f.health, "BOTTOM", (i - (n + 1) / 2) * step, 1)
+            t:SetTexture(icons[i])
+            t:Show()
+        else
+            t:Hide()
+        end
+    end
 end
 
 local function PaintSpot(t, v)
@@ -234,6 +259,10 @@ function F.Paint(f, d, db)
         f.power:SetMinMaxValues(0, 1)
         f.power:SetValue(0)
     end
+
+    -- a debuff in the middle, or "dead" and "offline", matter more than a missing buff
+    local busy = d.dead or d.offline or F.Status(db.spots.center, d) ~= nil
+    PaintMissing(f, db.missingBuffs and not busy and d.missing or nil)
 
     for _, spot in ipairs(F.SPOTS) do
         local v = F.Status(db.spots[spot], d)
