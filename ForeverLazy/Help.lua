@@ -280,6 +280,9 @@ end
 -- What is new
 --------------------------------------------------------------------------------
 local NEW = {
+    { "0.51.0", {
+        "LAZYBARS action bars with XP, bag and menu bars, MINIMAP looks and a button box, and the LAZYPANEL info bar: all off until you turn them on in the options. Pillbox UF gets new skins, full-frame ready checks and lively portraits. Restart the game after updating.",
+    } },
     { "0.50.0", {
         "BAGS: new sections for what is NEW, things to OPEN and SOUL SHARDS, your own categories (press + New category and drag items on), and headings that fold with a click. Grey items always go under Junk.",
     } },

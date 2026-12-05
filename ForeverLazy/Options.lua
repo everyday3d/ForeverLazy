@@ -27,10 +27,13 @@ local PAGES = {
     { "Arrow and plan", { "Arrows", "My quest arrow", "The plan", "Hide arrows", "Travel and zones", "Journey", "Lazy mode", "My waypoints", "Text" } },
     { "Compass", { "Compass", "Compass size and place", "Hide the compass" } },
     { "Quests and map", { "Quest map", "Services on the map", "Map pins", "Quest tracker", "Finding quests", "Quest hints", "Dungeons and class quests", "Quest sounds", "Library books" } },
-    { "Combat", { "Nameplates", "Which plates", "Plates v2", "Plates v1", "Damage meter", "Gear", "Action bars" } },
+    { "Combat", { "Nameplates", "Which plates", "Plates v2", "Plates v1", "Damage meter", "Gear" } },
     { "My class", { "Class options", "Paladin blessings", "Paladin helpers", "Paladin panel", "Hunter pet", "Shaman panel", "Totems", "Shaman buffs", "Shaman helpers" } },
     { "Bags and items", { "Bags", "Item help", "Selling and looting", "Item tooltips", "Crafting", "Ore and herb nodes" } },
     { "Pillbox UF", { "Pillbox UF frames" } },
+    { "Action bars", { "LazyBars action bars", "Each bar", "XP, bag and menu bars", "Action bars" } },
+    { "Minimap", { "Minimap looks and extras", "Minimap button box" } },
+    { "Info panel", { "LazyPanel info bar" } },
     { "Fishing", { "Casting", "Fishing helpers", "Fishing bar" } },
     { "Battlegrounds", { "Battleground timers", "Alterac Valley", "Timer bars" } },
     { "Chat and groups", { "Chat", "Player tooltips", "Sharing and party", "The Hive" } },
@@ -627,6 +630,154 @@ local function BuildControls(parent)
             if F and F.running then F.ToggleOptions() else addon.Print(L("tick Use Pillbox UF and /reload first")) end
         end, true)
     end
+
+    Header(content, "LazyBars action bars")
+    Label(content, L("Movable action bars with skins, in place of the game's. The same spells and keys are on them, and the pet and stance bars come too."))
+    y = y - 36
+    Check(content, L("Use LazyBars: my own action bars in place of the game's (then /reload)"), 16,
+        function() return DB().bars == true end, function(v)
+            DB().bars = v or nil
+            addon.Print(L("type /reload to switch LazyBars ") .. (v and "on" or "off"))
+        end)
+    Check(content, L("Show empty slots on LazyBars"), 16,
+        function() return DB().barsEmpty == true end, function(v) DB().barsEmpty = v or nil; if addon.BarsRefresh then addon.BarsRefresh() end end)
+    Check(content, L("Show key names on LazyBars"), 16,
+        function() return DB().barsKeys ~= false end, function(v) DB().barsKeys = OffFlag(v); if addon.BarsRefresh then addon.BarsRefresh() end end)
+    Check(content, L("Show macro names on LazyBars"), 16,
+        function() return DB().barsMacroNames ~= false end, function(v) DB().barsMacroNames = OffFlag(v); if addon.BarsRefresh then addon.BarsRefresh() end end)
+    Check(content, L("Snap LazyBars to each other when moving them"), 16,
+        function() return DB().barsSnap ~= false end, function(v) DB().barsSnap = OffFlag(v) end)
+    local function SmallBar(text, key)
+        Check(content, text, 16, function() return addon.BarsConfig ~= nil and DB() ~= nil and (addon.BarsConfig(key) or {}).on == true end,
+            function(v) if addon.BarsSet then addon.BarsSet(key, "on", v) end end)
+    end
+    SmallBar(L("Show the LazyBars pet bar"), "pet")
+    SmallBar(L("Show the LazyBars stance bar"), "stance")
+    local skins = {}
+    for _, s in ipairs(addon.BARSKINS or {}) do skins[#skins + 1] = { s.key, L(s.name) } end
+    Radio(content, L("Bar skin:"), "barsSkin", skins,
+        function() return DB().barsSkin or "classic" end,
+        function(v) DB().barsSkin = v ~= "classic" and v or nil; if addon.BarsRefresh then addon.BarsRefresh() end end)
+    Button(content, L("Move and size the bars"), 16, 220, function() if addon.BarsMove then addon.BarsMove() end end, true)
+    Button(content, L("Use my other bar addon's places"), 16, 240, function() if addon.BarsCopy then addon.BarsCopy(); addon.RefreshOptions() end end, true)
+    Label(content, L("Dominos or Bartender4 places are picked up by themselves: log in once with it on, then turn it off."))
+    y = y - 26
+
+    Header(content, "Each bar")
+    Label(content, L("Choose a bar, then change it below. These are saved for this character."))
+    y = y - 26
+    local picked = 1
+    local function Bar() return (addon.BarsConfig and addon.BarsConfig(picked)) or {} end
+    local function Change(what, v)
+        if addon.BarsSet then addon.BarsSet(picked, what, v) end
+    end
+    local pick = Button(content, "", 16, 220, nil, true)
+    local order = {}
+    for n = 1, 14 do order[#order + 1] = n end
+    order[#order + 1] = "pet"
+    order[#order + 1] = "stance"
+    for _, key in ipairs({ "xp", "bags", "menu" }) do order[#order + 1] = key end
+    local NAMES = { pet = "Pet bar", stance = "Stance bar", xp = "XP bar", bags = "Bag bar", menu = "Menu bar" }
+    local at = 1
+    local function PickText()
+        pick:SetText(NAMES[picked] and L(NAMES[picked]) or string.format(L("Bar %d"), picked))
+    end
+    pick:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    pick:SetScript("OnClick", function(_, which)
+        at = (at - 1 + (which == "RightButton" and -1 or 1)) % #order + 1
+        picked = order[at]
+        addon.RefreshOptions()
+    end)
+    refreshers[#refreshers + 1] = PickText
+    Check(content, L("Show this bar"), 16, function() return Bar().on == true end, function(v) Change("on", v) end)
+    Slider(content, L("Buttons on this bar"), 1, 12, 1, "%d", function() return Bar().n or 10 end,
+        function(v) if type(picked) == "number" then Change("n", v) end end)
+    Slider(content, L("Buttons per row"), 1, 12, 1, "%d", function() return Bar().cols or Bar().n or 10 end,
+        function(v) Change("cols", v) end)
+    Slider(content, L("Bar size"), 40, 250, 5, "%d%%", function() return math.floor((Bar().scale or 1) * 100 + 0.5) end,
+        function(v) Change("scale", v / 100) end)
+    Slider(content, L("Space between buttons"), -2, 30, 1, "%d", function() return Bar().spacing or 2 end,
+        function(v) Change("spacing", v) end)
+    Button(content, L("Put all bars back to the start"), 16, 220, function()
+        if addon.BarsCommandLine then addon.BarsCommandLine("reset"); addon.RefreshOptions() end
+    end, true)
+
+    Header(content, "XP, bag and menu bars")
+    Label(content, L("Part of LazyBars. Place and size them with Move and size the bars."))
+    y = y - 26
+    local function Extra(key) return (addon.BarsConfig and DB() and addon.BarsConfig(key)) or {} end
+    local function ExtraCheck(text, key)
+        Check(content, text, 16, function() return Extra(key).on == true end,
+            function(v) if addon.BarsSet then addon.BarsSet(key, "on", v) end end)
+    end
+    ExtraCheck(L("Show the LazyBars XP bar"), "xp")
+    ExtraCheck(L("Show the LazyBars bag bar"), "bags")
+    ExtraCheck(L("Show the LazyBars menu bar"), "menu")
+    Check(content, L("Show numbers on the XP bar"), 16,
+        function() return DB().xpText ~= false end, function(v) DB().xpText = OffFlag(v); if addon.XPRefresh then addon.XPRefresh() end end)
+    local xpSkins = {}
+    for _, s in ipairs(addon.XPSKINS or {}) do xpSkins[#xpSkins + 1] = { s.key, L(s.name) } end
+    Radio(content, L("XP bar skin:"), "xpSkin", xpSkins,
+        function() return DB().xpSkin or "classic" end,
+        function(v) DB().xpSkin = v ~= "classic" and v or nil; if addon.BarsRefresh then addon.BarsRefresh() end end)
+    Slider(content, L("XP bar width"), 300, 1600, 20, "%d", function() return Extra("xp").width or 800 end,
+        function(v) if addon.BarsSet then addon.BarsSet("xp", "width", v) end end)
+    Slider(content, L("XP bar height"), 6, 30, 1, "%d", function() return Extra("xp").height or 12 end,
+        function(v) if addon.BarsSet then addon.BarsSet("xp", "height", v) end end)
+
+    Header(content, "Minimap looks and extras")
+    Label(content, L("Dresses up the game's minimap. Everything here is off until you pick it."))
+    y = y - 22
+    local looks = { { "off", L("The game's own") } }
+    for _, l in ipairs(addon.MAPLOOKS or {}) do looks[#looks + 1] = { l.key, L(l.name) } end
+    Radio(content, L("Minimap look:"), "mmLook", looks,
+        function() return DB().mmLook or "off" end,
+        function(v) if addon.MapSet then addon.MapSet("look", v) else DB().mmLook = v ~= "off" and v or nil end end)
+    local function MapCheck(text, what, key)
+        Check(content, text, 16, function() return DB()[key] == true end,
+            function(v) if addon.MapSet then addon.MapSet(what, v) else DB()[key] = v or nil end end)
+    end
+    MapCheck(L("Experience ring round the minimap"), "ring", "mmRing")
+    MapCheck(L("Compass letters on the minimap rim"), "compass", "mmCompass")
+    MapCheck(L("Arrow on the minimap rim to my next stop"), "arrow", "mmArrow")
+
+    Header(content, "Minimap button box")
+    Label(content, L("Keeps all the addon minimap buttons behind one button."))
+    y = y - 22
+    MapCheck(L("One button that holds all the addon minimap buttons"), "box", "mmBox")
+    local boxSkins = {}
+    for _, s in ipairs(addon.BOXSKINS or {}) do boxSkins[#boxSkins + 1] = { s.key, L(s.name) } end
+    Radio(content, L("Button box skin:"), "mmBoxSkin", boxSkins,
+        function() return DB().mmBoxSkin or "gold" end,
+        function(v) if addon.MapBoxSkin then addon.MapBoxSkin(v) else DB().mmBoxSkin = v end end)
+    Check(content, L("Lock the button box in place"), 16,
+        function() return DB().mmBoxLock == true end, function(v) DB().mmBoxLock = v or nil end)
+    Check(content, L("Close the button box when the mouse leaves it"), 16,
+        function() return DB().mmBoxClose == true end, function(v) DB().mmBoxClose = v or nil end)
+    Slider(content, L("Buttons per row in the box"), 1, 12, 1, "%d", function() return DB().mmBoxRow or 5 end,
+        function(v) DB().mmBoxRow = v; if addon.MapBoxRefresh then addon.MapBoxRefresh() end end)
+    Button(content, L("Put the box button back by the minimap"), 16, 240, function()
+        if addon.MapBoxReset then addon.MapBoxReset() end
+    end, true)
+
+    Header(content, "LazyPanel info bar")
+    Label(content, L("A thin bar with gold, bags, durability, experience and more, plus other addons' data feeds. Right-click it to choose what shows."))
+    y = y - 36
+    Check(content, L("Use LazyPanel: an info bar across the screen"), 16,
+        function() return DB().panel == true end,
+        function(v) if addon.PanelEnable then addon.PanelEnable(v) else DB().panel = v or nil end end)
+    Check(content, L("Put the info panel at the bottom of the screen"), 16,
+        function() return DB().panelBottom == true end, function(v) DB().panelBottom = v or nil; if addon.PanelRefresh then addon.PanelRefresh() end end)
+    Check(content, L("Show other addons' data feeds on the panel"), 16,
+        function() return DB().panelOthers ~= false end, function(v) DB().panelOthers = OffFlag(v); if addon.PanelRefresh then addon.PanelRefresh() end end)
+    Check(content, L("Show other addons' launcher icons on the panel"), 16,
+        function() return DB().panelLaunchers == true end, function(v) DB().panelLaunchers = v or nil; if addon.PanelRefresh then addon.PanelRefresh() end end)
+    local panelSkins = {}
+    for _, s in ipairs(addon.BARSKINS or {}) do panelSkins[#panelSkins + 1] = { s.key, L(s.name) } end
+    Radio(content, L("Panel skin:"), "panelSkin", panelSkins,
+        function() return DB().panelSkin or "classic" end,
+        function(v) DB().panelSkin = v ~= "classic" and v or nil; if addon.PanelRefresh then addon.PanelRefresh() end end)
+    Button(content, L("Choose what shows on the panel"), 16, 250, function() if addon.PanelChoose then addon.PanelChoose() end end, true)
 
     Header(content, "Nameplates")
     Check(content, L("Quest icons on nameplates (sword, loot bag, gold !)"), 16,

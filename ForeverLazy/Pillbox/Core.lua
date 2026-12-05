@@ -37,8 +37,8 @@ local DEFAULTS = {
         [25] = { width = 72, height = 42, spacing = 3, horizontal = false, x = -300, y = 80 },
         [40] = { width = 64, height = 36, spacing = 3, horizontal = false, x = -300, y = 80 },
     },
-    mana = true, rangeFade = true, aggroTint = true, classColor = true, solo = false, heals = true, group = true, hideGame = true, locked = false,
-    player = true, player3d = true, playerXP = true, playerBuffs = true, playerDebuffs = true, playerFlip = false, playerTick = true, playerResting = true, playerCast = true, hideGameCast = true, targetFlip = false, totFlip = false, totBuffs = true, totDebuffs = true, hideGamePlayer = true, playerX = -330, playerY = -140,
+    mana = true, rangeFade = true, aggroTint = true, classColor = true, solo = false, heals = true, group = true, hideGame = true, locked = false, skin = "classic",
+    player = true, player3d = true, playerLively = true, playerXP = true, playerBuffs = true, playerDebuffs = true, playerFlip = false, playerTick = true, playerResting = true, playerCast = true, hideGameCast = true, targetFlip = false, totFlip = false, totBuffs = true, totDebuffs = true, hideGamePlayer = true, playerX = -330, playerY = -140,
     target = true, targettarget = true, targetDebuffs = true, targetBuffs = true, targetDispel = true, hideGameTarget = true,
     targetX = 90, targetY = -140, totX = 340, totY = -152,
     -- the extras, off to start with
@@ -47,6 +47,19 @@ local DEFAULTS = {
     spots = { border = "dispel", center = "debuff", topleft = "aggro", topright = "mark", bottomleft = "leader", bottomright = "ready" },
 }
 F.DEFAULTS = DEFAULTS
+
+-- the looks for the unit frames. Classic is the plain pill; the others have pictures (tools/make_pill_skins.ps1)
+F.SKINS = {
+    { key = "classic", name = "Classic" }, { key = "capsule", name = "Liquid capsule" }, { key = "royal", name = "Royal gryphon" },
+    { key = "dragon", name = "Dragonfire" }, { key = "tavern", name = "Tavern oak" }, { key = "frost", name = "Frostbound" },
+    { key = "arcane", name = "Arcane" },
+}
+local function SkinAt(key)
+    for i, s in ipairs(F.SKINS) do if s.key == key then return i end end
+    return 1
+end
+function F.SkinName(key) return F.SKINS[SkinAt(key)].name end
+function F.NextSkin(key, back) return F.SKINS[(SkinAt(key) - 1 + (back and -1 or 1)) % #F.SKINS + 1].key end
 
 local function Fill(into, from)
     for k, v in pairs(from) do
@@ -209,6 +222,30 @@ function F.Missing(unit, class, present)
 end
 
 --------------------------------------------------------------------------------
+-- Ready checks. The game forgets the answers the moment the check ends: they are kept up a few seconds longer, and
+-- whoever never answered counts as not ready
+--------------------------------------------------------------------------------
+local answers, showUntil = {}, nil
+
+local function Clock() return GetTime and GetTime() or 0 end
+
+function F.ReadyStatus(unit)
+    local now = Plain(GetReadyCheckStatus, unit)
+    if now then
+        answers[unit] = now
+        return now
+    end
+    if showUntil and Clock() < showUntil then
+        local last = answers[unit]
+        return last == "waiting" and "notready" or last
+    end
+    return nil
+end
+
+function F.ReadyBegin() answers, showUntil = {}, nil end
+function F.ReadyEnd() showUntil = Clock() + 5.9 end
+
+--------------------------------------------------------------------------------
 -- Everything a frame draws, for one unit
 --------------------------------------------------------------------------------
 function F.Read(unit, myClass)
@@ -226,7 +263,7 @@ function F.Read(unit, myClass)
     local threat = Plain(UnitThreatSituation, unit)
     d.aggro = threat ~= nil and threat >= 2
     d.mark = Plain(GetRaidTargetIndex, unit)
-    d.ready = Plain(GetReadyCheckStatus, unit)
+    d.ready = F.ReadyStatus(unit)
     d.leader = Plain(UnitIsGroupLeader, unit) and true or false
     d.role = Plain(UnitGroupRolesAssigned, unit)
     d.dispel, d.debuff = F.Debuffs(unit, myClass)
@@ -263,6 +300,10 @@ function F.On(event, fn)
     end
     table.insert(listeners[event], fn)
 end
+
+-- registered here, ahead of the frames, so they find the answers already sorted when they redraw
+F.On("READY_CHECK", F.ReadyBegin)
+F.On("READY_CHECK_FINISHED", F.ReadyEnd)
 
 --------------------------------------------------------------------------------
 -- Dragging: grab any frame itself, unless locked (and never in combat)
@@ -390,6 +431,19 @@ local function Command(text)
         for _, size in ipairs(F.SIZES) do db.sizes[size].x, db.sizes[size].y = DEFAULTS.sizes[size].x, DEFAULTS.sizes[size].y end
         for _, k in ipairs({ "playerX", "playerY", "targetX", "targetY", "totX", "totY", "petX", "petY" }) do db[k] = DEFAULTS[k] end
         if F.Apply then F.Apply() end
+    elseif cmd == "skin" then
+        local found, names = nil, {}
+        for _, s in ipairs(F.SKINS) do
+            names[#names + 1] = s.key
+            if rest ~= "" and (s.key == rest or s.name:lower() == rest) then found = s end
+        end
+        if found then
+            db.skin = found.key
+            F.Print("skin: " .. found.name)
+            if F.Apply then F.Apply() end
+        else
+            F.Print("skin: " .. F.SkinName(db.skin) .. ". /pillbox skin <" .. table.concat(names, "|") .. ">")
+        end
     elseif cmd == "check" then
         Check()
     elseif cmd == "heals" then

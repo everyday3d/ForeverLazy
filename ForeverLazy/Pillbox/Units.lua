@@ -113,10 +113,73 @@ local function Portrait(f)
     if three then
         f.model:SetUnit(unit)
         f.model:SetPortraitZoom(1)
+        f.life = nil            -- a fresh model starts from standing still
     elseif SetPortraitTexture then
         pcall(SetPortraitTexture, f.flat, unit)
     end
 end
+
+--------------------------------------------------------------------------------
+-- A lively portrait: every few seconds the face talks, laughs and so on; the dead lie dead, a fight brings a roar
+--------------------------------------------------------------------------------
+local STAND, DEAD, ROAR, CHEER = 0, 6, 77, 68
+local GESTURES = { 60, 64, 65, 70, 66 }          -- talk, exclaim, ask, laugh, bow
+local GESTURE_TIME = 2.4
+
+local function Play(model, id)
+    if not model.SetAnimation then return false end
+    -- not every creature knows every gesture
+    if id ~= STAND and model.HasAnimation and not model:HasAnimation(id) then return false end
+    model:SetAnimation(id)
+    return true
+end
+
+-- one look at one frame; "now" in seconds
+function F.Liven(f, now)
+    local model = f.model
+    if not (model and model:IsShown()) then return end
+    if F.DB().playerLively == false then
+        if f.life then Play(model, STAND); f.life = nil end
+        return
+    end
+    local life = f.life
+    if not life then
+        life = { next = now + 2 + math.random() * 5 }
+        f.life = life
+    end
+    if Plain(UnitIsDeadOrGhost, f.spec.unit) then
+        if not life.dead then life.dead = Play(model, DEAD); life.ends = nil end
+        return
+    end
+    if life.dead then life.dead = nil; Play(model, STAND) end
+    if life.ends then
+        if now >= life.ends then
+            life.ends, life.next = nil, now + 5 + math.random() * 7
+            Play(model, STAND)
+        end
+    elseif now >= life.next then
+        if Play(model, GESTURES[math.random(#GESTURES)]) then life.ends = now + GESTURE_TIME else life.next = now + 4 end
+    end
+end
+
+-- something worth a reaction: play it at once
+local function React(key, id)
+    local f = frames[key]
+    if not (f and f.model and f.model:IsShown()) or F.DB().playerLively == false or Plain(UnitIsDeadOrGhost, f.spec.unit) then return end
+    local now = GetTime and GetTime() or 0
+    if Play(f.model, id) then f.life = { next = now + 8, ends = now + GESTURE_TIME } end
+end
+F.On("PLAYER_REGEN_DISABLED", function() React("player", ROAR) end)
+F.On("PLAYER_LEVEL_UP", function() React("player", CHEER) end)
+
+local heart, beat = CreateFrame("Frame"), 0
+heart:SetScript("OnUpdate", function(_, elapsed)
+    beat = beat + (elapsed or 0)
+    if beat < 0.25 then return end
+    beat = 0
+    local now = GetTime and GetTime() or 0
+    for _, f in pairs(frames) do if f:IsShown() then F.Liven(f, now) end end
+end)
 
 -- class colour for players (plain green when that is unticked), friendly / neutral / hostile for everything else, grey when someone else has the kill
 function F.UnitColor(unit)
@@ -448,11 +511,25 @@ local function Mark(f)
     f.mark:SetShown(shown)
 end
 
+-- a ready check over my own frame
+local function Ready(f)
+    if f.spec.key ~= "player" or not f.readyCover then return end
+    local status
+    if not Placing(f) then status = F.ReadyStatus("player") end
+    F.ShowReady(f.readyCover, status, f.spec.height)
+end
+
 local function Update(f)
-    Name(f); Cast(f); Portrait(f); Health(f); Power(f); Experience(f); Resting(f); Auras(f); Combo(f); Mood(f); Mark(f)
+    Ready(f); Name(f); Cast(f); Portrait(f); Health(f); Power(f); Experience(f); Resting(f); Auras(f); Combo(f); Mood(f); Mark(f)
 end
 
 F.On("RAID_TARGET_UPDATE", function() for _, f in pairs(frames) do Mark(f) end end)
+local function ReadyAll() if frames.player then Ready(frames.player) end end
+for _, e in ipairs({ "READY_CHECK", "READY_CHECK_CONFIRM" }) do F.On(e, ReadyAll) end
+F.On("READY_CHECK_FINISHED", function()
+    ReadyAll()
+    if C_Timer then C_Timer.After(6, ReadyAll) end
+end)
 
 for _, e in ipairs({ "UNIT_POWER_UPDATE", "UNIT_POWER_FREQUENT", "UNIT_COMBO_POINTS", "PLAYER_COMBO_POINTS" }) do
     F.On(e, function() if frames.target then Combo(frames.target) end end)
@@ -634,7 +711,7 @@ local function Build(spec)
     back:SetTexture(shape)
     back:SetVertexColor(0.04, 0.04, 0.06, 1)
     back:SetAllPoints()
-    f.body = body
+    f.body, f.rim = body, rim
 
     f.health = Bar(body, shape, spec.bodyW, spec.healthH)
     f.health:SetPoint("TOPLEFT")
@@ -661,6 +738,7 @@ local function Build(spec)
     face:SetSize(spec.height, spec.height)
     face:SetPoint(spec.right and "TOPRIGHT" or "TOPLEFT")
     face:SetFrameLevel(f:GetFrameLevel() + 6)
+    f.face = face
     Disc(face, "BACKGROUND", spec.height, RIM[1], RIM[2], RIM[3]):SetPoint("CENTER")
     Disc(face, "BORDER", spec.height - 4, 0.14, 0.14, 0.18):SetPoint("CENTER")
     f.flat = face:CreateTexture(nil, "ARTWORK")
@@ -681,6 +759,7 @@ local function Build(spec)
     f.mark:SetSize(spec.small and 18 or 26, spec.small and 18 or 26)
     f.mark:SetPoint("CENTER", face, "TOP", 0, -2)
     f.mark:Hide()
+    f.readyCover = F.ReadyCover(f, 12)
 
     -- texts: the name by the portrait, the numbers at the round end
     local covered = spec.height / 2                -- how much of the bars the portrait hides
@@ -830,6 +909,45 @@ local function Build(spec)
 end
 
 --------------------------------------------------------------------------------
+-- Skins: a picture behind the bars, a shine over them and a ring round the portrait (drawn for a portrait at the left,
+-- mirrored where it caps the right end). Sizes are the player frame's: a 210 x 46 body and a 60 portrait.
+--------------------------------------------------------------------------------
+local function Skin(f)
+    local key = F.DB().skin
+    if key == nil or F.SkinName(key) == "Classic" then
+        if f.skin then f.skin.body:Hide(); f.skin.over:Hide(); f.skin.cap:Hide() end
+        f.rim:Show()
+        return
+    end
+    local spec, s = f.spec, f.skin
+    if not s then
+        s = {}
+        local sx, sy = spec.bodyW / 210, spec.bodyH / 46
+        s.body = f:CreateTexture(nil, "BACKGROUND")
+        s.body:SetPoint("TOPLEFT", f.body, "TOPLEFT", spec.right and -14 * sx or 0, 22 * sy)
+        s.body:SetPoint("BOTTOMRIGHT", f.body, "BOTTOMRIGHT", spec.right and 0 or 14 * sx, -22 * sy)
+        local shine = CreateFrame("Frame", nil, f.body)
+        shine:SetAllPoints()
+        shine:SetFrameLevel(f.health:GetFrameLevel() + 2)          -- over the bars, under the words and the cast bar
+        s.over = shine:CreateTexture(nil, "OVERLAY")
+        s.over:SetAllPoints()
+        local ring = CreateFrame("Frame", nil, f)
+        ring:SetAllPoints(f.face)
+        ring:SetFrameLevel(f:GetFrameLevel() + 8)                  -- over the 3D model, under the raid mark
+        s.cap = ring:CreateTexture(nil, "ARTWORK")
+        s.cap:SetSize(spec.height * 1.8, spec.height * 1.8)
+        s.cap:SetPoint("CENTER", f.face, "CENTER")
+        f.skin = s
+    end
+    for part, texture in pairs(s) do
+        texture:SetTexture(MEDIA .. "skin_" .. key .. "_" .. part .. ".tga")
+        if spec.right then texture:SetTexCoord(1, 0, 0, 1) else texture:SetTexCoord(0, 1, 0, 1) end
+        texture:Show()
+    end
+    f.rim:Hide()
+end
+
+--------------------------------------------------------------------------------
 -- Showing and placing (never in combat)
 --------------------------------------------------------------------------------
 local function Pin(region, f, above, x, y)
@@ -884,6 +1002,7 @@ function Units.Apply()
                 end
             end
             Arrange(f)
+            Skin(f)
 
             -- target frames come and go with the unit; while being arranged they stay up
             if spec.watch and on and not Arranging() then

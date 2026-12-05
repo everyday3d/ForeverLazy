@@ -5,7 +5,7 @@ host.Pillbox = host.Pillbox or { embedded = true, host = host }
 local ns = host.Pillbox
 local F = ns.F
 
-local WIDTH, HEIGHT = 820, 728
+local WIDTH, HEIGHT = 820, 752
 local win, body, panel     -- my own window, everything on it, and the page in the game's AddOns options
 
 -- the size profile the steppers work on
@@ -206,6 +206,15 @@ local function Build()
         y = y - 24
     end
 
+    local skin = Button(body, "", 220, function(_, which)
+        local db = F.DB()
+        db.skin = F.NextSkin(db.skin, which == "RightButton")
+        Changed()
+    end)
+    skin:SetPoint("TOPLEFT", 20, y - 4)
+    Tip(skin, "Unit frame skin", "The look of the player, target, target of target and pet frames. Click for the next one, right-click to go back.")
+    widgets[#widgets + 1] = { Refresh = function() skin:SetText("Skin: " .. F.SkinName(F.DB().skin)) end }
+
     local ry = -40
     local function Head(text)
         local head = body:CreateFontString(nil, "OVERLAY", "GameFontNormal")
@@ -224,6 +233,7 @@ local function Build()
     end
     Head("All unit frames")
     Row("3D portraits", "player3d", "Moving 3D faces on the player, target and target of target. Unticked, flat round pictures.")
+    Row("Lively 3D portraits", "playerLively", "The 3D faces talk, laugh and nod now and then, roar as a fight starts, cheer when you level and lie down when dead.")
     Row("Class coloured health bars", "classColor", "Health bars take the class colour, on the unit frames and the raid squares.")
     Row("Res on the way (all frames)", "resComing", "A dead player someone is already raising says 'res coming', with an icon on party and raid squares, so two of you do not cast one.")
     Head("Player frame")
@@ -273,7 +283,7 @@ local function Build()
         for size, b in pairs(sizeButtons) do b:SetEnabled(size ~= F.editing) end
         lock:SetText(db.locked and "Unlock the frames" or "Lock the frames")
         -- the big sample is a double-size square with everything on it at once
-        local sample = { width = 144, height = 84, mana = db.mana, aggroTint = db.aggroTint, classColor = db.classColor, spots = db.spots, heals = db.heals }
+        local sample = { noCover = true, width = 144, height = 84, mana = db.mana, aggroTint = db.aggroTint, classColor = db.classColor, spots = db.spots, heals = db.heals }
         F.SizeFace(big.face, sample)
         F.Paint(big.face, { name = "Sample", class = "PALADIN", hp = 70, hpMax = 100, heals = 18,mp = 60, mpMax = 100, aggro = true,
             leader = true, mark = 8, ready = "ready", role = "TANK",

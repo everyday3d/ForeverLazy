@@ -384,6 +384,7 @@ for _, e in ipairs({ "INCOMING_RESURRECT_CHANGED", "RAID_TARGET_UPDATE", "READY_
     F.On(e, UpdateAll)
 end
 F.On("READY_CHECK_FINISHED", function()
+    UpdateAll()
     if C_Timer then C_Timer.After(6, UpdateAll) end
 end)
 do local h = select(2, ...); if h and h.addon then h.addon.loaded = h.addon.loaded or {}; h.addon.loaded["Pillbox\\Raid.lua"] = true end end

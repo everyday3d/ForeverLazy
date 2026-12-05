@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.51.0
+
+Full restart needed after updating.
+
+### New
+- **LazyBars, my own action bars** (off until you turn it on, then /reload):
+  - Move and size every bar, with pet and stance bars too. Bars snap to each other; snapping can be turned off. Press Done or Escape to lock them.
+  - Seven bar skins, and each character keeps its own layout.
+  - An XP bar with eight skins (one is Sam Kinison), plus bag and menu bars.
+  - Easy switch from Dominos or Bartender4: log in once with it still on and LazyBars notes where your bars are. Dominos key bindings carry over.
+- **Minimap extras** (all off until you turn them on):
+  - Three minimap looks, an XP ring, compass letters and a next-stop arrow.
+  - A button box that gathers addon minimap buttons into one: eight skins (one is Sam Kinison), drag it anywhere, lock it, close it automatically.
+  - With a look on, tracking, mail and calendar sit on the rim and can be dragged round it.
+- **LazyPanel info bar** (off until you turn it on): where you are, XP, friends and guild, durability, bags, gold, speed, clock and other addons' data feeds.
+- **Pillbox UF skins:** Liquid capsule, Royal gryphon, Dragonfire, Tavern oak, Frostbound and Arcane.
+- **Ready checks cover the whole frame** with a big tick or cross on Pillbox UF.
+- **Lively 3D portraits** on Pillbox UF: they talk, laugh and nod, roar as a fight starts, cheer when you level and lie down when dead. On to start with.
+
+### Changed
+- **Action bar settings have their own Action bars page** in the options.
+
 ## 0.50.0
 
 A `/reload` is enough after updating.

@@ -8,6 +8,8 @@ This file is distributed under the same licence (CC BY-SA 2.0). The rest of the 
 
 media\icon.tga (the minimap button) is a cropped version of the same photo, under the same licence (CC BY-SA 2.0).
 
+media\mm_box_kinison.tga (the Sam Kinison button box skin) and media\xp_kinison_cap.tga and xp_kinison_spark.tga (the Sam Kinison XP bar skin) are round crops of the same photo with painted rings, under the same licence (CC BY-SA 2.0).
+
 docs/sam-kinison.png (in the repository, used on the README page) is the same photo, cropped and enlarged, under the same licence (CC BY-SA 2.0).
 
 Questie and the libraries

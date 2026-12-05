@@ -74,6 +74,35 @@ F.SPOT_NAMES = { topleft = "Top left", topright = "Top right", center = "Centre"
 local CORNER = { topleft = "TOPLEFT", topright = "TOPRIGHT", bottomleft = "BOTTOMLEFT", bottomright = "BOTTOMRIGHT" }
 
 --------------------------------------------------------------------------------
+-- A ready check covers the whole frame: a wash of colour and a big tick, cross or question mark
+--------------------------------------------------------------------------------
+local WASH = { ready = { 0.1, 0.65, 0.15 }, notready = { 0.8, 0.08, 0.08 }, waiting = { 0.85, 0.65, 0.05 } }
+
+function F.ReadyCover(parent, above)
+    local c = CreateFrame("Frame", nil, parent)
+    c:SetAllPoints()
+    c:SetFrameLevel(parent:GetFrameLevel() + above)
+    c.wash = c:CreateTexture(nil, "BACKGROUND")
+    c.wash:SetAllPoints()
+    c.icon = c:CreateTexture(nil, "OVERLAY")
+    c.icon:SetPoint("CENTER")
+    c:Hide()
+    return c
+end
+
+-- status as the game words it; anything else takes the cover away
+function F.ShowReady(c, status, size)
+    local picture = READY[status or ""]
+    if not picture then c:Hide(); return false end
+    local colour = WASH[status]
+    c.wash:SetColorTexture(colour[1], colour[2], colour[3], 0.55)
+    c.icon:SetTexture(picture)
+    c.icon:SetSize(size, size)
+    c:Show()
+    return true
+end
+
+--------------------------------------------------------------------------------
 -- Building and painting
 --------------------------------------------------------------------------------
 local function Bar(parent)
@@ -158,6 +187,7 @@ function F.MakeFace(parent)
     top:SetAllPoints()
     top:SetFrameLevel(f:GetFrameLevel() + 4)
     f.top = top
+    f.readyCover = F.ReadyCover(f, 6)
 
     -- the whole square washed light red while something is attacking them; under the name and the spots
     f.tint = top:CreateTexture(nil, "BACKGROUND")
@@ -220,6 +250,7 @@ function F.SizeFace(f, db)
     for spot in pairs(CORNER) do f.spot[spot]:SetSize(corner, corner) end
     local middle = math.max(10, math.floor(db.height * 0.4))
     f.spot.center:SetSize(middle, middle)
+    f.readySize = math.max(18, db.height - 4)
     f.missingSize = math.max(8, math.floor(db.height * 0.22))
     for _, t in ipairs(f.missing) do t:SetSize(f.missingSize, f.missingSize) end
 end
@@ -293,8 +324,14 @@ function F.Paint(f, d, db)
     local busy = d.dead or d.offline or F.Status(db.spots.center, d) ~= nil
     PaintMissing(f, db.missingBuffs and not busy and d.missing or nil)
 
+    -- noCover: the options' sample square, which has everything else to show
+    local covered = not db.noCover and F.ShowReady(f.readyCover, d.ready, f.readySize or 32)
+    if db.noCover then f.readyCover:Hide() end
+
     for _, spot in ipairs(F.SPOTS) do
         local v = F.Status(db.spots[spot], d)
+        -- the small tick would only double the big one
+        if covered and db.spots[spot] == "ready" and spot ~= "border" then v = nil end
         if spot == "border" then
             for _, t in ipairs(f.border) do
                 if v then t:SetColorTexture(v.color[1], v.color[2], v.color[3], 1) else t:SetColorTexture(0, 0, 0, 1) end

@@ -47,6 +47,9 @@ local addon = { GetDB = function() return db end, GetRoot = function() return {}
 local ns = { L = function(s) return s end, addon = addon }
 assert(loadfile("ForeverLazy/OptionTips.lua"))("ForeverLazy", ns)
 assert(loadfile("ForeverLazy/CompassExtras.lua"))("ForeverLazy", ns)
+assert(loadfile("ForeverLazy/BarSkins.lua"))("ForeverLazy", ns)
+assert(loadfile("ForeverLazy/BarExtras.lua"))("ForeverLazy", ns)
+assert(loadfile("ForeverLazy/LazyMap.lua"))("ForeverLazy", ns)
 assert(loadfile(dir .. "/Options.lua"))("ForeverLazy", ns)
 addon:OpenOptions()
 local M = addon.OptionsModel
@@ -79,7 +82,7 @@ test("every subheading is on exactly one page, and every listed one exists", fun
     for _, p in ipairs(M.pages) do for _, t in ipairs(p[2]) do assert(not listed[t], "listed twice: " .. t); listed[t] = true end end
     for _, s in ipairs(M.sections) do made[s.title] = true; assert(listed[s.title], "on no page: " .. s.title) end
     for t in pairs(listed) do assert(made[t], "listed but never made: " .. t) end
-    assert(#M.pages == 13)
+    assert(#M.pages == 16)
 end)
 
 test("every control shows on its page, none on top of another", function()
