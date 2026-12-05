@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.52.3
+
+Restart the game after updating: there is a new file.
+
+### Fixed
+- **Stuttering from the quest map:** it was redrawing every pin and quest area every 15 seconds while you moved, once a minute standing still, and again after each kill that counted. Pins are now rebuilt only when something changes them: a quest picked up, dropped or handed in, an objective finished, a level, a new zone or a setting.
+
+### Changed
+- **Kills and loot only update the numbers** in the quest map tooltips.
+
+### New
+- **`/lazy lag`:** shows what Forever Lazy's heavier jobs cost and how many stutters happened while it was busy. If the game still stutters, send that report. `/lazy lag reset` starts counting again.
+
 ## 0.52.2
 
 A `/reload` is enough after updating from 0.52.0 or 0.52.1.

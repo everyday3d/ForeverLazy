@@ -16,6 +16,11 @@ local ADDON, ns = ...
 local L = ns.L
 local addon = ns.addon
 local Print = addon.Print
+-- LazyShaman (the standalone addon) uses this file too: it stays out of the way when Forever Lazy is installed, and its frames
+-- and key binding carry its own name
+if addon.shamanQuiet then return end
+local NAME = addon.shamanNames or "ForeverLazy_"
+local KEY_BINDING = "CLICK " .. NAME .. "DropTotems:LeftButton"
 
 local function DB() return addon.GetDB() end
 local function Opt(key) local d = DB(); return d and d[key] == true end
@@ -277,7 +282,7 @@ end
 local function MenuButton(menu, element, i)
     local b = menu.buttons[i]
     if b then return b end
-    b = Cell("ForeverLazy_TotemMenu" .. menu.index .. "_" .. i, 30, 30, function(self)
+    b = Cell(NAME .. "TotemMenu" .. menu.index .. "_" .. i, 30, 30, function(self)
         if self.totem == "none" then return { L("None"), L("Leave this element out of the set.") } end
         return { self.totem or "", L("Left-click: drop it, and keep it as your pick. Right-click: only pick it.") }
     end, menu)
@@ -291,8 +296,8 @@ local function MenuButton(menu, element, i)
 end
 
 local function MakeMenu(index, element, cell)
-    local ok, menu = pcall(CreateFrame, "Frame", "ForeverLazy_TotemMenu" .. index, cell, "SecureHandlerBaseTemplate")
-    if not ok or not menu then menu = CreateFrame("Frame", "ForeverLazy_TotemMenu" .. index, cell) end
+    local ok, menu = pcall(CreateFrame, "Frame", NAME .. "TotemMenu" .. index, cell, "SecureHandlerBaseTemplate")
+    if not ok or not menu then menu = CreateFrame("Frame", NAME .. "TotemMenu" .. index, cell) end
     menu:SetFrameStrata("HIGH")
     local bg = menu:CreateTexture(nil, "BACKGROUND")
     bg:SetAllPoints(); bg:SetColorTexture(0, 0, 0, 0.85)
@@ -377,7 +382,7 @@ local function FillMenu(menu, pick)
 end
 
 local function Build()
-    local f = CreateFrame("Frame", "ForeverLazy_Shaman", UIParent)
+    local f = CreateFrame("Frame", NAME .. "Shaman", UIParent)
     f:SetSize(176, 60)
     f:SetFrameStrata("MEDIUM")
     f:SetClampedToScreen(true)
@@ -399,8 +404,8 @@ local function Build()
     frame = f
 
     for i, e in ipairs(ELEMENTS) do
-        local made, c = pcall(Cell, "ForeverLazy_Totem" .. i, 40, 40, nil, nil, "SecureActionButtonTemplate,SecureHandlerEnterLeaveTemplate")
-        if made and c then c.secureEnter = true else c = Cell("ForeverLazy_Totem" .. i, 40, 40, nil) end
+        local made, c = pcall(Cell, NAME .. "Totem" .. i, 40, 40, nil, nil, "SecureActionButtonTemplate,SecureHandlerEnterLeaveTemplate")
+        if made and c then c.secureEnter = true else c = Cell(NAME .. "Totem" .. i, 40, 40, nil) end
         c.element = e
         c:HookScript("OnClick", function(self, mouse, down)
             if down or mouse ~= "RightButton" then return end
@@ -425,8 +430,8 @@ local function Build()
     setButton:SetScript("OnEnter", function(self) Tip(self, { L("Totem set"), L("Click to switch between Solo, Dungeon and Healing. Each remembers its own totems.") }) end)
     setButton:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
-    dropButton = Cell("ForeverLazy_TotemSet", 102, 22, function(self)
-        local key = GetBindingKey and GetBindingKey("CLICK ForeverLazy_DropTotems:LeftButton")
+    dropButton = Cell(NAME .. "TotemSet", 102, 22, function(self)
+        local key = GetBindingKey and GetBindingKey(KEY_BINDING)
         return { L("Drop the set"), L("Each click drops the next totem of the set. It starts over after 15 seconds or after a fight."), self.list or "",
             key and (L("Key: ") .. key) or L("To give it a key: game key bindings, AddOns, Forever Lazy.") }
     end)
@@ -434,7 +439,7 @@ local function Build()
     dropButton.bg:SetColorTexture(0.1, 0.35, 0.1, 0.9)
     dropButton.text:SetText(L("Drop the set"))
 
-    recallButton = Cell("ForeverLazy_TotemRecall", 22, 22, function(self)
+    recallButton = Cell(NAME .. "TotemRecall", 22, 22, function(self)
         return { self.spell or L("Recall"), L("Takes your totems back.") }
     end)
     recallButton.icon:ClearAllPoints()
@@ -455,13 +460,13 @@ local function Build()
         end)
         return b
     end
-    imbueButton = BuffButton("ForeverLazy_Imbue", "Weapon buff", IMBUES, "shamImbuePick")
-    shieldButton = BuffButton("ForeverLazy_Shield", "Shield", SHIELDS, "shamShieldPick")
+    imbueButton = BuffButton(NAME .. "Imbue", "Weapon buff", IMBUES, "shamImbuePick")
+    shieldButton = BuffButton(NAME .. "Shield", "Shield", SHIELDS, "shamShieldPick")
 
     ankhText = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 
     for i, unit in ipairs({ "player", "party1", "party2", "party3", "party4" }) do
-        local c = Cell("ForeverLazy_Cure" .. i, 32, 24, function(self)
+        local c = Cell(NAME .. "Cure" .. i, 32, 24, function(self)
             return { (UnitExists(unit) and UnitName(unit)) or L("nobody here"),
                 L("Left-click: Cure Poison. Right-click: Cure Disease. Green = poisoned, brown = diseased.") }
         end)
@@ -642,7 +647,6 @@ end
 
 -- The key for "drop the set": set in the game's own key bindings (AddOns, Forever Lazy). It clicks a button of its own, which
 -- is never seen, so the key works with the totem bar switched off too. It drops from the same set the panel shows.
-local KEY_BINDING = "CLICK ForeverLazy_DropTotems:LeftButton"
 _G["BINDING_NAME_" .. KEY_BINDING] = "Shaman: drop the totem set (one totem a press)"
 local keyButton
 
@@ -750,7 +754,7 @@ end
 -- between fights only
 local function KeyButton()
     if not keyButton then
-        keyButton = CreateFrame("Button", "ForeverLazy_DropTotems", UIParent, "SecureActionButtonTemplate")
+        keyButton = CreateFrame("Button", NAME .. "DropTotems", UIParent, "SecureActionButtonTemplate")
         keyButton:RegisterForClicks("AnyUp", "AnyDown")
         keyButton:SetAttribute("useOnKeyDown", false)
     end

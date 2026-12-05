@@ -280,6 +280,10 @@ end
 -- What is new
 --------------------------------------------------------------------------------
 local NEW = {
+    { "0.52.3", {
+        "STUTTERING: the quest map now rebuilds its pins only when your quests really change, not on a timer or on every kill.",
+        "/lazy lag shows what costs time, if you still get stutters. Restart the game after updating.",
+    } },
     { "0.52.2", {
         "LAZYBARS: fixed a flood of action bar errors in combat.",
         "CHAT: text size now goes up to 40 (Options > Chat window).",

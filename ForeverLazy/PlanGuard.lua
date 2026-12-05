@@ -501,11 +501,11 @@ tick:SetScript("OnUpdate", function(_, dt)
     tickAcc = tickAcc + dt
     if tickAcc < 5 then return end
     tickAcc = 0
-    pcall(StuckCheck)
+    if addon.Timed then pcall(addon.Timed, "plan check", StuckCheck) else pcall(StuckCheck) end
     if GetTime() - lastAudit > 30 then
         lastAudit = GetTime()
-        pcall(Audit)
-        pcall(RealityCheck)
+        if addon.Timed then pcall(addon.Timed, "plan check", Audit) else pcall(Audit) end
+        if addon.Timed then pcall(addon.Timed, "plan check", RealityCheck) else pcall(RealityCheck) end
     end
 end)
 

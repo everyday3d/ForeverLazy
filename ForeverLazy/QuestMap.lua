@@ -22,6 +22,11 @@ local hbd = api and api.hbd
 local OWNER = { name = "ForeverLazyQuestMap" }          -- its own owner, so the route pins refreshing never wipe these
 
 local function DB() return addon.GetDB() end
+-- timed for /lazy lag (Perf.lua)
+local function Timed(what, fn, ...)
+    if addon.Timed then return addon.Timed(what, fn, ...) end
+    return fn(...)
+end
 local function Wants(kind)
     local db = DB()
     if not db or db.questMap == false then return false end
@@ -899,8 +904,26 @@ local function AddArea(areas, list, s, title, lines)
     end
 end
 
+local objectiveShown = {}       -- the progress lines in the tooltips: { quest, index, ref, line }
+
+-- what about my quests can change the pins: which ones I have, which are finished, and which objectives are done. The
+-- numbers are left out, so one more kill changes nothing
+local function QuestState()
+    local parts = {}
+    for _, q in ipairs(MyQuests()) do
+        local done = C_QuestLog.IsComplete and select(2, pcall(C_QuestLog.IsComplete, q.questID))
+        parts[#parts + 1] = q.questID .. (done == true and "!" or "")
+        local ok, objs = pcall(C_QuestLog.GetQuestObjectives, q.questID)
+        for _, o in ipairs(ok and type(objs) == "table" and objs or {}) do
+            parts[#parts + 1] = (o.finished and "x" or "-") .. ((o.text or ""):gsub("%d+", ""))
+        end
+    end
+    return table.concat(parts, ";")
+end
+
 local function Build()
     local cells, order = {}, {}
+    objectiveShown = {}
     local areas, areaList = {}, {}
     local db = DB()
     local mapNow = hbd and hbd:GetPlayerZone()
@@ -948,7 +971,10 @@ local function Build()
                             if ql and ql > 0 then lines[#lines + 1] = "Quest level " .. ql end
                             local ml = MobLevelText(ref)
                             if ml then lines[#lines + 1] = ml end
-                            for _, l in ipairs(ObjectiveLines(ref, o)) do lines[#lines + 1] = l end
+                            for at, l in ipairs(ObjectiveLines(ref, o)) do
+                                lines[#lines + 1] = l
+                                if at == 1 then objectiveShown[#objectiveShown + 1] = { quest = q.questID, index = i, ref = ref, line = l } end
+                            end
                             local ground = { unpack(lines) }
                             ground[#ground + 1] = "On the ground: click it"
                             WalkersOf(walkers, ref, tostring(q.title))
@@ -1057,15 +1083,95 @@ addon.QuestMapBudget = Budget                                                -- 
 local lastSig = ""
 local LiftAfterDraw
 local drawnAt                   -- where I stood, and when, the last time the pins were drawn
+local drawnState                -- my quests as they were when the pins were last gathered
+local lastOrder                 -- the pins of the last drawing, for refreshing the minimap's as I move
+local drawnWords = {}           -- the tooltip words on screen, by pin and by area, so they can change without a redraw
+
+local function CellKey(c) return "c" .. c.kind .. ":" .. c.uiMapId .. ":" .. c.zx .. ":" .. c.zy end
+local function AreaKey(a) return "a" .. a.uiMapId .. "\1" .. a.title end
+
+-- put new words into the tables the pins and areas already hold ("Fang: 3/10" becomes "Fang: 4/10"): nothing moves
+local function Reword(order, areaList)
+    local function Into(old, new)
+        if not old or old == new then return end
+        for i = 1, math.max(#old, #new) do old[i] = new[i] end
+    end
+    for _, c in ipairs(order) do Into(drawnWords[CellKey(c)], c.info) end
+    for _, a in ipairs(areaList) do Into(drawnWords[AreaKey(a)], a.info) end
+end
+
+-- one more kill or item: only the count in the tooltips changes
+local function Progress()
+    local seen = {}
+    for _, rec in ipairs(objectiveShown) do
+        if seen[rec.quest] == nil then
+            local ok, objs = pcall(C_QuestLog.GetQuestObjectives, rec.quest)
+            seen[rec.quest] = ok and type(objs) == "table" and objs or false
+        end
+        local o = seen[rec.quest] and seen[rec.quest][rec.index]
+        local line = o and ObjectiveLines(rec.ref, o)[1]
+        if line and line ~= rec.line then
+            for _, info in pairs(drawnWords) do
+                for i = 1, #info do if info[i] == rec.line then info[i] = line end end
+            end
+            rec.line = line
+        end
+    end
+end
+
+local function PlayerSpot()
+    local px, py, pinst
+    if hbd then px, py, pinst = hbd:GetPlayerWorldPosition() end
+    return px, py, pinst
+end
+
+local function ByDistance(order, px, py, pinst)
+    local list = {}
+    for _, c in ipairs(order) do
+        local d = (px and c.instance == pinst) and ((c.x - px) ^ 2 + (c.y - py) ^ 2) or 1e18
+        list[#list + 1] = { c = c, d = d }
+    end
+    table.sort(list, function(a, b) return a.d < b.d end)
+    return list
+end
+
+-- the minimap shows what is around me, so there the nearest ones are the right ones
+local function MiniPins(byDistance)
+    local db = DB() or {}
+    local scale = math.max(0.5, math.min(2, tonumber(db.questMapScale) or 1))
+    for i = 1, math.min(#byDistance, MAX_MINI) do
+        local e = byDistance[i]
+        local c = e.c
+        if e.d < 1e18 and e.d < 1500 ^ 2 then
+            local f = Frame(miniFrames, i, SIZE_MINI.other)
+            Style(f, c.kind, c.flavor); f.info = drawnWords[CellKey(c)] or c.info; f.cell = c
+            local msz = (SIZE_MINI[c.kind] or SIZE_MINI.other) * scale
+            f:SetSize(msz, msz)
+            pcall(hbdp.AddMinimapIconMap, hbdp, OWNER, f, c.uiMapId, c.zx, c.zy, false, false)
+        end
+    end
+end
+
+-- I have moved on: only the minimap's pins change. Drawing the world map again for that made the game skip
+local function MoveMini()
+    if not (hbdp and lastOrder) then return end
+    pcall(hbdp.RemoveAllMinimapIcons, hbdp, OWNER)
+    for _, f in ipairs(miniFrames) do f:Hide() end
+    local px, py, pinst = PlayerSpot()
+    if drawnAt then drawnAt.x, drawnAt.y, drawnAt.inst = px, py, pinst end
+    MiniPins(ByDistance(lastOrder, px, py, pinst))
+end
+
 local function Draw(force)
     if not hbdp then return end
     local db = DB() or {}
     if db.mapMarksHidden then                  -- the button on the world map: out of sight until I press it again
-        lastSig = ""
+        lastSig, lastOrder = "", nil
         Clear()
         return
     end
-    local ok, order, areaList, walkers = pcall(Build)
+    drawnState = QuestState()
+    local ok, order, areaList, walkers = pcall(Timed, "quest map: gathering", Build)
     if not ok then order, areaList, walkers = {}, {}, nil end
     if not Wants("areas") then areaList = {} end
     if Blizzard() then
@@ -1075,27 +1181,30 @@ local function Draw(force)
         for _, c in ipairs(order) do if c.kind ~= "object" then kept[#kept + 1] = c end end
         order = kept
     end
-    -- same pins as last time: leave them
-    local sigParts = { #order, Blizzard() and "game" or "mine" }
+    -- same pins and areas as last time: leave them, and only bring the words up to date
+    local mine = hbd and hbd:GetPlayerZone()
+    local looking = WorldMapFrame and WorldMapFrame:IsShown() and WorldMapFrame.GetMapID and WorldMapFrame:GetMapID()
+    local sigParts = { #order, Blizzard() and "game" or "mine", tostring(mine), tostring(looking or mine) }
     for i = 1, math.min(#order, 40) do sigParts[#sigParts + 1] = order[i].kind .. (order[i].flavor or "") .. order[i].uiMapId .. math.floor(order[i].zx * 1000) end
-    for _, a in ipairs(areaList) do sigParts[#sigParts + 1] = a.uiMapId .. ":" .. #a.points .. table.concat(a.info, "/") end
+    for _, a in ipairs(areaList) do sigParts[#sigParts + 1] = a.uiMapId .. ":" .. #a.points .. a.title end
     for i = 1, math.min(#(walkers or {}), 40) do sigParts[#sigParts + 1] = "w" .. walkers[i].id end
     local sig = table.concat(sigParts, ",")
-    if sig == lastSig and not force then return end
+    if sig == lastSig and not force then
+        Reword(order, areaList)
+        if drawnAt then drawnAt.time = GetTime and GetTime() or 0 end
+        return
+    end
     lastSig = sig
 
     Clear()
-    local px, py, pinst; if hbd then px, py, pinst = hbd:GetPlayerWorldPosition() end
+    drawnWords = {}
+    for _, c in ipairs(order) do drawnWords[CellKey(c)] = c.info end
+    for _, a in ipairs(areaList) do drawnWords[AreaKey(a)] = a.info end
+    lastOrder = order
+    local px, py, pinst = PlayerSpot()
     drawnAt = { x = px, y = py, inst = pinst, time = GetTime and GetTime() or 0 }
-    -- nearest first for the minimap
-    local byDistance = {}
-    for _, c in ipairs(order) do
-        local d = (px and c.instance == pinst) and ((c.x - px) ^ 2 + (c.y - py) ^ 2) or 1e18
-        byDistance[#byDistance + 1] = { c = c, d = d }
-    end
-    table.sort(byDistance, function(a, b) return a.d < b.d end)
+    local byDistance = ByDistance(order, px, py, pinst)                  -- nearest first
     local here = {}
-    local mine = hbd and hbd:GetPlayerZone()
     if mine then here[mine] = true end
     local viewed = WorldMapFrame and WorldMapFrame:IsShown() and WorldMapFrame.GetMapID and WorldMapFrame:GetMapID()
     if viewed then here[viewed] = true end
@@ -1208,18 +1317,7 @@ local function Draw(force)
         f:SetSize(sz, sz)
         pcall(hbdp.AddWorldMapIconMap, hbdp, OWNER, f, c.uiMapId, c.zx, c.zy, _G.HBD_PINS_WORLDMAP_SHOW_CONTINENT or 2)
     end
-    -- the minimap shows what is around me, so there the nearest ones are the right ones
-    for i = 1, math.min(#byDistance, MAX_MINI) do
-        local e = byDistance[i]
-        local c = e.c
-        if e.d < 1e18 and e.d < 1500 ^ 2 then
-            local f = Frame(miniFrames, i, SIZE_MINI.other)
-            Style(f, c.kind, c.flavor); f.info = c.info; f.cell = c
-            local msz = (SIZE_MINI[c.kind] or SIZE_MINI.other) * scale
-            f:SetSize(msz, msz)
-            pcall(hbdp.AddMinimapIconMap, hbdp, OWNER, f, c.uiMapId, c.zx, c.zy, false, false)
-        end
-    end
+    MiniPins(byDistance)
     if LiftAfterDraw then LiftAfterDraw() end
 end
 
@@ -1380,7 +1478,7 @@ do
         since = since + (dt or 0)
         if since < 0.1 then return end
         since = 0
-        pcall(DrawMiniOutlines)
+        pcall(Timed, "quest map: minimap areas", DrawMiniOutlines)
     end)
 end
 
@@ -1487,7 +1585,18 @@ local pending
 local function Later(delay, force)
     if pending or not C_Timer then return end
     pending = true
-    C_Timer.After(delay or 2, function() pending = false; pcall(Draw, force) end)
+    C_Timer.After(delay or 2, function() pending = false; pcall(Timed, "quest map: draw", Draw, force) end)
+end
+
+-- the quest log changes with every kill: the pins are only gathered again when something that moves them has changed
+local checking
+local function QuestLogChanged()
+    if checking or not C_Timer then return end
+    checking = true
+    C_Timer.After(0.5, function()
+        checking = false
+        if QuestState() ~= drawnState then Later(1.5) else pcall(Timed, "quest map: progress", Progress) end
+    end)
 end
 
 local ev = CreateFrame("Frame")
@@ -1499,26 +1608,40 @@ ev:SetScript("OnEvent", function(_, event)
         -- graphics presets and other addons change the game's setting: set it again, once they have had their turn
         if C_Timer then C_Timer.After(3, function() pcall(addon.QuestMapBlizzardApply) end) end
         Later(6, true)
+    elseif event == "QUEST_LOG_UPDATE" then QuestLogChanged()
     else Later(2) end
 end)
--- the minimap shows the pins nearest to me: refresh them now and then as I move. Drawing everything again is the heaviest
--- thing here, so standing about or fighting in one place does not do it (only once a minute, to be safe)
-local MOVED, STALE = 75, 60             -- yards, seconds
-local function NeedsRedraw()
-    if not drawnAt or (GetTime and GetTime() or 0) - drawnAt.time >= STALE then return true end
-    if not hbd then return true end
-    local x, y, inst = hbd:GetPlayerWorldPosition()
-    if not (x and drawnAt.x) or inst ~= drawnAt.inst then return true end
+-- the minimap shows the pins nearest to me: swap them as I move. Nothing is gathered or drawn again on a timer; the one
+-- exception is once, when the quest data has finished loading after I log in
+local MOVED = 75                        -- yards
+local function Moved()
+    if not drawnAt then return false end
+    local x, y, inst = PlayerSpot()
+    if not x then return false end
+    if not drawnAt.x or inst ~= drawnAt.inst then return true end
     return (x - drawnAt.x) ^ 2 + (y - drawnAt.y) ^ 2 >= MOVED ^ 2
 end
-local acc = 0
+-- quests I have said to skip lose their pin: counted, so that is noticed without a quest event
+local function Skips()
+    local n = 0
+    for _ in pairs((DB() or {}).planSkip or {}) do n = n + 1 end
+    return n
+end
+local acc, loaded, skipped = 0, false, nil
 ev:SetScript("OnUpdate", function(_, dt)
     acc = acc + dt
     if acc < 15 then return end
     acc = 0
-    if hbdp and DB() and DB().questMap ~= false and NeedsRedraw() then Later(0, true) end
+    if not (hbdp and DB() and DB().questMap ~= false and not DB().mapMarksHidden) then return end
+    local skips = Skips()
+    if skipped and skips ~= skipped then Later(0) end
+    skipped = skips
+    if not loaded then
+        local done = true
+        if addon.QuestIndex then done = select(2, addon.QuestIndex()) end
+        if done then loaded = true; Later(0) end
+    elseif Moved() then pcall(Timed, "quest map: minimap pins", MoveMini) end
 end)
-
 -- Who sits on top: outlines lowest, then ground dots, and the ! and ? above everything of ours, our route and waypoint
 -- markers too, so they are never covered. OpenMap also draws its map art over the canvas and lifts only the pins it knows
 -- by name, so everything of ours goes above that art
@@ -1575,7 +1698,7 @@ local function Refit()
 end
 -- the map moves to another zone or continent while it is open: show that place's quest givers too
 if WorldMapFrame and hooksecurefunc and WorldMapFrame.OnMapChanged then
-    pcall(hooksecurefunc, WorldMapFrame, "OnMapChanged", function() if WorldMapFrame:IsShown() then lastSig = ""; Later(0.4, true) end end)
+    pcall(hooksecurefunc, WorldMapFrame, "OnMapChanged", function() if WorldMapFrame:IsShown() then Later(0.4) end end)
 end
 
 LiftAfterDraw = function()
@@ -1584,7 +1707,7 @@ LiftAfterDraw = function()
     if C_Timer and C_Timer.After then C_Timer.After(0.5, Refit) end
 end
 if WorldMapFrame and WorldMapFrame.HookScript then
-    pcall(WorldMapFrame.HookScript, WorldMapFrame, "OnShow", function() lastSig = ""; Later(0.2, true); Refit(); if C_Timer then C_Timer.After(0.3, Refit) end end)
+    pcall(WorldMapFrame.HookScript, WorldMapFrame, "OnShow", function() Later(0.2); Refit(); if C_Timer then C_Timer.After(0.3, Refit) end end)
 end
 -- the map places its pins again as it zooms and pans, which puts our levels back: settle them again while it is open
 if WorldMapFrame and WorldMapFrame.HookScript then

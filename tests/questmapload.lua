@@ -6,10 +6,10 @@ GetTime = function() return now end
 local timers = {}
 C_Timer = { After = function(_, fn) timers[#timers + 1] = fn end }
 local function RunTimers() while #timers > 0 do table.remove(timers, 1)() end end
-local onUpdates = {}
+local onUpdates, onEvents = {}, {}
 local function Stub()
     local f = {}
-    f.SetScript = function(_, what, fn) if what == "OnUpdate" then onUpdates[#onUpdates + 1] = fn end end
+    f.SetScript = function(_, what, fn) if what == "OnUpdate" then onUpdates[#onUpdates + 1] = fn end; if what == "OnEvent" then onEvents[#onEvents + 1] = fn end end
     f.CreateTexture = function() return Stub() end
     f.CreateLine = function() return Stub() end
     f.IsShown = function() return true end
@@ -19,10 +19,11 @@ CreateFrame = function() return Stub() end
 UIParent = Stub()
 UnitLevel = function() return 40 end
 
-local pins, draws = {}, 0
+local pins, draws, mini = {}, 0, 0
+local progress = 0
 local hbdp = {
     RemoveAllWorldMapIcons = function() draws = draws + 1; pins = {} end,
-    RemoveAllMinimapIcons = function() end,
+    RemoveAllMinimapIcons = function() mini = mini + 1 end,
     AddWorldMapIconMap = function(_, _, f) pins[#pins + 1] = f end,
     AddMinimapIconMap = function() end,
 }
@@ -34,7 +35,7 @@ C_QuestLog = {
     GetNumQuestLogEntries = function() return 1 end,
     GetInfo = function() return { questID = 1, title = "The Hunt", level = 35 } end,
     IsComplete = function() return false end,
-    GetQuestObjectives = function() return { { text = "Fang: 0/10" } } end,
+    GetQuestObjectives = function() return { { text = "Fang: " .. progress .. "/10" } } end,
 }
 local droppers = {}
 for i = 1, 40 do droppers[i] = 100 + i end
@@ -80,13 +81,36 @@ test("standing still does not draw it all again every 15 seconds", function()
     now = now + 15; at[1] = 40; Tick()
     assert(draws == before, "redrew without moving")
 end)
-test("moving on, or a minute passing, draws it again", function()
-    local before = draws
+test("moving on swaps only the minimap's pins; the world map is not drawn again", function()
+    local before, minis = draws, mini
     at[1] = 200; now = now + 5; Tick()
-    assert(draws == before + 1, "no redraw after moving")
+    assert(mini == minis + 1, "the minimap pins were not refreshed")
+    assert(draws == before, "drew the world map again for a walk")
     now = now + 61; Tick()
-    assert(draws == before + 2, "no redraw after a minute")
+    assert(draws == before, "drew again with nothing changed")
 end)
-
+local function Event(name) for _, fn in ipairs(onEvents) do fn(nil, name) end RunTimers() end
+test("a kill only changes the count in the tooltips: nothing is gathered or drawn again", function()
+    local before, looked = draws, lookups
+    progress = 4
+    Event("QUEST_LOG_UPDATE")
+    assert(draws == before, "drew everything again for one kill")
+    assert(lookups - looked < 30, "gathered it all again: " .. (lookups - looked) .. " lookups")
+    assert(table.concat(pins[1].info, " / "):find("Fang: 4/10", 1, true), table.concat(pins[1].info, " / "))
+end)
+test("standing about never gathers it again", function()
+    now = now + 120; Tick()          -- the once-after-loading look
+    local looked = lookups
+    now = now + 120; Tick()
+    now = now + 120; Tick()
+    assert(lookups == looked, "gathered on a timer")
+end)
+test("finishing the quest does draw it again", function()
+    local before = draws
+    C_QuestLog.IsComplete = function() return true end
+    Event("QUEST_LOG_UPDATE")
+    assert(draws == before + 1, "no redraw on completion: " .. (draws - before))
+    C_QuestLog.IsComplete = function() return false end
+end)
 print(string.format("\n%d passed, %d failed", passed, failed))
 os.exit(failed == 0 and 0 or 1)

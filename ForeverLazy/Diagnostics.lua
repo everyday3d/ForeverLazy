@@ -279,6 +279,7 @@ local COMMANDS = {
         { "/lazy commands", "This list" },
         { "/lazy lfg", "What the group finder gives to addons (for bug reports and filter ideas)" },
         { "/lazy steps, steps reset, steps show|hide, steps on|off", "The pedometer: how far you have walked" },
+        { "/lazy lag, lag reset", "What Forever Lazy's heavier jobs cost, for tracking down stutters" },
         { "/lazy shaman, shaman all, shaman off", "Shaman helpers (off until you turn them on)" },
         { "/lazy paladin, paladin all, paladin off", "Paladin helpers (off until you turn them on)" },
         { "/lazy sealwatch, sealwatch reset", "Paladin: an icon showing the seal you have on and its time left" },

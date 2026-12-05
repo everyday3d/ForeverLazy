@@ -1139,7 +1139,7 @@ tick:SetScript("OnUpdate", function(_, dt)
         acc = 0
         dirty = false
         if dirtyAfterCombat and not (InCombatLockdown and InCombatLockdown()) then dirtyAfterCombat = false end
-        pcall(Layout)
+        if addon.Timed then pcall(addon.Timed, "tracker", Layout) else pcall(Layout) end
     end
 end)
 
