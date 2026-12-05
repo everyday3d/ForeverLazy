@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.52.4
+
+A `/reload` is enough after updating from 0.52.3.
+
+### New
+- **Compass: quests ready to hand in.** Finished quests with a turn-in nearby now show on the compass, along with your next stop.
+
+### Fixed
+- **The plan rebuilds in a new zone again:** a quest you had picked could hold the whole plan where you were, even on another continent.
+- **Steps you have already done are skipped:** the arrow and compass no longer send you back to them, including quests whose steps are nearly worded alike, such as the three pylons in Strange Pylons.
+- **A picked quest's marker moves on** to the next step or the turn-in.
+- **Quest map:** the places still to visit now get pins on quests like Strange Pylons.
+
+### Changed
+- **A picked quest waits for you:** in a zone where it can't be done, the plan is built for where you are, and the quest goes to the front again when you get there. Click it in the tracker to head for it now.
+
 ## 0.52.3
 
 **This update is a performance pass.** Restart the game after updating: there is a new file.

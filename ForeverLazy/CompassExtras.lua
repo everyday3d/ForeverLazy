@@ -52,6 +52,32 @@ function addon.CompassKind(name, quests)
     return nil
 end
 
+-- Finished quests handed in near me get a ? of their own, whatever the plan has next. ready: { { title, spots = { { instance,
+-- x, y }, ... } }, ... }; stop: the next stop, which has its marker already. The nearest first, no more than READY_MOST
+local READY_REACH, READY_MOST, SAME_SPOT = 1500, 5, 30          -- yards, markers, yards
+function addon.CompassReady(ready, px, py, pinst, stop, color)
+    local found = {}
+    for _, q in ipairs(ready) do
+        local best, bd
+        for _, s in ipairs(q.spots) do
+            if s.instance == pinst and s.x then
+                local d = (s.x - px) ^ 2 + (s.y - py) ^ 2
+                if not bd or d < bd then best, bd = s, d end
+            end
+        end
+        local shown = best and stop and stop.instance == pinst and stop.x
+            and (stop.x - best.x) ^ 2 + (stop.y - best.y) ^ 2 < SAME_SPOT ^ 2
+        if best and bd <= READY_REACH ^ 2 and not shown then found[#found + 1] = { d = bd, s = best, title = q.title } end
+    end
+    table.sort(found, function(a, b) return a.d < b.d end)
+    local out = {}
+    for i = 1, math.min(#found, READY_MOST) do
+        local f = found[i]
+        out[i] = { f.s.instance, f.s.x, f.s.y, color, nil, nil, { who = "Ready to hand in", name = "Turn in: " .. f.title, kind = "turnin" } }
+    end
+    return out
+end
+
 -- a stop made for a quest I picked carries only that quest's number: its icon comes from whether the quest is finished
 local function PickedKind(wp)
     local id = wp and wp.focusId

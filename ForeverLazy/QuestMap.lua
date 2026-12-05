@@ -962,7 +962,7 @@ local function Build()
                             local nm = RefName(r)
                             if nm and text:find(nm:lower(), 1, true) then ref = r; break end
                         end
-                        if not ref and #objs == #refs then ref = refs[i] end
+                        if not ref and (#objs == #refs or (#objs == #refs + 1 and data.Field("quests", q.questID, "triggerEnd"))) then ref = refs[i] end    -- (a spot to reach is the log's last line)
                         if ref then
                             -- the tooltip words are the same for every spot, so they are worked out once, not spot by spot:
                             -- the mob levels alone can take dozens of lookups, and a hunting quest has hundreds of spots

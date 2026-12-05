@@ -58,13 +58,13 @@ api.ReadQuestLog = ReadQuestLog
 local BuildGroup
 
 -- the wording of the objectives I have not finished yet (lower case), or nil when the game does not say
-local function UnfinishedTexts(id)
+local function UnfinishedTexts(id, finished)
     if not (C_QuestLog and C_QuestLog.GetQuestObjectives) then return nil end
     local ok, objs = pcall(C_QuestLog.GetQuestObjectives, id)
     if not ok or type(objs) ~= "table" or #objs == 0 then return nil end
     local out = {}
     for _, o in ipairs(objs) do
-        if not o.finished and o.text then out[#out + 1] = o.text:lower() end
+        if (o.finished and true or false) == (finished and true or false) and o.text then out[#out + 1] = o.text:lower() end
     end
     return out
 end
@@ -80,6 +80,59 @@ local function MatchesOpen(open, name)
         end
     end
     return false
+end
+
+-- Of the creatures, objects or items a quest wants, the ones worth going to: those an open objective names. When none of
+-- this kind is named (the step still open is of another kind, or the game words it differently), all of them except the
+-- ones a finished objective names, so a step already done is not pointed at again.
+local function StillToDo(all, nameOf, open, done)
+    local keep = {}
+    for _, id in ipairs(all) do
+        if MatchesOpen(open, nameOf(id)) then keep[#keep + 1] = id end
+    end
+    if #keep > 0 then return keep end
+    for _, id in ipairs(all) do
+        local name = nameOf(id)
+        if not (name and done and #done > 0 and MatchesOpen(done, name)) then keep[#keep + 1] = id end
+    end
+    return keep
+end
+
+-- Which of a quest's places the quest log says are done, when names cannot tell them apart ("Western pylon found",
+-- "Eastern pylon found" and "Temple pylon found" are two objects of one name and a spot to reach). The data lists them
+-- in the log's order: creatures, objects, items, then the spot to reach. Returns done[i] for the i-th of those, or nil
+-- when the counts differ, as then the order says nothing.
+local function DonePlaces(id, obj, te)
+    if not (C_QuestLog and C_QuestLog.GetQuestObjectives) then return nil end
+    local ok, objs = pcall(C_QuestLog.GetQuestObjectives, id)
+    if not ok or type(objs) ~= "table" then return nil end
+    local total = (type(te) == "table" and te[2]) and 1 or 0
+    for kind = 1, 3 do total = total + #((type(obj) == "table" and obj[kind]) or {}) end
+    local done = {}
+    if total == #objs then
+        for i, o in ipairs(objs) do done[i] = o.finished and true or false end
+    end
+    -- the spot to reach is also known by its words
+    local words = type(te) == "table" and type(te[1]) == "string" and te[1]:lower()
+    for _, o in ipairs(objs) do
+        if words and o.finished and o.text and o.text:lower():find(words, 1, true) then done.spot = true end
+    end
+    if total == #objs and type(te) == "table" and te[2] and done[total] then done.spot = true end
+    return done
+end
+
+-- the entries of one kind that share a name with each other, less those done (skip = how many places come before them)
+local function NotDoneByPlace(all, nameOf, done, skip)
+    if not done or #all < 2 then return all end
+    local name = nameOf(all[1])
+    for i = 2, #all do
+        if nameOf(all[i]) ~= name then return all end
+    end
+    local out = {}
+    for i, id in ipairs(all) do
+        if not done[skip + i] then out[#out + 1] = id end
+    end
+    return out
 end
 
 -- Quest colour like the quest log: grey (too low), green, yellow, orange, red (too high)
@@ -159,43 +212,47 @@ function BuildGroup(q)
             local obj = QDB.QueryQuestSingle(q.id, "objectives")
             if type(obj) == "table" then
                 -- only the objectives still open count: a quest that says "talk to A, then B" points at B once A is done
-                local open = UnfinishedTexts(q.id)
-                local function pick(list, nameOf)
-                    local all, keep = {}, {}
-                    for _, c in pairs(list or {}) do
-                        if c[1] then
-                            all[#all + 1] = c[1]
-                            if MatchesOpen(open, nameOf(c[1])) then keep[#keep + 1] = c[1] end
-                        end
+                local open, done = UnfinishedTexts(q.id), UnfinishedTexts(q.id, true)
+                local places = DonePlaces(q.id, obj, QDB.QueryQuestSingle(q.id, "triggerEnd"))
+                local function pick(list, nameOf, kind)
+                    local all = {}
+                    for _, c in ipairs(list or {}) do
+                        if c[1] then all[#all + 1] = c[1] end
                     end
-                    if #keep > 0 then return keep end
-                    return all
+                    local skip = 0
+                    for k = 1, kind - 1 do skip = skip + #(obj[k] or {}) end
+                    return StillToDo(NotDoneByPlace(all, nameOf, places, skip), nameOf, open, done)
                 end
                 -- each spawn remembers which objective it belongs to, so a stop can say what to do there
                 local function tag(n0, name)
                     for i = n0 + 1, #g.spawns do g.spawns[i].src = name end
                 end
-                for _, id in ipairs(pick(obj[1], function(i) return QDB.QueryNPCSingle(i, "name") end)) do
+                for _, id in ipairs(pick(obj[1], function(i) return QDB.QueryNPCSingle(i, "name") end, 1)) do
                     local n0 = #g.spawns
                     api.AddNpcs(g.spawns, { id })
                     tag(n0, QDB.QueryNPCSingle(id, "name"))
                 end
-                for _, id in ipairs(pick(obj[2], function(i) return QDB.QueryObjectSingle(i, "name") end)) do
+                for _, id in ipairs(pick(obj[2], function(i) return QDB.QueryObjectSingle(i, "name") end, 2)) do
                     local n0 = #g.spawns
                     api.AddObjects(g.spawns, { id })
                     tag(n0, QDB.QueryObjectSingle(id, "name"))
                 end
-                for _, id in ipairs(pick(obj[3], function(i) return QDB.QueryItemSingle(i, "name") end)) do
+                for _, id in ipairs(pick(obj[3], function(i) return QDB.QueryItemSingle(i, "name") end, 3)) do
                     local n0 = #g.spawns
                     api.AddItemSources(g.spawns, id)
                     tag(n0, QDB.QueryItemSingle(id, "name"))
                 end
             end
             local te = QDB.QueryQuestSingle(q.id, "triggerEnd")
-            if type(te) == "table" and te[2] then api.AddSpawns(g.spawns, te[2]) end
+            if type(te) == "table" and te[2] then
+                local places = not q.complete and DonePlaces(q.id, QDB.QueryQuestSingle(q.id, "objectives"), te)
+                if not (places and places.spot) then api.AddSpawns(g.spawns, te[2]) end    -- not once I have been there
+            end
             -- where the objective was really done (mine and other players', from the Hive): when it is well known it
             -- replaces Questie's spawn points, which were made for the original game; a few sightings are added to them
-            if addon.HiveQuestSpots and DB().hiveSpots ~= false then
+            -- (they are kept for the whole quest, so once a step of it is done they could send me back to that step)
+            local stepDone = not q.complete and UnfinishedTexts(q.id, true)
+            if addon.HiveQuestSpots and DB().hiveSpots ~= false and not (stepDone and #stepDone > 0) then
                 local ok, spots, total = pcall(addon.HiveQuestSpots, q.id)
                 if ok and spots and #spots > 0 then
                     -- the learned places only take over when I am near enough to them to be doing the quest there;
@@ -332,6 +389,29 @@ function addon.CompassTarget()
     return nil
 end
 
+-- the finished quests in my log and where each is handed in; looked up again every couple of seconds, the places once
+local readyList, readyAt, readySpots = {}, -10, {}
+local function ReadyQuests()
+    if GetTime() - readyAt < 2 then return readyList end
+    readyAt, readyList = GetTime(), {}
+    for _, q in ipairs(ReadQuestLog()) do
+        if q.complete then
+            local spots = readySpots[q.id]
+            if not spots then
+                spots = {}
+                local by = ns.data and ns.data.Field("quests", q.id, "finishedBy")
+                if type(by) == "table" then
+                    pcall(api.AddNpcs, spots, by[1])
+                    pcall(api.AddObjects, spots, by[2])
+                end
+                if #spots > 0 then readySpots[q.id] = spots end
+            end
+            if #spots > 0 then readyList[#readyList + 1] = { title = q.title, spots = spots } end
+        end
+    end
+    return readyList
+end
+
 local function CompassSources()
     local db = DB()
     local out = {}
@@ -355,6 +435,10 @@ local function CompassSources()
     if wp then
         out[#out + 1] = { wp.instance, wp.x, wp.y, db.colorWaypoint, nil, nil,
             { who = "Next stop", name = wp.name or wp.label, wp = wp, kind = wp.handInQuest and "turnin" or nil } }
+    end
+    local px, py, pinst = hbd:GetPlayerWorldPosition()
+    if px and addon.CompassReady then
+        for _, s in ipairs(addon.CompassReady(ReadyQuests(), px, py, pinst, wp, db.colorWaypoint)) do out[#out + 1] = s end
     end
     if db.ownQuests and mine.chosen then
         out[#out + 1] = { mine.chosen.spawn.instance, mine.chosen.spawn.x, mine.chosen.spawn.y, db.colorMine, nil, nil,
@@ -1916,6 +2000,16 @@ local function ReplanForZone()
             if addon.PlanLog then addon.PlanLog("plan", "the spot set by a map click was in another zone, so it was dropped") end
         end
     end
+    -- a quest I picked (not on a flight): in another zone than the pick and the quest, it must not hold the plan where it was
+    local left
+    if addon.LeavePick and not (UnitOnTaxi and UnitOnTaxi("player")) and not (UnitIsGhost and UnitIsGhost("player")) then
+        left = addon.LeavePick(wps, hbd:GetPlayerZone(), inst)
+        if left then
+            addon:RefreshPins()
+            if addon.PlanLog then addon.PlanLog("plan", tostring(left.name) .. " (picked) is in another zone, so it waits until I am there") end
+            Print(string.format(L("%s is in another zone, so it waits until you are there. Click it in the tracker to go now."), tostring(left.name)))
+        end
+    end
     local planInst = lastPlanInst or (wps and wps[1] and wps[1].label and wps[1].instance)    -- after a reload: the first stop says
     local newContinent = planInst and inst and inst ~= planInst
     if not newContinent and (db.planZoneOnly == false or lastPlanAll) then return end
@@ -1923,9 +2017,10 @@ local function ReplanForZone()
     if UnitOnTaxi and UnitOnTaxi("player") then return end              -- the landing will trigger this again
     if UnitIsGhost and UnitIsGhost("player") then return end
     local zone = hbd:GetPlayerZone()
-    if not zone or (zone == lastPlanZone and not newContinent) then return end
+    if not zone or (zone == lastPlanZone and not newContinent and not left) then return end
     addon.planWhy = "you entered a new zone or continent"
     addon:PlanRoute(false, true)
+    if addon.PickBack then addon.PickBack(zone) end
     local now = db.waypoints
     if newContinent and inst then
         -- stops left over from the other continent cannot be walked to: take them out of the plan
@@ -2022,6 +2117,14 @@ local function QuestChanged()
         if now[id] == nil then changed = true end                 -- handed in or dropped
     end
     local wps = db.waypoints
+    -- the stop made for a picked quest is a fixed place: after a step (or all of it) is done, find the next place
+    local pin = changed and wps and wps[1]
+    if pin and pin.focusId and not pin.quests and addon.RepinFocus then
+        local id = pin.focusId
+        if now[id] ~= nil and (now[id] ~= (old[id] and true or false) or (oldProgress and progress[id] ~= oldProgress[id])) then
+            addon.RepinFocus(id)
+        end
+    end
     if not changed or db.planAuto == false or not (wps and wps[1] and wps[1].label) then return end
     addon.planWhy = "quest progress: a quest was finished, handed in or an objective done"
     addon:PlanRoute(lastPlanAll and true or false, true)
@@ -2567,6 +2670,7 @@ end
 do
     local X = ns.extras
     X.mine = mine
+    X.StillToDo, X.DonePlaces, X.NotDoneByPlace = StillToDo, DonePlaces, NotDoneByPlace
     X.MatchesOpen, X.ApplyFocus, X.Dist, X.RenumberPlan, X.ScrubQuest, X.UnfinishedTexts = MatchesOpen, ApplyFocus, Dist, RenumberPlan, ScrubQuest, UnfinishedTexts
     X.LastPlanAll = function() return lastPlanAll end
 end

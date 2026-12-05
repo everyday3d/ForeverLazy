@@ -280,6 +280,10 @@ end
 -- What is new
 --------------------------------------------------------------------------------
 local NEW = {
+    { "0.52.4", {
+        "COMPASS: finished quests with a turn-in nearby now show on it.",
+        "FIXED: the plan rebuilds in a new zone, and the arrow and compass skip steps you have already done.",
+    } },
     { "0.52.3", {
         "PERFORMANCE PASS, less stuttering: the quest map now rebuilds its pins only when your quests really change, not on a timer or on every kill.",
         "/lazy lag shows what costs time, if you still get stutters. Restart the game after updating.",

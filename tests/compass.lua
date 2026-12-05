@@ -172,5 +172,15 @@ test("as a ghost the compass stays up and shows my body, with its distance", fun
     assert(tip.lines[1] == "Your corpse" and tip.lines[2] == "Your body  -  200 yd", table.concat(tip.lines, " | "))
     UnitIsGhost = nil
 end)
+test("finished quests near me get a ? each, nearest first, without doubling the next stop", function()
+    local function Q(title, x, inst) return { title = title, spots = { { instance = inst or 1, x = x, y = 0 }, { instance = 1, x = x + 5000, y = 0 } } } end
+    local out = addon.CompassReady({ Q("Far", 900), Q("Near", 40), Q("Other side", 10, 2), Q("Too far", 2000), Q("On the plan", 300) },
+        0, 0, 1, { instance = 1, x = 310, y = 0 }, { 1, 1, 0 })
+    assert(#out == 2, #out)
+    assert(out[1][7].name == "Turn in: Near" and out[1][7].kind == "turnin" and out[2][2] == 900)
+    local many = {}
+    for i = 1, 9 do many[i] = Q("q" .. i, i * 100) end
+    assert(#addon.CompassReady(many, 0, 0, 1, nil, {}) == 5)
+end)
 print(string.format("\n%d passed, %d failed", passed, failed))
 os.exit(failed == 0 and 0 or 1)

@@ -47,5 +47,33 @@ test("a quest with no known place says so", function()
     assert(told and #db.waypoints == 1)
 end)
 
+test("a picked quest holds where I picked it and where it is, and is let go anywhere else", function()
+    local zone = 10
+    ns.api.hbd.GetPlayerZone = function() return zone end
+    db.waypoints = {}
+    spawns = { { id = 9, spawns = { { uiMapId = 2, x = 20, y = 0, zx = 0.2, zy = 0.2, instance = 1 } } } }
+    addon:FocusQuest(9, "Bears")
+    assert(addon.LeavePick(db.waypoints, 10, 1) == nil, "still where I picked it")
+    assert(addon.LeavePick(db.waypoints, 2, 1) == nil, "where the quest is")
+    assert(addon.LeavePick(db.waypoints, 30, 0).name == "Bears" and #db.waypoints == 0)
+    assert(db.planFocus.id == 9, "the pick is remembered")
+    assert(not addon.PickBack(30) and #db.waypoints == 0)
+    assert(addon.PickBack(2) and db.waypoints[1].focusId == 9)
+end)
+test("a stop saved by an older version is let go too, and other stops are left alone", function()
+    db.waypoints = { { name = "A Taste of Home", focusId = 96609, uiMapId = 1447, instance = 1 }, { label = "Pick up: x", quests = {} }, { name = "mine" } }
+    assert(addon.LeavePick(db.waypoints, 1453, 0).focusId == 96609 and #db.waypoints == 2)
+    assert(addon.LeavePick(db.waypoints, 1453, 0) == nil)
+end)
+
+test("after a step is done the picked quest's stop moves to the next place", function()
+    db.waypoints = {}
+    spawns = { { id = 9, spawns = { { uiMapId = 2, x = 20, y = 0, zx = 0.2, zy = 0.2, instance = 1 } } } }
+    addon:FocusQuest(9, "Bears")
+    spawns = { { id = 9, spawns = { { uiMapId = 2, x = 90, y = 0, zx = 0.9, zy = 0.9, instance = 1 } } } }
+    addon.RepinFocus(9)
+    assert(#db.waypoints == 1 and db.waypoints[1].zx == 0.9 and db.waypoints[1].focusId == 9)
+end)
+
 print(string.format("\n%d passed, %d failed", passed, failed))
 os.exit(failed == 0 and 0 or 1)

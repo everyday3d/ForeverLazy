@@ -149,9 +149,54 @@ local function PinFocus(db, id, title)
         return
     end
     addon:AddWaypointZone(best.uiMapId, best.zx, best.zy, tostring(title))
-    if wps[1] and not wps[1].quests then wps[1].focusId = id; wps[1].area = best.area end
+    if wps[1] and not wps[1].quests then
+        wps[1].focusId = id; wps[1].area = best.area
+        wps[1].setZone, wps[1].setInst = hbd.GetPlayerZone and hbd:GetPlayerZone() or nil, pinst    -- where I picked it
+    end
 end
 addon.PinFocus = PinFocus
+
+-- a step of the picked quest was done: its stop goes to where the next step (or the hand-in) is
+function addon.RepinFocus(id)
+    local db = DB()
+    local wps = db.waypoints
+    local old = wps and wps[1]
+    if not (old and old.focusId == id) then return end
+    table.remove(wps, 1)
+    PinFocus(db, id, old.name)
+    if not (db.waypoints[1] and db.waypoints[1].focusId == id) then addon:RefreshPins() end
+end
+
+-- The stop made for a picked quest only holds where I picked it, or where the quest is. Once I am in some other zone it is
+-- taken out (the pick itself is remembered), so the plan can be built for where I am instead of sending me across the world.
+function addon.LeavePick(wps, zone, inst)
+    if not zone then return end
+    for i = #(wps or {}), 1, -1 do
+        local w = wps[i]
+        if w.focusId and not w.quests then
+            local there = w.uiMapId == zone
+            local stayed = w.setZone == zone and w.setInst == inst
+            if not there and not stayed then
+                table.remove(wps, i)
+                return w
+            end
+        end
+    end
+end
+
+-- I am in a zone where the quest I picked can be done: it goes to the front again.
+function addon.PickBack(zone)
+    local db = DB()
+    local f = db.planFocus
+    if not (f and zone and addon.QuestLogSpawns) then return end
+    for _, g in ipairs(addon.QuestLogSpawns() or {}) do
+        if g.id == f.id then
+            for _, s in ipairs(g.spawns or {}) do
+                if s.uiMapId == zone then PinFocus(db, f.id, f.label); return true end
+            end
+        end
+    end
+end
 
 -- do this quest next (the plan window and the right-click menu both use it)
 function addon:FocusQuest(id, label)
