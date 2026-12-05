@@ -101,7 +101,8 @@ local function Repaint()
     pcall(frame.ForEachFrame, frame, function(button)
         if On() then
             pcall(Update, button)
-        else
+        elseif button.icon and states[button.icon] then
+            states[button.icon] = nil
             if button.icon then button.icon:SetVertexColor(1, 1, 1, 1); button.icon:SetDesaturated(false) end
             if button.HotKey then button.HotKey:SetVertexColor(1, 1, 1) end
             if button.UpdateUsable then pcall(button.UpdateUsable, button) end     -- the game paints it its own way again

@@ -67,7 +67,10 @@ local function log(i) return made["ForeverLazyChatLog" .. i] end
 local function label(i) return made["ForeverLazyChatTab" .. i].label.text end
 
 test("off to start with, the game's chat untouched", function()
+    db.chatFont = 18
     login()
+    assert(db.chatTextSize == 18 and db.chatFont == nil, "an old size moves to its own name")
+    db.chatTextSize = nil
     assert(not addon.ChatRunning() and not made.ForeverLazyChat and ChatFrame1.alpha == 1 and #hooks == 0)
 end)
 
@@ -151,9 +154,9 @@ test("the whole window scales, staying put", function()
 end)
 
 test("text size and background follow the settings", function()
-    db.chatFont, db.chatAlpha = 16, 0.5
+    db.chatTextSize, db.chatAlpha = 28, 0.5
     addon.ChatRefresh()
-    assert(log(1).size == 16 and made.ForeverLazyChat.plate.alpha == 0.5)
+    assert(log(1).size == 28 and made.ForeverLazyChat.plate.alpha == 0.5)
 end)
 
 test("switching it off asks for a reload", function()

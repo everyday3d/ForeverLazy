@@ -282,7 +282,7 @@ local function Dress()
     local db = DB()
     local alpha = db.chatAlpha or 0.92
     box.plate:SetAlpha(alpha)
-    local size = db.chatFont or 13
+    local size = db.chatTextSize or 13
     for _, tab in pairs(tabs) do
         local path, _, flags
         if tab.log.GetFont then path, _, flags = tab.log:GetFont() end
@@ -383,8 +383,16 @@ local function Rival()
     end
 end
 
+-- the text size once shared a name with the choice of font (1 to 5): a size left there is moved to its own
+local function OwnSize(db)
+    if type(db.chatFont) == "number" and db.chatFont >= 10 then
+        db.chatTextSize, db.chatFont = db.chatTextSize or db.chatFont, nil
+    end
+end
+
 local function Start()
     local db = DB()
+    if db then OwnSize(db) end
     local chat = _G.ChatFrame1
     if running or not (db and db.chat and chat and hooksecurefunc) then return end
     local other = Rival()

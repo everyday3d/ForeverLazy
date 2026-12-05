@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.52.2
+
+A `/reload` is enough after updating from 0.52.0 or 0.52.1.
+
+### Fixed
+- **Action bar errors with LazyBars:** LazyBars buttons no longer join the game's own button updates, which was setting off a flood of errors in combat. LazyBars now draws its buttons itself.
+- **Chat text and chat font no longer share a setting:** LazyChat's text size and the Font button for the game's chat now keep their own choices. If your font choice was reset, pick it again.
+
+### Changed
+- **Bigger chat text:** "Chat text size" (Options > Chat window) now goes up to 40.
+
 ## 0.52.1
 
 A `/reload` is enough after updating from 0.52.0.

@@ -37,7 +37,7 @@ local events
 CreateFrame = function(_, name, parent, template)
     if name and parent and name:find("^%$parent") then name = parent.name .. name:sub(8) end
     local f = Thing(name, parent)
-    if template == "StanceButtonTemplate" or template == "ActionBarButtonTemplate" then f.icon, f.IconMask = Thing(), Thing() end
+    if template == "StanceButtonTemplate" or template == "ActionButtonTemplate, SecureActionButtonTemplate" then f.icon, f.IconMask = Thing(), Thing() end
     if name then made[name] = f end
     if not events and not name and template == nil and made.extrasEvents then events = f end
     if not name then made.extrasEvents = true end
@@ -86,6 +86,12 @@ load()
 local function fire(e) events.scripts.OnEvent(events, e) end
 
 local passed, failed = 0, 0
+GetActionTexture = function(slot) return "icon" .. slot end
+IsUsableAction = function(slot) return slot == 1, slot == 62 end
+IsActionInRange = function() return true end
+IsCurrentAction = function(slot) return slot == 1 end
+local picked
+PickupAction = function(slot) picked = slot end
 local function test(name, fn)
     local ok, err = pcall(fn)
     if ok then passed = passed + 1 else failed = failed + 1; print("FAIL " .. name .. ": " .. tostring(err)) end
@@ -132,6 +138,25 @@ test("switched on: bars made, game's bar put away, paging and keys set", functio
     assert(made.ForeverLazyBarButton1.alpha == 1 and made.ForeverLazyBarButton2.alpha == 0, "empty slots are see-through")
     assert(drivers[made.ForeverLazyBarpet].visibility:find("pet"))
     assert(made.ForeverLazyStanceButton3 and PetActionButton1.parent == made.ForeverLazyBarpet)
+end)
+
+test("my buttons stay out of the game's own button list, and are drawn by me", function()
+    local one, two = made.ForeverLazyBarButton1, made.ForeverLazyBarButton62
+    assert(one.attrs.type == "action" and one.attrs.useOnKeyDown == false)
+    assert(one.icon.texture == "icon1", "the spell's picture")
+    local shade = {}
+    two.icon.SetVertexColor = function(_, r, g, b) shade[1], shade[2], shade[3] = r, g, b end
+    local checked
+    one.SetChecked = function(_, v) checked = v end
+    events.scripts.OnUpdate(events, 1)
+    assert(shade[1] == 0.4 and shade[3] == 1, "blue without the mana")
+    assert(checked == true, "lit while being cast")
+    one.scripts.hookOnDragStart(one)
+    assert(picked == 1, "can be dragged off")
+    inCombat, picked = true, nil
+    one.scripts.hookOnDragStart(one)
+    inCombat = false
+    assert(picked == nil)
 end)
 
 test("a dragged spell shows the empty slots", function()

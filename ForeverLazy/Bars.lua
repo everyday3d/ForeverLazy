@@ -440,15 +440,168 @@ local function AddSwipe(button)
     button.lazyCooldown = mine
 end
 
+--------------------------------------------------------------------------------
+-- Drawing my action buttons. They are built from the game's button art plus its secure clicking, and deliberately not
+-- from its ActionBarButtonTemplate: that one adds the button to the list the game walks to update its own bars, and one
+-- button of an addon's in that list makes the rest of the walk fail with errors on hidden numbers. So I draw them.
+--------------------------------------------------------------------------------
+local function Secret(v) return issecretvalue and issecretvalue(v) end
+
+-- a yes or no from the game, or nil when it is hidden from addons or the question cannot be asked
+local function Ask(fn, ...)
+    if not fn then return nil end
+    local ok, a, b = pcall(fn, ...)
+    if not ok or Secret(a) then return nil end
+    if Secret(b) then b = nil end
+    return a, b
+end
+
+local function Api(name) return (C_ActionBar and C_ActionBar[name]) or _G[name] end
+
+local function SetCount(b, slot)
+    local text = b.Count
+    if not text then return end
+    if C_ActionBar and C_ActionBar.GetActionDisplayCount then
+        -- the game words it; the answer may be hidden, which a text may still be given
+        if pcall(function() text:SetText(C_ActionBar.GetActionDisplayCount(slot)) end) then return end
+    end
+    if Ask(IsConsumableAction, slot) or Ask(IsStackableAction, slot) then
+        pcall(function() text:SetText(GetActionCount(slot)) end)
+    else
+        text:SetText("")
+    end
+end
+
+local function Glow(b, on)
+    local tex, anim = b.SpellHighlightTexture, b.SpellHighlightAnim
+    if not tex then return end
+    tex:SetShown(on)
+    if anim then
+        if on then anim:Play() else anim:Stop() end
+    end
+end
+
+local function Glowing(slot)
+    if not GetActionInfo then return false end
+    local kind, id, sub = GetActionInfo(slot)
+    if Secret(id) or not (kind == "spell" or (kind == "macro" and sub == "spell")) then return false end
+    local overlayed = (C_SpellActivationOverlay and C_SpellActivationOverlay.IsSpellOverlayed) or IsSpellOverlayed
+    return Ask(overlayed, id) and true or false
+end
+
+-- what is in the slot: picture, count, macro name, worn-item rim, proc glow
+local function Draw(b)
+    local slot = b:GetAttribute("action")
+    if not slot then return end
+    local filled = HasAction and HasAction(slot)
+    if b.icon then
+        local texture
+        if filled and GetActionTexture then texture = GetActionTexture(slot) end
+        if type(texture) ~= "nil" then b.icon:SetTexture(texture); b.icon:Show() else b.icon:Hide() end
+    end
+    if filled then SetCount(b, slot) elseif b.Count then b.Count:SetText("") end
+    if b.Name then
+        local name
+        if filled and GetActionText then name = GetActionText(slot) end
+        if type(name) == "nil" then name = "" end
+        b.Name:SetText(name)
+    end
+    if b.Border then
+        local worn = filled and Ask(Api("IsEquippedAction"), slot)
+        if worn then b.Border:SetVertexColor(0, 1, 0, 0.35) end
+        b.Border:SetShown(worn and true or false)
+    end
+    Glow(b, filled and Glowing(slot) or false)
+end
+
+-- what changes from moment to moment: usable, in range, being cast
+local function Shade(b)
+    local slot = b:GetAttribute("action")
+    if not slot or not (HasAction and HasAction(slot)) then
+        if b.SetChecked then b:SetChecked(false) end
+        return
+    end
+    local usable, noMana = Ask(Api("IsUsableAction"), slot)
+    local far = Ask(Api("IsActionInRange"), slot) == false
+    local r, g, bl, grey = 1, 1, 1, false
+    local tinted = DB().rangeColor == true
+    if far and tinted then r, g, bl, grey = 1, 0.3, 0.1, true
+    elseif usable == false then
+        if noMana then r, g, bl, grey = 0.4, 0.4, 1, tinted else r, g, bl = 0.4, 0.4, 0.4 end
+    end
+    if b.icon then
+        b.icon:SetVertexColor(r, g, bl)
+        if b.icon.SetDesaturated then b.icon:SetDesaturated(grey) end
+    end
+    if b.HotKey then
+        if far then b.HotKey:SetVertexColor(1, 0.2, 0.2) else b.HotKey:SetVertexColor(0.8, 0.8, 0.8) end
+    end
+    if b.SetChecked then
+        local on = Ask(Api("IsCurrentAction"), slot) or Ask(Api("IsAutoRepeatAction"), slot)
+        b:SetChecked(on and true or false)
+    end
+end
+
+local function EachButton(fn)
+    for n = 1, NUM_BARS do
+        local f = bars[n]
+        if f then for _, b in ipairs(f.buttons) do fn(b) end end
+    end
+end
+
+local function DrawAll() EachButton(function(b) Draw(b); Shade(b) end) end
+
+local function Tooltip(self)
+    local slot = self:GetAttribute("action")
+    if not (GameTooltip and slot and HasAction and HasAction(slot)) then return end
+    if GameTooltip_SetDefaultAnchor and GetCVar and GetCVar("UberTooltips") == "1" then
+        GameTooltip_SetDefaultAnchor(GameTooltip, self)
+    else
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    end
+    GameTooltip:SetAction(slot)
+    GameTooltip:Show()
+end
+
+-- picking up and putting down, out of combat only, as the game allows
+local function PickUp(self)
+    if InCombatLockdown() or not PickupAction then return end
+    local locked = GetCVar and GetCVar("lockActionBars") == "1"
+    if locked and not (IsModifiedClick and IsModifiedClick("PICKUPACTION")) then return end
+    PickupAction(self:GetAttribute("action"))
+    Draw(self)
+end
+
+local function PutDown(self)
+    if InCombatLockdown() or not PlaceAction then return end
+    PlaceAction(self:GetAttribute("action"))
+    Draw(self)
+end
+
+local function Wire(b)
+    b:SetAttribute("type", "action")
+    b:SetAttribute("typerelease", "actionrelease")
+    -- the mouse acts on letting go, so that dragging a spell off does not cast it; keys have their own button
+    b:SetAttribute("useOnKeyDown", false)
+    for _, a in ipairs({ "checkselfcast", "checkfocuscast", "checkmouseovercast" }) do b:SetAttribute(a, true) end
+    b:RegisterForClicks("AnyUp")
+    b:RegisterForDrag("LeftButton", "RightButton")
+    b:HookScript("OnDragStart", PickUp)
+    b:SetScript("OnReceiveDrag", PutDown)
+    b:SetScript("PostClick", Shade)
+    b:HookScript("OnEnter", Tooltip)
+    b:HookScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+end
+
 local function MakeActionButton(f, bar, i)    local slot = addon.BarsSlot(bar, i)
-    local b = CreateFrame("CheckButton", "ForeverLazyBarButton" .. slot, f, "ActionBarButtonTemplate")
+    local b = CreateFrame("CheckButton", "ForeverLazyBarButton" .. slot, f, "ActionButtonTemplate, SecureActionButtonTemplate")
     b.slot = slot
     b:SetID(0)
     b:SetAttribute("showgrid", 1)          -- the game never hides it: empty ones are made see-through instead
     b:SetAttribute("index", i)
     b:SetAttribute("action", slot)
     b:EnableMouseWheel(true)
-    b:RegisterForClicks("AnyUp", "AnyDown")
+    Wire(b)
     if bar == 1 then
         b:SetAttribute("_childupdate-page", [[
             self:SetAttribute("action", (message - 1) * 12 + self:GetAttribute("index"))
@@ -456,8 +609,7 @@ local function MakeActionButton(f, bar, i)    local slot = addon.BarsSlot(bar, i
     end
     AddKeyButton(b)
     AddSwipe(b)
-    b:HookScript("OnAttributeChanged", function(self, name) if name == "action" then Fade(self); Swipe(self) end end)
-    if b.UpdateHotkeys and hooksecurefunc then hooksecurefunc(b, "UpdateHotkeys", SetKeyText) end
+    b:HookScript("OnAttributeChanged", function(self, name) if name == "action" then Fade(self); Swipe(self); Draw(self); Shade(self) end end)
     if b.Name then b.Name:SetShown(DB().barsMacroNames ~= false) end
     b:Show()
     return b
@@ -520,8 +672,6 @@ local function PetBar()
 end
 
 local function NumForms() return GetNumShapeshiftForms and GetNumShapeshiftForms() or 0 end
-
-local function Secret(v) return issecretvalue and issecretvalue(v) end
 
 local function UpdateStances()
     local f = bars.stance
@@ -740,6 +890,7 @@ local function Apply()
     StanceKeys()
     FadeAll()
     SwipeAll()
+    DrawAll()
     if addon.BarsMoverRefresh then addon.BarsMoverRefresh(bars, moving) end
 end
 addon.BarsRefresh = Apply
@@ -1012,7 +1163,9 @@ local events = CreateFrame("Frame")
 for _, e in ipairs({ "PLAYER_LOGIN", "PLAYER_ENTERING_WORLD", "PLAYER_REGEN_ENABLED", "PLAYER_REGEN_DISABLED", "UPDATE_BINDINGS",
     "ACTIONBAR_SLOT_CHANGED", "ACTIONBAR_SHOWGRID", "ACTIONBAR_HIDEGRID", "UPDATE_SHAPESHIFT_FORMS", "UPDATE_SHAPESHIFT_FORM",
     "UPDATE_SHAPESHIFT_USABLE", "UPDATE_SHAPESHIFT_COOLDOWN", "SPELLS_CHANGED", "PLAYER_LEAVING_WORLD",
-    "ACTIONBAR_UPDATE_COOLDOWN", "SPELL_UPDATE_COOLDOWN", "SPELL_UPDATE_CHARGES", "ACTIONBAR_PAGE_CHANGED", "UPDATE_BONUS_ACTIONBAR" }) do
+    "ACTIONBAR_UPDATE_COOLDOWN", "SPELL_UPDATE_COOLDOWN", "SPELL_UPDATE_CHARGES", "ACTIONBAR_PAGE_CHANGED", "UPDATE_BONUS_ACTIONBAR",
+    "ACTIONBAR_UPDATE_STATE", "SPELL_UPDATE_ICON", "UPDATE_MACROS", "BAG_UPDATE_DELAYED", "PLAYER_EQUIPMENT_CHANGED",
+    "SPELL_ACTIVATION_OVERLAY_GLOW_SHOW", "SPELL_ACTIVATION_OVERLAY_GLOW_HIDE" }) do
     pcall(events.RegisterEvent, events, e)
 end
 events:SetScript("OnEvent", function(_, event)
@@ -1053,11 +1206,22 @@ events:SetScript("OnEvent", function(_, event)
         UpdateStances()
     elseif event == "ACTIONBAR_UPDATE_COOLDOWN" or event == "SPELL_UPDATE_COOLDOWN" or event == "SPELL_UPDATE_CHARGES" then
         SwipeAll()
+        EachButton(Draw)        -- charges and counts move with these
     else
         FadeAll()
         SwipeAll()
+        DrawAll()
         if event == "PLAYER_ENTERING_WORLD" then UpdateStances() end
     end
+end)
+
+-- range and the like come and go with no word from the game, so the buttons are looked over a few times a second
+local since = 0
+events:SetScript("OnUpdate", function(_, elapsed)
+    since = since + (elapsed or 0)
+    if since < 0.2 or not running then return end
+    since = 0
+    EachButton(function(b) if b:IsShown() then Shade(b) end end)
 end)
 
 --------------------------------------------------------------------------------

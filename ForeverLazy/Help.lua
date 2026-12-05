@@ -280,6 +280,10 @@ end
 -- What is new
 --------------------------------------------------------------------------------
 local NEW = {
+    { "0.52.2", {
+        "LAZYBARS: fixed a flood of action bar errors in combat.",
+        "CHAT: text size now goes up to 40 (Options > Chat window).",
+    } },
     { "0.52.1", {
         "CHAT WINDOW SCALE: make all of LazyChat bigger or smaller (Options > Chat window).",
     } },
