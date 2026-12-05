@@ -156,6 +156,7 @@ function P.SealNow()
         if Plain(a.expirationTime) and a.expirationTime and a.expirationTime > 0 then ends = a.expirationTime
         elseif seal and seal.name == a.name then ends = seal.ends end
         seal = { name = a.name, ends = ends, duration = duration, icon = (Plain(a.icon) and a.icon) or Texture(a.name) }
+        DB().palLastSeal = a.name
     elseif not hidden or (seal and seal.ends and seal.ends <= now) then
         seal = nil
     end
@@ -167,6 +168,7 @@ function P.SealCast(name)
     if P.IsSeal(name) then
         local duration = lasts[name] or SEAL_LASTS
         seal = { name = name, ends = GetTime() + duration, duration = duration, icon = Texture(name) }
+        DB().palLastSeal = name
     elseif P.IsJudgement(name) then
         seal = nil
     end
@@ -214,12 +216,14 @@ local function PaintWatch()
         SetLow(false)
         local fighting = InCombatLockdown()
         watch.bg:SetColorTexture(fighting and 0.85 or 0.55, fighting and 0.1 or 0.55, fighting and 0.1 or 0.55, 1)
-        watch.icon:SetTexture("Interface\\Icons\\Ability_ThunderBolt")          -- greyed out: a place to see and drag
+        -- the seal I used last, greyed out; before I have used any, a stand-in so there is something to see and drag
+        local last = DB().palLastSeal
+        watch.icon:SetTexture((last and Texture(last)) or "Interface\\Icons\\Ability_ThunderBolt")
         watch.icon:SetDesaturated(true)
         watch.sweep:Hide()
         watch.key = nil
         watch.text:SetText("")
-        watch.name:SetText(L("No seal"))
+        watch.name:SetText(last and P.ShortSeal(last) or L("No seal"))
         watch:SetAlpha(fighting and 1 or 0.85)
     end
 end

@@ -15,6 +15,8 @@ local function Frame(name)
     f.SetAttribute = function(self, k, v) assert(not combat, "a secure button was changed during a fight"); self.attrs[k] = v end
     f.GetAttribute = function(self, k) return self.attrs[k] end
     f.SetText = function(self, t) self.text = t end
+    f.SetTexture = function(self, t) self.picture = t end
+    f.SetDesaturated = function(self, v) self.grey = v end
     f.GetText = function(self) return self.text end
     f.SetColorTexture = function(self, r, g, b) self.color = { r, g, b } end
     f.Show = function(self) self.shown = true end
@@ -49,6 +51,7 @@ local addon = { GetDB = function() return db end, Print = function(s) said[#said
 local ns = { L = function(s) return s end, addon = addon }
 local auras = {}
 C_UnitAuras = { GetAuraDataByIndex = function(unit, i, filter) local l = auras[unit .. filter]; return l and l[i] end }
+GetSpellTexture = function(s) return "icon of " .. s end
 UnitExists = function(u) return u == "player" or u == "party1" end
 UnitName = function(u) return u == "player" and "Tank" or "Rexxar" end
 
@@ -249,7 +252,9 @@ test("the seal watcher shows whichever seal is on, picked or not, and says when 
     assert(dim and dim < 0.6 and alpha > 0.9, "the alpha goes down and comes back: " .. tostring(dim) .. " " .. tostring(alpha))
     auras["playerHELPFUL"] = {}
     Events().scripts.OnUpdate(nil, 1)
-    assert(w.name.text == "No seal" and not w.low and not w.halo.shown, "no pulse without a seal")
+    assert(w.name.text == "Light" and db.palLastSeal == "Seal of Light", "the last one stays named: " .. w.name.text)
+    assert(not w.low and not w.halo.shown, "no pulse without a seal")
+    assert(w.icon.grey == true and w.icon.picture == "icon of Seal of Light", "its own icon, greyed")
     assert(P.ShortSeal("Seal of the Crusader") == "Crusader")
 end)
 
@@ -265,11 +270,11 @@ test("buffs hidden in a fight: it counts from my own casts, and a judgement uses
     cast(3)
     assert(w.name.text == "Command", "another spell leaves the seal alone")
     cast(2)
-    assert(w.name.text == "No seal" and Colour(w) == "red")
+    assert(w.name.text == "Command" and w.text.text == "" and w.icon.grey and Colour(w) == "red", "judged: greyed, red edge in a fight")
     cast(1)
     now = now + 31
     ev.scripts.OnUpdate(nil, 1)
-    assert(w.name.text == "No seal", "its time ran out")
+    assert(w.name.text == "Command" and w.icon.grey and w.text.text == "", "its time ran out")
     combat = false
     C_UnitAuras.GetAuraDataByIndex, C_Spell = real, nil
     addon:HandleExtraCommand("sealwatch", "")

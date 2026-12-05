@@ -280,6 +280,9 @@ end
 -- What is new
 --------------------------------------------------------------------------------
 local NEW = {
+    { "0.49.0", {
+        "RAID MARKS now show on the Pillbox UF frames. The paladin seal watcher keeps your last seal, greyed out once it is gone. And the bags are also their own addon: LazyBags.",
+    } },
     { "0.48.0", {
         "OVERHEAL: the Pillbox UF frames mark in red when a heal on the way is more than is missing. And the seal watcher pulses when your seal has five seconds or less.",
     } },

@@ -9,6 +9,7 @@
 local ADDON, ns = ...
 local L = ns.L
 local addon = ns.addon
+if addon.bagsQuiet then return end          -- LazyBags beside Forever Lazy: these bags stay out of the way
 local Print = addon.Print
 
 local function DB() return addon.GetDB() end

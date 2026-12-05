@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.49.0
+
+A `/reload` is enough after updating.
+
+### Fixed
+- **Raid marks now show on the Pillbox UF frames:** your own, your target, target of target and pet.
+
+### New
+- **LazyBags:** the bags are also their own addon now, for anyone who wants just those. Forever Lazy keeps them built in.
+
+### Changed
+- **The seal watcher keeps your last seal:** once it is gone, its icon and name stay, greyed out (with a red edge in a fight).
+
 ## 0.48.0
 
 A `/reload` is enough after updating.

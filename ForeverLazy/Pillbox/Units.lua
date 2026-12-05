@@ -13,6 +13,7 @@ F.Units = Units
 local WHITE = "Interface\\Buttons\\WHITE8X8"
 local DISC = "Interface\\CharacterFrame\\TempPortraitAlphaMask"          -- a white disc
 local MEDIA = "Interface\\AddOns\\" .. ADDON .. "\\media\\"
+local MARKS_FILE = "Interface\\TargetingFrame\\UI-RaidTargetingIcons"
 local RIM = { 0.56, 0.63, 0.7 }
 local ICONS, ICON = 9, 20
 local BIG, BIGS = 30, 4          -- buffs I can strip off my target: their size, and how many places
@@ -436,9 +437,22 @@ local function Mood(f)
     f.mood:SetShown(m ~= nil)
 end
 
-local function Update(f)
-    Name(f); Cast(f); Portrait(f); Health(f); Power(f); Experience(f); Resting(f); Auras(f); Combo(f); Mood(f)
+-- the skull, cross and the rest, on the top of the portrait
+local function Mark(f)
+    if not f.mark then return end
+    local index
+    if not Placing(f) then index = Get(GetRaidTargetIndex, f.spec.unit) end
+    local shown = false
+    -- even a hidden number can be handed to the game to pick the picture, never worked on here
+    if Has(index) then shown = pcall(SetRaidTargetIconTexture, f.mark, index) end
+    f.mark:SetShown(shown)
 end
+
+local function Update(f)
+    Name(f); Cast(f); Portrait(f); Health(f); Power(f); Experience(f); Resting(f); Auras(f); Combo(f); Mood(f); Mark(f)
+end
+
+F.On("RAID_TARGET_UPDATE", function() for _, f in pairs(frames) do Mark(f) end end)
 
 for _, e in ipairs({ "UNIT_POWER_UPDATE", "UNIT_POWER_FREQUENT", "UNIT_COMBO_POINTS", "PLAYER_COMBO_POINTS" }) do
     F.On(e, function() if frames.target then Combo(frames.target) end end)
@@ -658,6 +672,16 @@ local function Build(spec)
     f.model:SetSize(spec.model, spec.model)
     f.model:SetPoint("CENTER")
 
+    -- the raid mark sits over the portrait, above the 3D model
+    local top = CreateFrame("Frame", nil, f)
+    top:SetAllPoints()
+    top:SetFrameLevel(f:GetFrameLevel() + 11)
+    f.mark = top:CreateTexture(nil, "OVERLAY")
+    f.mark:SetTexture(MARKS_FILE)
+    f.mark:SetSize(spec.small and 18 or 26, spec.small and 18 or 26)
+    f.mark:SetPoint("CENTER", face, "TOP", 0, -2)
+    f.mark:Hide()
+
     -- texts: the name by the portrait, the numbers at the round end
     local covered = spec.height / 2                -- how much of the bars the portrait hides
     local near, far = spec.right and "RIGHT" or "LEFT", spec.right and "LEFT" or "RIGHT"
@@ -797,7 +821,7 @@ local function Build(spec)
             since = since + elapsed
             if since < 0.2 then return end
             since = 0
-            Name(f); Health(f); Power(f); Auras(f)
+            Name(f); Health(f); Power(f); Auras(f); Mark(f)
             local who = Plain(UnitGUID, spec.unit)
             if who ~= f.who then f.who = who; Portrait(f) end
         end)
