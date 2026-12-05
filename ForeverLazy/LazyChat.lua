@@ -29,7 +29,7 @@ local RIVALS = { "Prat-3.0", "Chattynator", "ElvUI", "Glass", "ls_Glass" }
 local WIDTH, HEIGHT = 460, 230
 local KEEP = 500
 
-local box, hidden, editPill, editHint
+local box, hidden, editPill, editHint, editBox
 local running = false
 local tabs = {}             -- key -> button, with .log, .unread
 local current = "all"
@@ -167,6 +167,12 @@ function addon.ChatCurrent() return current end
 
 local function Place()
     local db = DB()
+    box:SetScale(db.chatScale or 1)
+    -- the typing box is the game's, so it is not inside mine and has to be sized to match
+    if editBox and editBox.SetScale then
+        local game = _G.ChatFrame1 and _G.ChatFrame1.GetScale and _G.ChatFrame1:GetScale() or 1
+        editBox:SetScale((db.chatScale or 1) / game)
+    end
     local size, pos = db.chatSize, db.chatPos
     box:SetSize(size and size[1] or WIDTH, size and size[2] or HEIGHT)
     box:ClearAllPoints()
@@ -289,9 +295,20 @@ function addon.ChatRefresh()
     if running then Dress() end
 end
 
+-- bigger or smaller all over, with the bottom left corner staying where it is on the screen
+function addon.ChatScale(value)
+    local db = DB()
+    value = math.max(0.6, math.min(1.8, value or 1))
+    local ratio = (db.chatScale or 1) / value
+    local pos = db.chatPos or { 24, 36 }
+    db.chatPos = { math.floor(pos[1] * ratio + 0.5), math.floor(pos[2] * ratio + 0.5) }
+    db.chatScale = value ~= 1 and value or nil
+    if running then Place() end
+end
+
 function addon.ChatReset()
     local db = DB()
-    db.chatPos, db.chatSize = nil, nil
+    db.chatPos, db.chatSize, db.chatScale = nil, nil, nil
     if running then Place() end
 end
 
@@ -305,6 +322,7 @@ end
 local function TakeEditBox()
     local eb = _G.ChatFrame1EditBox or (_G.ChatFrame1 and _G.ChatFrame1.editBox)
     if not eb then return end
+    editBox = eb
     -- it belongs to the game's window, which is made invisible
     if eb.SetIgnoreParentAlpha then eb:SetIgnoreParentAlpha(true) end
     eb:SetFrameStrata("MEDIUM")
@@ -394,6 +412,7 @@ local function Start()
     end)
     HideGameChat()
     TakeEditBox()
+    Place()
 end
 
 function addon.ChatEnable(on)

@@ -791,6 +791,9 @@ local function BuildControls(parent)
         function() return DB().chatLock == true end, function(v) DB().chatLock = v or nil; ChatChanged() end)
     Check(content, L("Show the time on each chat line"), 16,
         function() return DB().chatTimes ~= false end, function(v) DB().chatTimes = OffFlag(v) end)
+    Slider(content, L("Chat window scale"), 60, 180, 5, "%d%%",
+        function() return math.floor((DB().chatScale or 1) * 100 + 0.5) end,
+        function(v) if addon.ChatScale then addon.ChatScale(v / 100) else DB().chatScale = v / 100 end end)
     Slider(content, L("Chat text size"), 10, 20, 1, "%d",
         function() return DB().chatFont or 13 end, function(v) DB().chatFont = v; ChatChanged() end)
     Slider(content, L("Chat background"), 0, 100, 5, "%d%%",

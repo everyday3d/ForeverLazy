@@ -106,6 +106,7 @@ local TIPS = {
     ["Use LazyChat: my own chat window"] = "A rounded chat window with pill tabs and a pill to type in. Off to start with. Ticking it takes effect at once; unticking needs a /reload. It stays out of the way while Prat, Chattynator, Glass or ElvUI is on.",
     ["Lock the chat window in place"] = "No dragging or sizing while this is ticked.",
     ["Show the time on each chat line"] = "A small grey clock time in front of new lines. Left out if the game's own timestamps are on.",
+    ["Chat window scale"] = "Makes the whole chat window bigger or smaller: tabs, words and typing box together. Dragging the top right corner changes only its width and height.",
     ["Chat text size"] = "How big the words in the chat window are.",
     ["Chat background"] = "How solid the window behind the words is. 0% leaves just the words.",
     ["Show other addons' data feeds on the panel"] = "Addons that publish a data feed (the same ones Titan Panel can show) appear on the panel.",

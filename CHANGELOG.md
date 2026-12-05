@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.52.1
+
+A `/reload` is enough after updating from 0.52.0.
+
+### Fixed
+- **The chat window can be scaled:** a new "Chat window scale" slider (Options > Chat window) makes the whole of LazyChat bigger or smaller, tabs, words and typing box together.
+
 ## 0.52.0
 
 Full restart needed after updating.

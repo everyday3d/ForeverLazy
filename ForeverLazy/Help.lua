@@ -280,6 +280,9 @@ end
 -- What is new
 --------------------------------------------------------------------------------
 local NEW = {
+    { "0.52.1", {
+        "CHAT WINDOW SCALE: make all of LazyChat bigger or smaller (Options > Chat window).",
+    } },
     { "0.52.0", {
         "LAZYCHAT, my own chat window with pill tabs (off until you turn it on, Options > Chat window). Fixed: LazyBars cooldowns and key bindings, doubled minimap coordinates and compass quest markers. Restart the game after updating.",
     } },

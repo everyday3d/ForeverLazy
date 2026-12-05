@@ -136,6 +136,20 @@ test("where it is dragged and sized is kept, and can be put back", function()
     db.chatLock = nil
 end)
 
+test("the whole window scales, staying put", function()
+    local box = made.ForeverLazyChat
+    box.SetScale = function(self, v) self.scale = v end
+    ChatFrame1EditBox.SetScale = function(self, v) self.scale = v end
+    db.chatPos = { 100, 60 }
+    addon.ChatScale(1.25)
+    assert(db.chatScale == 1.25 and box.scale == 1.25 and ChatFrame1EditBox.scale == 1.25)
+    assert(db.chatPos[1] == 80 and db.chatPos[2] == 48, "the same spot on the screen")
+    addon.ChatScale(9)
+    assert(db.chatScale == 1.8)
+    addon.ChatReset()
+    assert(db.chatScale == nil and box.scale == 1)
+end)
+
 test("text size and background follow the settings", function()
     db.chatFont, db.chatAlpha = 16, 0.5
     addon.ChatRefresh()
