@@ -2107,6 +2107,10 @@ local function QuestChanged()
     end
     local old, oldProgress = questState, questProgress
     questState, questProgress = now, progress
+    -- a picked quest's stop saved from before, for a quest that is no longer in my log
+    for _, w in ipairs(next(now) and db.waypoints or {}) do
+        if w.focusId and not w.quests and now[w.focusId] == nil then addon.ScrubQuest(w.focusId); break end
+    end
     if not old then return end                       -- first look, nothing to compare with
     local changed
     for id, done in pairs(now) do
@@ -2390,12 +2394,17 @@ end)
 -- A quest was handed in (in any order) or dropped: take it out of every stop of the plan right away, wherever the
 -- stop is in the list, so the arrow never sends me back to a quest giver I have already seen.
 local function ScrubQuest(id)
-    local wps = DB().waypoints
+    local db = DB()
+    local wps = db.waypoints
     if not wps or #wps == 0 then return end
     local changed = false
     for i = #wps, 1, -1 do
         local w = wps[i]
-        if w.quests and #w.quests > 0 then
+        if w.focusId == id and not w.quests then
+            -- the stop made for a picked quest: it has no list of quests, only the number
+            table.remove(wps, i); changed = true
+            if db.planFocus and db.planFocus.id == id then db.planFocus = nil end
+        elseif w.quests and #w.quests > 0 then
             local keep = {}
             for _, q in ipairs(w.quests) do
                 if q.id ~= id then keep[#keep + 1] = q end

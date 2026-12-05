@@ -1184,8 +1184,15 @@ local function Draw(force)
     -- same pins and areas as last time: leave them, and only bring the words up to date
     local mine = hbd and hbd:GetPlayerZone()
     local looking = WorldMapFrame and WorldMapFrame:IsShown() and WorldMapFrame.GetMapID and WorldMapFrame:GetMapID()
-    local sigParts = { #order, Blizzard() and "game" or "mine", tostring(mine), tostring(looking or mine) }
-    for i = 1, math.min(#order, 40) do sigParts[#sigParts + 1] = order[i].kind .. (order[i].flavor or "") .. order[i].uiMapId .. math.floor(order[i].zx * 1000) end
+    -- Every pin counts, with whose it is, and so does the state of my quest log: a hand-in swaps one pin for another and
+    -- leaves the number the same, and a ? that stays up tells me to hand in a quest I no longer have
+    local sigParts = { #order, Blizzard() and "game" or "mine", tostring(mine), tostring(looking or mine), drawnState }
+    for _, c in ipairs(order) do
+        local whose = {}
+        for title in pairs(c.titles) do whose[#whose + 1] = title end
+        table.sort(whose)
+        sigParts[#sigParts + 1] = CellKey(c) .. (c.flavor or "") .. table.concat(whose, "/")
+    end
     for _, a in ipairs(areaList) do sigParts[#sigParts + 1] = a.uiMapId .. ":" .. #a.points .. a.title end
     for i = 1, math.min(#(walkers or {}), 40) do sigParts[#sigParts + 1] = "w" .. walkers[i].id end
     local sig = table.concat(sigParts, ",")

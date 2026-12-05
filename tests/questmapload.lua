@@ -112,5 +112,11 @@ test("finishing the quest does draw it again", function()
     assert(draws == before + 1, "no redraw on completion: " .. (draws - before))
     C_QuestLog.IsComplete = function() return false end
 end)
+test("handing one quest in and holding another in its place draws it again, the pin count being the same", function()
+    local before = draws
+    C_QuestLog.GetInfo = function() return { questID = 2, title = "The Hunt", level = 35 } end
+    Event("QUEST_LOG_UPDATE")
+    assert(draws == before + 1, "the old pins stayed up: " .. (draws - before))
+end)
 print(string.format("\n%d passed, %d failed", passed, failed))
 os.exit(failed == 0 and 0 or 1)

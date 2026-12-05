@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.52.5
+
+A `/reload` is enough after updating from 0.52.3 or 0.52.4.
+
+### Fixed
+- **Old `?` pins staying on the map and minimap:** after handing a quest in, its pin could stay up and keep telling you to turn it in. The quest map now redraws whenever your quest log changes. This started with the 0.52.3 performance pass.
+- **A picked quest's marker clears when you hand it in:** if you had clicked the quest in the tracker, the arrow and compass could keep pointing at the turn-in afterwards.
+
 ## 0.52.4
 
 A `/reload` is enough after updating from 0.52.3.

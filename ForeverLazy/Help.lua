@@ -280,6 +280,9 @@ end
 -- What is new
 --------------------------------------------------------------------------------
 local NEW = {
+    { "0.52.5", {
+        "FIXED: turn-in markers clear from the map, arrow and compass once you hand the quest in.",
+    } },
     { "0.52.4", {
         "COMPASS: finished quests with a turn-in nearby now show on it.",
         "FIXED: the plan rebuilds in a new zone, and the arrow and compass skip steps you have already done.",
