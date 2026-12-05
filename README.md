@@ -28,7 +28,7 @@ It knows your quests, your bags, your professions and the MAP, and its COMPASS p
 
 ## What's new in 0.52.3
 
-- **Less stuttering:** the quest map only rebuilds its pins when your quests really change.
+- **A performance pass:** less stuttering, as the quest map only rebuilds its pins when your quests really change.
 - **`/lazy lag`:** see what costs time, and send it to me if you still get stutters.
 
 ## What's new in 0.52.2

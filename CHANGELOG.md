@@ -2,7 +2,7 @@
 
 ## 0.52.3
 
-Restart the game after updating: there is a new file.
+**This update is a performance pass.** Restart the game after updating: there is a new file.
 
 ### Fixed
 - **Stuttering from the quest map:** it was redrawing every pin and quest area every 15 seconds while you moved, once a minute standing still, and again after each kill that counted. Pins are now rebuilt only when something changes them: a quest picked up, dropped or handed in, an objective finished, a level, a new zone or a setting.
