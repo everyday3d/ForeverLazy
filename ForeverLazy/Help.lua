@@ -280,6 +280,9 @@ end
 -- What is new
 --------------------------------------------------------------------------------
 local NEW = {
+    { "0.52.6", {
+        "FIXED: an error on every bag change with the new item glow and the New section both off.",
+    } },
     { "0.52.5", {
         "FIXED: turn-in markers clear from the map, arrow and compass once you hand the quest in.",
     } },

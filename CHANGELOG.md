@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.52.6
+
+A `/reload` is enough after updating from 0.52.3 or newer.
+
+### Fixed
+- **LootTools error on every bag change:** with both the new item glow and the New section switched off, picking up or moving items raised an error in LootTools.lua.
+
 ## 0.52.5
 
 A `/reload` is enough after updating from 0.52.3 or 0.52.4.

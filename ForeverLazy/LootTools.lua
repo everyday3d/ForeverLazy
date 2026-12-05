@@ -123,6 +123,8 @@ addon.FastLootNow = FastLoot
 local had, fresh = nil, {}          -- itemID -> how many I carried; itemID -> not looked at yet
 local recent = {}                   -- itemID -> came in since the bags were last closed (the "New" section keeps it until then)
 function addon.NewItemTrack(counts)
+    -- nil: both the glow and the New section are switched off, so there is nothing to compare or keep
+    if not counts then had, fresh, recent = nil, {}, {}; return end
     if had then
         for id, n in pairs(counts) do if n > (had[id] or 0) then fresh[id], recent[id] = true, true end end
         for id in pairs(fresh) do if not counts[id] then fresh[id] = nil end end
