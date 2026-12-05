@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.52.0
+
+Full restart needed after updating.
+
+### New
+- **LazyChat, my own chat window** (off until you turn it on, Options > Chat window): a rounded panel with pill tabs for General, Guild, Party, Whispers and Loot, unread counts, clickable names and item links, and a pill to type in. Drag it, size it, lock it, and set the text size and background.
+
+### Fixed
+- **LazyBars shows cooldowns.**
+- **All your action bar keys carry over to LazyBars:** the game's, Dominos' and Bartender4's, including pet and stance keys and more than two keys on one button.
+- **No more doubled coordinates** under the minimap when a minimap look is on.
+- **Quest markers on ForeverLazy Compass** come back when your next stop is on another continent.
+
 ## 0.51.0
 
 Full restart needed after updating.

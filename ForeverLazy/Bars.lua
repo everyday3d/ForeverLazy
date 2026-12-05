@@ -322,18 +322,25 @@ local function FadeAll()
     end
 end
 
--- the keys of a slot: the game's binding, or one set on the same slot's button in Dominos
-local function Keys(slot)
+-- every key bound to any of these commands (a command can have more than two)
+local function KeysFor(...)
     local keys = {}
-    local function add(command)
-        if not command or not GetBindingKey then return end
-        local a, b = GetBindingKey(command)
-        if a then keys[#keys + 1] = a end
-        if b then keys[#keys + 1] = b end
+    if not GetBindingKey then return keys end
+    for i = 1, select("#", ...) do
+        local command = select(i, ...)
+        if command then
+            for _, key in ipairs({ GetBindingKey(command) }) do keys[#keys + 1] = key end
+        end
     end
-    add(addon.BarsCommand(slot))
-    add("CLICK DominosActionButton" .. slot .. ":HOTKEY")
     return keys
+end
+
+-- the keys of a slot: the game's binding, and any set on the same slot's button in Dominos or Bartender4.
+-- Dominos numbers its buttons by slot, but skips the twelve totem slots: slot 145 is its button 133
+local function Keys(slot)
+    local dominos = slot <= 132 and slot or slot - 12
+    return KeysFor(addon.BarsCommand(slot), "CLICK DominosActionButton" .. dominos .. ":HOTKEY",
+        "CLICK BT4Button" .. slot .. ":Keybind", "CLICK BT4Button" .. slot .. ":LeftButton")
 end
 
 local function Bind(button)
@@ -382,8 +389,58 @@ local function AddKeyButton(button)
     button.bind = bind
 end
 
-local function MakeActionButton(f, bar, i)
-    local slot = addon.BarsSlot(bar, i)
+-- Cooldowns, drawn by me. The game will not draw its own on a button an addon set up while the numbers are hidden from
+-- addons, so each button gets a swipe of mine, fed with the game's "duration object", which an addon may hand straight on
+local function Swipe(button)
+    local mine = button.lazyCooldown
+    local slot = button:GetAttribute("action")
+    if not mine or not slot then return end
+    if not (HasAction and HasAction(slot)) then mine:Clear(); return end
+    if mine.SetCooldownFromDurationObject then
+        local duration, via
+        if C_ActionBar and C_ActionBar.GetActionCooldownDuration then
+            local ok, d = pcall(C_ActionBar.GetActionCooldownDuration, slot)
+            if ok then duration, via = d, "action" end
+        end
+        if type(duration) == "nil" and C_Spell and C_Spell.GetSpellCooldownDuration and GetActionInfo then
+            local kind, id = GetActionInfo(slot)
+            if (kind == "spell" or kind == "macro") and id then
+                local ok, d = pcall(C_Spell.GetSpellCooldownDuration, id)
+                if ok then duration, via = d, "spell" end
+            end
+        end
+        if type(duration) ~= "nil" and pcall(mine.SetCooldownFromDurationObject, mine, duration, true) then
+            DB().barsCooldownVia = via
+            return
+        end
+    end
+    -- items, and clients without duration objects
+    local ok = pcall(function()
+        local start, length = GetActionCooldown(slot)
+        mine:SetCooldown(start, length)
+    end)
+    if not ok then mine:Clear() end
+end
+
+local function SwipeAll()
+    for n = 1, NUM_BARS do
+        local f = bars[n]
+        if f then for _, b in ipairs(f.buttons) do Swipe(b) end end
+    end
+end
+
+local function AddSwipe(button)
+    local mine = CreateFrame("Cooldown", nil, button, "CooldownFrameTemplate")
+    mine:SetAllPoints(button.icon or button)
+    local theirs = button.cooldown
+    if theirs then
+        mine:SetFrameLevel(theirs:GetFrameLevel())
+        theirs:SetAlpha(0)
+    end
+    button.lazyCooldown = mine
+end
+
+local function MakeActionButton(f, bar, i)    local slot = addon.BarsSlot(bar, i)
     local b = CreateFrame("CheckButton", "ForeverLazyBarButton" .. slot, f, "ActionBarButtonTemplate")
     b.slot = slot
     b:SetID(0)
@@ -398,7 +455,8 @@ local function MakeActionButton(f, bar, i)
         ]])
     end
     AddKeyButton(b)
-    b:HookScript("OnAttributeChanged", function(self, name) if name == "action" then Fade(self) end end)
+    AddSwipe(b)
+    b:HookScript("OnAttributeChanged", function(self, name) if name == "action" then Fade(self); Swipe(self) end end)
     if b.UpdateHotkeys and hooksecurefunc then hooksecurefunc(b, "UpdateHotkeys", SetKeyText) end
     if b.Name then b.Name:SetShown(DB().barsMacroNames ~= false) end
     b:Show()
@@ -512,17 +570,32 @@ local function StanceBar()
     return f
 end
 
+local function ClickKeys(button, keys)
+    local name = button.GetName and button:GetName()
+    if not name then return end
+    ClearOverrideBindings(button)
+    for _, key in ipairs(keys) do SetOverrideBindingClick(button, false, key, name, "LeftButton") end
+end
+
+-- the stance buttons are my own, so every key for them is pointed at them. The pet buttons are the game's, which its
+-- own keys already press: only Bartender4's need pointing
 local function StanceKeys()
-    local f = bars.stance
-    if not f then return end
-    for i, b in ipairs(f.buttons) do
-        b.lazyKey = GetBindingKey and GetBindingKey("SHAPESHIFTBUTTON" .. i)
-        SetKeyText(b)
+    if InCombatLockdown() then pending = true; return end
+    local stance = bars.stance
+    if stance then
+        for i, b in ipairs(stance.buttons) do
+            local keys = KeysFor("SHAPESHIFTBUTTON" .. i, "CLICK BT4StanceButton" .. i .. ":LeftButton")
+            ClickKeys(b, keys)
+            b.lazyKey = keys[1]
+            SetKeyText(b)
+        end
     end
     local pet = bars.pet
     if pet then
         for i, b in ipairs(pet.buttons) do
-            b.lazyKey = GetBindingKey and GetBindingKey("BONUSACTIONBUTTON" .. i)
+            local theirs = KeysFor("CLICK BT4PetButton" .. i .. ":LeftButton")
+            ClickKeys(b, theirs)
+            b.lazyKey = KeysFor("BONUSACTIONBUTTON" .. i)[1] or theirs[1]
             SetKeyText(b)
         end
     end
@@ -666,6 +739,7 @@ local function Apply()
     BindAll()
     StanceKeys()
     FadeAll()
+    SwipeAll()
     if addon.BarsMoverRefresh then addon.BarsMoverRefresh(bars, moving) end
 end
 addon.BarsRefresh = Apply
@@ -937,7 +1011,8 @@ end
 local events = CreateFrame("Frame")
 for _, e in ipairs({ "PLAYER_LOGIN", "PLAYER_ENTERING_WORLD", "PLAYER_REGEN_ENABLED", "PLAYER_REGEN_DISABLED", "UPDATE_BINDINGS",
     "ACTIONBAR_SLOT_CHANGED", "ACTIONBAR_SHOWGRID", "ACTIONBAR_HIDEGRID", "UPDATE_SHAPESHIFT_FORMS", "UPDATE_SHAPESHIFT_FORM",
-    "UPDATE_SHAPESHIFT_USABLE", "UPDATE_SHAPESHIFT_COOLDOWN", "SPELLS_CHANGED", "PLAYER_LEAVING_WORLD" }) do
+    "UPDATE_SHAPESHIFT_USABLE", "UPDATE_SHAPESHIFT_COOLDOWN", "SPELLS_CHANGED", "PLAYER_LEAVING_WORLD",
+    "ACTIONBAR_UPDATE_COOLDOWN", "SPELL_UPDATE_COOLDOWN", "SPELL_UPDATE_CHARGES", "ACTIONBAR_PAGE_CHANGED", "UPDATE_BONUS_ACTIONBAR" }) do
     pcall(events.RegisterEvent, events, e)
 end
 events:SetScript("OnEvent", function(_, event)
@@ -962,6 +1037,8 @@ events:SetScript("OnEvent", function(_, event)
     elseif event == "PLAYER_REGEN_ENABLED" then
         if pending then Apply() end
     elseif event == "UPDATE_BINDINGS" then
+        -- the keys can arrive after the bars are made: a switched off bar that now has one is made too
+        if InCombatLockdown() then pending = true else for n = 1, NUM_BARS do if not bars[n] then ApplyAction(n) end end end
         BindAll()
         StanceKeys()
     elseif event == "ACTIONBAR_SHOWGRID" then
@@ -974,8 +1051,11 @@ events:SetScript("OnEvent", function(_, event)
         if InCombatLockdown() then pending = true else Apply() end
     elseif event:find("^UPDATE_SHAPESHIFT") then
         UpdateStances()
+    elseif event == "ACTIONBAR_UPDATE_COOLDOWN" or event == "SPELL_UPDATE_COOLDOWN" or event == "SPELL_UPDATE_CHARGES" then
+        SwipeAll()
     else
         FadeAll()
+        SwipeAll()
         if event == "PLAYER_ENTERING_WORLD" then UpdateStances() end
     end
 end)

@@ -824,6 +824,14 @@ local provider = {
     Sources = function()
         local db = DB()
         if not db then return {} end
+        -- ... but only while the plan has somewhere to send me on this continent. A stop across the sea cannot be marked,
+        -- so the bar shows its own markers for the quests that are here
+        local hbd = ns.api and ns.api.hbd
+        if hbd then
+            local _, _, here = hbd:GetPlayerWorldPosition()
+            local stop = addon.CompassTarget()
+            addon.CompassProvider.covers.quests = (stop ~= nil and stop.instance == here)
+        end
         local out = CompassSources()
         local partner = DuoPartnerSource()
         if partner then out[#out + 1] = partner end

@@ -278,6 +278,69 @@ local function ClockText()
     pills.bottom.text:SetText(text)
 end
 
+-- Something besides us can write coordinates under the map, right over the ones on our bottom pill. While a look is on,
+-- any other text on the minimap that reads as coordinates is made invisible, and its name is noted
+local function ReadsAsCoords(s)
+    if type(s) == "nil" or (issecretvalue and issecretvalue(s)) or type(s) ~= "string" then return false end
+    return s:find("%d%.%d%s*,%s*%d+%.%d") ~= nil
+end
+
+local function HushCoordsIn(frame, depth)
+    if type(frame) ~= "table" or (pills and frame == pills.bottom) then return end
+    if frame.IsForbidden and frame:IsForbidden() then return end
+    if frame.GetRegions then
+        for _, r in ipairs({ frame:GetRegions() }) do
+            if r.GetText and r.SetAlpha and ReadsAsCoords(r:GetText()) then
+                r:SetAlpha(0)
+                DB().mmStray = r.GetDebugName and r:GetDebugName() or "unnamed"
+            end
+        end
+    end
+    if depth > 0 and frame.GetChildren then
+        for _, child in ipairs({ frame:GetChildren() }) do HushCoordsIn(child, depth - 1) end
+    end
+end
+
+-- It need not hang from the map at all, so for the first while every frame is looked through for coordinates lying
+-- over my pill, wherever it belongs
+local sweeps = 0
+local function Over(r)
+    local pill = pills and pills.bottom
+    if not (pill and pill.GetCenter and r.GetCenter and r.IsVisible and r:IsVisible()) then return false end
+    local px, py = pill:GetCenter()
+    local x, y = r:GetCenter()
+    if not (px and x) then return false end
+    local ps, rs = pill:GetEffectiveScale(), r:GetEffectiveScale()
+    return math.abs(x * rs - px * ps) < pill:GetWidth() * ps / 2 and math.abs(y * rs - py * ps) < pill:GetHeight() * ps / 2
+end
+
+local function SweepScreen()
+    local frame = EnumerateFrames()
+    while frame do
+        pcall(function()
+            if frame == (pills and pills.bottom) or (frame.IsForbidden and frame:IsForbidden()) then return end
+            for _, r in ipairs({ frame:GetRegions() }) do
+                if r.GetText and ReadsAsCoords(r:GetText()) and Over(r) then
+                    r:SetAlpha(0)
+                    DB().mmStray = r.GetDebugName and r:GetDebugName() or "unnamed"
+                end
+            end
+        end)
+        frame = EnumerateFrames(frame)
+    end
+end
+
+function addon.MapHushCoords()
+    if not (running and Look()) then return end
+    for _, root in ipairs({ _G.MinimapCluster or false, Minimap, _G.MinimapBackdrop or false }) do
+        if root then HushCoordsIn(root, 4) end
+    end
+    if EnumerateFrames and sweeps < 15 then
+        sweeps = sweeps + 1
+        SweepScreen()
+    end
+end
+
 local function MakeRing()
     ring = Layer("ForeverLazyMapRing", 2)
     ring.pieces = {}
@@ -677,14 +740,18 @@ end
 --------------------------------------------------------------------------------
 -- Putting it together
 --------------------------------------------------------------------------------
-local ticker, fast, slow = nil, 0, 0
+local ticker, fast, slow, rare = nil, 0, 0, 0
 
 local function Tick(_, elapsed)
     if not running then return end
     if dragged then DragGameButton() end
     fast, slow = fast + elapsed, slow + elapsed
     if fast >= 0.05 then fast = 0; Turn() end
-    if slow >= 0.5 then slow = 0; ClockText(); XPText() end
+    if slow >= 0.5 then
+        slow, rare = 0, rare + 1
+        ClockText(); XPText()
+        if rare >= 4 then rare = 0; addon.MapHushCoords() end
+    end
 end
 
 local function Apply()
@@ -715,6 +782,7 @@ local function Apply()
     ZoneText()
     ClockText()
     Turn()
+    addon.MapHushCoords()
 end
 addon.MapRefresh = Apply
 function addon.MapRunning() return running end

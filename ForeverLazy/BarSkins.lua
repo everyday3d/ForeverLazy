@@ -132,12 +132,15 @@ local function Round(b, on)
         if b.IconMask then pcall(b.icon.RemoveMaskTexture, b.icon, b.IconMask) end
         for _, tex in ipairs(Pieces(b)) do pcall(tex.AddMaskTexture, tex, art.mask) end
         if b.cooldown and b.cooldown.SetSwipeTexture then b.cooldown:SetSwipeTexture(CIRCLE) end
+        if b.lazyCooldown and b.lazyCooldown.SetSwipeTexture then b.lazyCooldown:SetSwipeTexture(CIRCLE) end
     else
         for _, tex in ipairs(Pieces(b)) do pcall(tex.RemoveMaskTexture, tex, art.mask) end
         if b.IconMask then pcall(b.icon.AddMaskTexture, b.icon, b.IconMask) end
         if b.cooldown and b.cooldown.SetSwipeTexture then b.cooldown:SetSwipeTexture("Interface\\Buttons\\WHITE8X8") end
+        if b.lazyCooldown and b.lazyCooldown.SetSwipeTexture then b.lazyCooldown:SetSwipeTexture("Interface\\Buttons\\WHITE8X8") end
     end
     if b.cooldown and b.cooldown.SetSwipeColor then b.cooldown:SetSwipeColor(0, 0, 0, 0.7) end
+    if b.lazyCooldown and b.lazyCooldown.SetSwipeColor then b.lazyCooldown:SetSwipeColor(0, 0, 0, 0.7) end
     art.round = on
 end
 

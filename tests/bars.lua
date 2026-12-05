@@ -161,6 +161,58 @@ test("keys set on Dominos buttons carry over", function()
     assert(bound[made.ForeverLazyBarButton15Key].Q and not made.ForeverLazyBar9.shown, "a hidden bar still answers its keys")
 end)
 
+test("a spell on cooldown shows it", function()
+    local mine = made.ForeverLazyBarButton1.lazyCooldown
+    assert(mine, "its own swipe")
+    local got
+    mine.SetCooldownFromDurationObject = function(_, d) got = d end
+    mine.Clear = function() got = "cleared" end
+    C_ActionBar = { GetActionCooldownDuration = function(slot) return "duration " .. slot end }
+    fire("ACTIONBAR_UPDATE_COOLDOWN")
+    assert(got == "duration 1" and db.barsCooldownVia == "action")
+    C_ActionBar = nil
+    C_Spell = { GetSpellCooldownDuration = function(id) return "spell " .. id end }
+    GetActionInfo = function() return "spell", 635 end
+    fire("SPELL_UPDATE_COOLDOWN")
+    assert(got == "spell 635" and db.barsCooldownVia == "spell")
+    C_Spell, GetActionInfo = nil, nil
+    local start, length
+    mine.SetCooldown = function(_, s, l) start, length = s, l end
+    GetActionCooldown = function() return 100, 8 end
+    fire("ACTIONBAR_UPDATE_COOLDOWN")
+    assert(start == 100 and length == 8, "the plain way, with nothing else")
+    local had = HasAction
+    HasAction = function() return false end
+    fire("ACTIONBAR_UPDATE_COOLDOWN")
+    assert(got == "cleared")
+    HasAction, GetActionCooldown = had, nil
+    mine.SetCooldownFromDurationObject = nil
+end)
+
+test("every kind of key carries over", function()
+    local plain = GetBindingKey
+    local theirs = {
+        ["ACTIONBUTTON1"] = { "1", "F1", "NUMPAD1" },
+        ["CLICK DominosActionButton133:HOTKEY"] = { "ALT-1" },
+        ["CLICK BT4Button2:Keybind"] = { "R" },
+        ["CLICK BT4Button109:LeftButton"] = { "T" },
+        ["SHAPESHIFTBUTTON1"] = { "F5" },
+        ["CLICK BT4StanceButton2:LeftButton"] = { "F6" },
+        ["CLICK BT4PetButton3:LeftButton"] = { "F7" },
+    }
+    GetBindingKey = function(c) if theirs[c] then return (table.unpack or unpack)(theirs[c]) end return nil end
+    fire("UPDATE_BINDINGS")
+    local one = bound[made.ForeverLazyBarButton1Key]
+    assert(one["1"] and one.F1 and one.NUMPAD1, "all of a command's keys")
+    assert(bound[made.ForeverLazyBarButton2Key].R)
+    assert(bound[made.ForeverLazyBarButton145Key]["ALT-1"], "Dominos counts slot 145 as its button 133")
+    assert(made.ForeverLazyBar13 and not made.ForeverLazyBar13.shown and bound[made.ForeverLazyBarButton109Key].T, "a key that arrives late")
+    assert(bound[made.ForeverLazyStanceButton1].F5 == "ForeverLazyStanceButton1" and bound[made.ForeverLazyStanceButton2].F6)
+    assert(bound[PetActionButton3].F7 == "PetActionButton3")
+    GetBindingKey = plain
+    fire("UPDATE_BINDINGS")
+end)
+
 test("unlocking shows every bar, locking puts the off ones away", function()
     addon.BarsCommandLine("move")
     assert(addon.BarsMoving() and made.ForeverLazyBar14.shown and made.ForeverLazyBar1.cover.shown)

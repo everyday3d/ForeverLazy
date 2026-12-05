@@ -153,6 +153,31 @@ test("a look dresses the map, and tells others its shape", function()
     assert(Text("Westfall"))
 end)
 
+test("a second set of coordinates under the map is hidden", function()
+    local function Words(text)
+        return { GetText = function() return text end, SetAlpha = function(self, a) self.alpha = a end,
+            GetDebugName = function() return "MinimapCluster.Coords" end }
+    end
+    local coords, zone = Words("27.6, 77.7"), Words("Booty Bay")
+    local holder = Thing()
+    holder.GetRegions = function() return coords, zone end
+    MinimapCluster.GetChildren = function() return holder end
+    addon.MapHushCoords()
+    assert(coords.alpha == 0 and zone.alpha == nil)
+    assert(db.mmStray == "MinimapCluster.Coords")
+    MinimapCluster.GetChildren = nil
+    -- one that hangs from somewhere else entirely, but lies over my pill
+    local over, away = Words("27.6, 77.7"), Words("1.0, 2.0")
+    local function Where(r, x) r.GetCenter = function() return x, 800 end; r.IsVisible = function() return true end; r.GetEffectiveScale = function() return 1 end end
+    Where(over, 1500); Where(away, 100)
+    local other = { GetRegions = function() return over, away end }
+    EnumerateFrames = function(last) if not last then return other end return nil end
+    for _, f in ipairs(frames) do f.GetEffectiveScale = f.GetEffectiveScale or function() return 1 end end
+    addon.MapHushCoords()
+    assert(over.alpha == 0 and away.alpha == nil)
+    EnumerateFrames = nil
+end)
+
 test("each extra goes on and off", function()
     for _, what in ipairs({ "ring", "compass", "arrow" }) do addon:HandleExtraCommand("map", what .. " on") end
     addon.MapSet("box", true)

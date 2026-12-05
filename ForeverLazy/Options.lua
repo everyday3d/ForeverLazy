@@ -34,6 +34,7 @@ local PAGES = {
     { "Action bars", { "LazyBars action bars", "Each bar", "XP, bag and menu bars", "Action bars" } },
     { "Minimap", { "Minimap looks and extras", "Minimap button box" } },
     { "Info panel", { "LazyPanel info bar" } },
+    { "Chat window", { "LazyChat window" } },
     { "Fishing", { "Casting", "Fishing helpers", "Fishing bar" } },
     { "Battlegrounds", { "Battleground timers", "Alterac Valley", "Timer bars" } },
     { "Chat and groups", { "Chat", "Player tooltips", "Sharing and party", "The Hive" } },
@@ -778,6 +779,23 @@ local function BuildControls(parent)
         function() return DB().panelSkin or "classic" end,
         function(v) DB().panelSkin = v ~= "classic" and v or nil; if addon.PanelRefresh then addon.PanelRefresh() end end)
     Button(content, L("Choose what shows on the panel"), 16, 250, function() if addon.PanelChoose then addon.PanelChoose() end end, true)
+
+    Header(content, "LazyChat window")
+    Label(content, L("My own chat window in place of the game's: tabs for General, Guild, Party, Whispers and Loot. Drag it by a tab, size it by its top right corner."))
+    y = y - 36
+    local function ChatChanged() if addon.ChatRefresh then addon.ChatRefresh() end end
+    Check(content, L("Use LazyChat: my own chat window"), 16,
+        function() return DB().chat == true end,
+        function(v) if addon.ChatEnable then addon.ChatEnable(v) else DB().chat = v or nil end end)
+    Check(content, L("Lock the chat window in place"), 16,
+        function() return DB().chatLock == true end, function(v) DB().chatLock = v or nil; ChatChanged() end)
+    Check(content, L("Show the time on each chat line"), 16,
+        function() return DB().chatTimes ~= false end, function(v) DB().chatTimes = OffFlag(v) end)
+    Slider(content, L("Chat text size"), 10, 20, 1, "%d",
+        function() return DB().chatFont or 13 end, function(v) DB().chatFont = v; ChatChanged() end)
+    Slider(content, L("Chat background"), 0, 100, 5, "%d%%",
+        function() return math.floor((DB().chatAlpha or 0.92) * 100 + 0.5) end, function(v) DB().chatAlpha = v / 100; ChatChanged() end)
+    Button(content, L("Put the chat window back"), 16, 250, function() if addon.ChatReset then addon.ChatReset() end end, true)
 
     Header(content, "Nameplates")
     Check(content, L("Quest icons on nameplates (sword, loot bag, gold !)"), 16,

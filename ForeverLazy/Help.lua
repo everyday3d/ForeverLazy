@@ -280,6 +280,9 @@ end
 -- What is new
 --------------------------------------------------------------------------------
 local NEW = {
+    { "0.52.0", {
+        "LAZYCHAT, my own chat window with pill tabs (off until you turn it on, Options > Chat window). Fixed: LazyBars cooldowns and key bindings, doubled minimap coordinates and compass quest markers. Restart the game after updating.",
+    } },
     { "0.51.0", {
         "LAZYBARS action bars with XP, bag and menu bars, MINIMAP looks and a button box, and the LAZYPANEL info bar: all off until you turn them on in the options. Pillbox UF gets new skins, full-frame ready checks and lively portraits. Restart the game after updating.",
     } },
