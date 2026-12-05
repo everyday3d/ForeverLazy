@@ -549,6 +549,8 @@ local function BuildControls(parent)
         function() return DB().bagsReplace == true end, function(v) DB().bagsReplace = v or nil; if addon.BagSyncWrappers then addon.BagSyncWrappers(true) end end)
     Check(content, L("... new items glow in it until I have looked at them"), 40,
         function() return DB().bagsNewGlow == true end, function(v) DB().bagsNewGlow = v and true or false end)
+    Check(content, L("... and a \"New\" section holds what came in since I last closed it"), 40,
+        function() return DB().bagsNewSection ~= false end, function(v) if v then DB().bagsNewSection = nil else DB().bagsNewSection = false end end)
     Check(content, L("When my bags are full, show the cheapest things I could throw away (/lazy toss shows them any time)"), 16,
         function() return DB().tossPrompt == true end, function(v) DB().tossPrompt = v or nil end)
     Header(content, "Item help")
@@ -1064,7 +1066,7 @@ local function BuildControls(parent)
             function(v) DB()[key] = v and true or nil; BGRedraw() end)
     end
     Header(content, "Battleground timers")
-    Label(content, L("Experimental: please report anything that looks wrong. With the Capping addon loaded, these stay out of its way."))
+    Label(content, L("Beta: please report anything that looks wrong. With the Capping addon loaded, these stay out of its way."))
     y = y - 36
     BGCheck(L("Queue timers: expected wait, time left to accept, and when the battle begins"), "bgQueue")
     BGCheck(L("Time until a base being taken changes hands (Arathi Basin, Alterac Valley, Darkspear Islands)"), "bgNodes")

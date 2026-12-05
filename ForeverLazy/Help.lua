@@ -280,6 +280,9 @@ end
 -- What is new
 --------------------------------------------------------------------------------
 local NEW = {
+    { "0.50.0", {
+        "BAGS: new sections for what is NEW, things to OPEN and SOUL SHARDS, your own categories (press + New category and drag items on), and headings that fold with a click. Grey items always go under Junk.",
+    } },
     { "0.49.0", {
         "RAID MARKS now show on the Pillbox UF frames. The paladin seal watcher keeps your last seal, greyed out once it is gone. And the bags are also their own addon: LazyBags.",
     } },

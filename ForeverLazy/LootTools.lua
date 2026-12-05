@@ -121,10 +121,12 @@ addon.FastLootNow = FastLoot
 -- (bagsNewGlow, on to start with). Moving or splitting stacks is not new: only owning more of something is.
 --------------------------------------------------------------------------------
 local had, fresh = nil, {}          -- itemID -> how many I carried; itemID -> not looked at yet
+local recent = {}                   -- itemID -> came in since the bags were last closed (the "New" section keeps it until then)
 function addon.NewItemTrack(counts)
     if had then
-        for id, n in pairs(counts) do if n > (had[id] or 0) then fresh[id] = true end end
+        for id, n in pairs(counts) do if n > (had[id] or 0) then fresh[id], recent[id] = true, true end end
         for id in pairs(fresh) do if not counts[id] then fresh[id] = nil end end
+        for id in pairs(recent) do if not counts[id] then recent[id] = nil end end
     end
     had = counts
 end
@@ -133,7 +135,11 @@ function addon.ItemIsNew(id)
     return db ~= nil and db.bagsNewGlow == true and id ~= nil and fresh[id] == true
 end
 function addon.ItemSeen(id) if id then fresh[id] = nil end end
-function addon.AllItemsSeen() fresh = {} end
+function addon.AllItemsSeen() fresh, recent = {}, {} end
+function addon.ItemIsRecent(id)
+    local db = DB()
+    return db ~= nil and db.bagsNewSection ~= false and id ~= nil and recent[id] == true
+end
 
 local function CountBags()
     local counts = {}
@@ -347,7 +353,7 @@ ev:SetScript("OnEvent", function(_, event, autoLoot, message)
         end
     elseif event == "BAG_UPDATE_DELAYED" then
         -- (switched off, nothing is counted; switched on again, what I have then is not new)
-        if counting then addon.NewItemTrack(db.bagsNewGlow == true and CountBags() or nil) end
+        if counting then addon.NewItemTrack((db.bagsNewGlow == true or db.bagsNewSection ~= false) and CountBags() or nil) end
         TossRefresh()
     elseif event == "UI_ERROR_MESSAGE" then
         BagsFull(message)

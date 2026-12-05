@@ -22,6 +22,110 @@ local function ByCat() local db = addon.GetDB(); return not (db and db.bagsByCat
 local function TabsOn() local db = addon.GetDB(); return db and db.bagsTabs == true end
 local NUMBAGS = NUM_BAG_SLOTS or 4
 
+--------------------------------------------------------------------------------
+-- My own categories and folded headings (both windows use them). tests/bagcats.lua
+--------------------------------------------------------------------------------
+local function Trim(s) return (tostring(s or ""):gsub("|", ""):gsub("^%s+", ""):gsub("%s+$", "")) end
+local function Redraw() if addon.BankWindowRefresh then addon.BankWindowRefresh() end end
+
+local function CustomList()
+    local db = DB()
+    return db and db.bagsCats or {}
+end
+local function FindCat(name)
+    local want = Trim(name):lower()
+    for i, n in ipairs(CustomList()) do if n:lower() == want then return i, n end end
+end
+-- returns the category's name as stored (an existing one is simply found again)
+function addon.BagCatAdd(name)
+    local db = DB()
+    name = Trim(name)
+    if not db or name == "" or #name > 48 then return nil end
+    local _, have = FindCat(name)
+    if have then return have end
+    db.bagsCats = db.bagsCats or {}
+    table.insert(db.bagsCats, name)
+    Redraw()
+    return name
+end
+function addon.BagCatDelete(name)
+    local db = DB()
+    local i, have = FindCat(name)
+    if not (db and i) then return false end
+    table.remove(db.bagsCats, i)
+    for id, n in pairs(db.bagsCatItems or {}) do if n == have then db.bagsCatItems[id] = nil end end
+    if db.bagsFolded then db.bagsFolded["custom:" .. have] = nil; db.bagsFolded["bank:custom:" .. have] = nil end
+    Redraw()
+    return true
+end
+-- name = nil takes the item out of my categories again
+function addon.BagCatPut(itemID, name)
+    local db = DB()
+    if not (db and itemID) then return end
+    local _, have = FindCat(name or "")
+    db.bagsCatItems = db.bagsCatItems or {}
+    db.bagsCatItems[itemID] = have
+    Redraw()
+end
+function addon.BagCatOf(itemID)
+    local db = DB()
+    local name = db and itemID and db.bagsCatItems and db.bagsCatItems[itemID]
+    if name and FindCat(name) then return name end
+end
+function addon.BagCatNames() return CustomList() end
+
+local function Folded(key)
+    local db = DB()
+    return db ~= nil and db.bagsFolded ~= nil and db.bagsFolded[key] == true
+end
+function addon.BagFold(key)
+    local db = DB()
+    if not db then return end
+    db.bagsFolded = db.bagsFolded or {}
+    db.bagsFolded[key] = (not db.bagsFolded[key]) or nil
+    Redraw()
+end
+
+local function CursorItem()
+    if not GetCursorInfo then return nil end
+    local kind, id = GetCursorInfo()
+    if kind == "item" then return id end
+end
+
+-- a small box to name a new category in; an item I was holding goes straight into it
+local nameBox
+local function AskName(itemID)
+    if not nameBox then
+        local f = CreateFrame("Frame", "ForeverLazyBagsCatName", UIParent, "BackdropTemplate")
+        f:SetSize(260, 74)
+        f:SetPoint("CENTER", 0, 120)
+        f:SetFrameStrata("FULLSCREEN_DIALOG")
+        f:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 14,
+                        insets = { left = 3, right = 3, top = 3, bottom = 3 } })
+        f:SetBackdropColor(0.04, 0.04, 0.06, 0.97)
+        local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        title:SetPoint("TOP", 0, -10)
+        title:SetText(L("Name your new category, then press Enter"))
+        f.edit = CreateFrame("EditBox", nil, f, "InputBoxTemplate")
+        f.edit:SetSize(220, 20)
+        f.edit:SetPoint("BOTTOM", 2, 16)
+        f.edit:SetMaxLetters(24)
+        f.edit:SetAutoFocus(true)
+        f.edit:SetScript("OnEnterPressed", function(self)
+            local name = addon.BagCatAdd(self:GetText())
+            if name and f.item then addon.BagCatPut(f.item, name) end
+            f:Hide()
+        end)
+        f.edit:SetScript("OnEscapePressed", function() f:Hide() end)
+        if UISpecialFrames then table.insert(UISpecialFrames, "ForeverLazyBagsCatName") end
+        nameBox = f
+    end
+    nameBox.item = itemID
+    nameBox.edit:SetText("")
+    nameBox:Show()
+    nameBox.edit:SetFocus()
+end
+
 -- Everything below (up to the end of "Open, close") is ONE bag window. At the bank there are two of them side by side:
 -- the main one shows my bags, the second (isBank) shows the bank, so things can be moved from one to the other.
 local function NewWindow(id, isBank)
@@ -32,8 +136,11 @@ local CategoryOf             -- defined further down
 -- the categories: each one is a tab and a section, and only exists while you carry something of that kind
 local CATS = {
     { key = "all",     text = "All" },
+    { key = "new",     text = "New" },          -- must stay the first section
     { key = "travel",  text = "Travel" },
     { key = "quest",   text = "Quest" },
+    { key = "open",    text = "Open me" },
+    { key = "shard",   text = "Soul Shards" },
     { key = "gear",    text = "Equipment" },
     { key = "food",    text = "Food & drink" },
     { key = "potion",  text = "Potions" },
@@ -90,8 +197,8 @@ local function SlotInfo(bag, slot)
         return nil
     end
     if GetContainerItemInfo then
-        local icon, count, locked, quality, _, _, link = GetContainerItemInfo(bag, slot)
-        if icon then return { iconFileID = icon, stackCount = count, isLocked = locked, quality = quality, hyperlink = link } end
+        local icon, count, locked, quality, _, lootable, link = GetContainerItemInfo(bag, slot)
+        if icon then return { iconFileID = icon, stackCount = count, isLocked = locked, quality = quality, hyperlink = link, hasLoot = lootable } end
     end
     return nil
 end
@@ -256,7 +363,10 @@ local function BuildNow()
         function() DB().bagsTabs = (not TabsOn()) or nil end)
     Row(10, function() return "New item glow: " .. ((DB().bagsNewGlow == true) and "on" or "off") end,
         function() DB().bagsNewGlow = DB().bagsNewGlow ~= true end)
-    panel:SetSize(210, 8 + 10 * 26 + 26)
+    Row(11, function() return "New section: " .. ((DB().bagsNewSection ~= false) and "on" or "off") end,
+        function() if DB().bagsNewSection == false then DB().bagsNewSection = nil else DB().bagsNewSection = false end end)
+    Row(12, function() return "Add a category..." end, function() panel:Hide(); AskName() end)
+    panel:SetSize(210, 8 + 12 * 26 + 26)
     local note = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     note:SetPoint("BOTTOM", 0, 6)
     note:SetWidth(190)
@@ -607,12 +717,17 @@ local HideHeaders, LayoutCategories
 
 CategoryOf = function(e)
     local info = e.info
+    if info and info.quality == 0 then return "junk" end          -- grey things are always junk, new or filed or not
+    local own = info and addon.BagCatOf(info.itemID)
+    if own then return "custom:" .. own end          -- where I put it beats everything
+    if info and addon.ItemIsRecent and e.bag >= 0 and e.bag <= NUMBAGS + (NUM_REAGENTBAG_SLOTS or 0) and addon.ItemIsRecent(info.itemID) then return "new" end
     if info and (info.itemID == 6948 or info.itemName == "Hearthstone") then return "travel" end
     if C_Container and C_Container.GetContainerItemQuestInfo then
         local ok, qi = pcall(C_Container.GetContainerItemQuestInfo, e.bag, e.slot)
         if ok and type(qi) == "table" and (qi.isQuestItem or (qi.questID and qi.questID > 0)) then return "quest" end
     end
-    if info.quality == 0 then return "junk" end
+    if info.hasLoot then return "open" end            -- clams, lockboxes, loot bags
+    if info.itemID == 6265 then return "shard" end
     local classId, subId
     local ref = info.itemID or info.hyperlink
     if ref then
@@ -647,16 +762,74 @@ CategoryOf = function(e)
     return "misc"
 end
 
+-- a heading: click to fold or open it; drop an item on one of mine to file it there, on any other to take it out again
+local function HeaderClick(h, button)
+    local held = CursorItem()
+    if held then
+        if h.custom and GetItemInfo and select(3, GetItemInfo(held)) == 0 then Print(L("grey items always stay under Junk")) end
+        addon.BagCatPut(held, h.custom)
+        if ClearCursor then ClearCursor() end
+    elseif button == "RightButton" then
+        if not h.custom then return end
+        if h.asked == h.custom and GetTime() - h.askedAt < 5 then
+            h.asked = nil
+            addon.BagCatDelete(h.custom)
+        else
+            h.asked, h.askedAt = h.custom, GetTime()
+            Print(L("right-click the heading again to delete the category ") .. h.custom)
+        end
+    else
+        addon.BagFold(h.foldKey)
+        if InCombatLockdown() then Print(L("the heading folds when the fight is over")) end
+    end
+end
 local function Header(i)
     local h = headers[i]
     if not h then
-        h = frame.body:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        h = CreateFrame("Button", nil, frame.body)
+        h.text = h:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        h.text:SetPoint("LEFT", 2, 0)
+        if h.RegisterForClicks then h:RegisterForClicks("LeftButtonUp", "RightButtonUp") end
+        h:SetScript("OnClick", HeaderClick)
+        h:SetScript("OnReceiveDrag", function(self) HeaderClick(self, "LeftButton") end)
+        h:SetScript("OnEnter", function(self)
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            GameTooltip:SetText(L("Click to fold or open"))
+            if self.custom then
+                GameTooltip:AddLine(L("Drag an item here to put it in this category"), 1, 1, 1)
+                GameTooltip:AddLine(L("Drag it onto another heading to take it out"), 1, 1, 1)
+                GameTooltip:AddLine(L("Right-click twice to delete the category"), 0.7, 0.7, 0.7)
+            end
+            GameTooltip:Show()
+        end)
+        h:SetScript("OnLeave", function() GameTooltip:Hide() end)
         headers[i] = h
     end
     return h
 end
+local addButton
+local function AddButton()
+    if not addButton then
+        addButton = CreateFrame("Button", nil, frame.body)
+        addButton:SetSize(120, 18)
+        addButton.text = addButton:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+        addButton.text:SetPoint("LEFT", 2, 0)
+        addButton.text:SetText(L("+ New category"))
+        local function Click()
+            local held = CursorItem()
+            if held and ClearCursor then ClearCursor() end
+            AskName(held)
+        end
+        addButton:SetScript("OnClick", Click)
+        addButton:SetScript("OnReceiveDrag", Click)
+        addButton:SetScript("OnEnter", function(self) self.text:SetTextColor(1, 1, 1) end)
+        addButton:SetScript("OnLeave", function(self) self.text:SetTextColor(0.5, 0.5, 0.5) end)
+    end
+    return addButton
+end
 HideHeaders = function(from)
     for i = from + 1, #headers do headers[i]:Hide() end
+    if from == 0 and addButton then addButton:Hide() end
 end
 
 -- places every slot button in its section, returns the height used (out of combat only)
@@ -684,36 +857,63 @@ LayoutCategories = function(entries, cols)
         b:Show()
     end
     local y, hdr = 0, 0
-    local function Section(label, list, limit)
+    local function Section(key, label, list, limit, custom)
         local count = math.min(#list, limit or #list)
-        if count == 0 then return end
+        if count == 0 and not custom then return end
         hdr = hdr + 1
         local h = Header(hdr)
+        h.foldKey, h.custom = (isBank and "bank:" or "") .. key, custom
+        -- searching (or a category tab) opens everything, so nothing that matches stays tucked away
+        local folded = Folded(h.foldKey) and searchText == "" and not catFilter
+        h.text:SetText("|TInterface\\Buttons\\UI-" .. (folded and "Plus" or "Minus") .. "Button-Up:12|t " .. label)
         h:ClearAllPoints()
-        h:SetPoint("TOPLEFT", frame.body, "TOPLEFT", 2, -y)
-        h:SetText(label)
+        h:SetPoint("TOPLEFT", frame.body, "TOPLEFT", 0, -y)
+        h:SetSize(custom and cols * (SZ + GAP) or ((h.text:GetStringWidth() or 100) + 8), 18)
         h:Show()
         y = y + 18
+        if folded then
+            for n = 1, #list do list[n].b:Hide() end
+            y = y + 4
+            return
+        end
         for n = 1, count do Place(list[n], n, y) end
         for n = count + 1, #list do list[n].b:Hide() end
         y = y + math.ceil(count / cols) * (SZ + GAP) + 6
     end
+    local function Sorted(g)
+        table.sort(g, function(a, b)
+            local qa, qb = a.info.quality or 0, b.info.quality or 0
+            if qa ~= qb then return qa > qb end
+            local na, nb = Name(a), Name(b)
+            if na ~= nb then return na < nb end
+            return (a.bag * 1000 + a.slot) < (b.bag * 1000 + b.slot)
+        end)
+        return g
+    end
     -- empty slots first: one row is enough to drop things into
-    Section("Free (" .. #free .. ")", free, cols)
-    for _, s in ipairs(SECTIONS) do
+    Section("free", "Free (" .. #free .. ")", free, cols)
+    local function Kind(s)
         local g = groups[s.key]
-        if g then
-            table.sort(g, function(a, b)
-                local qa, qb = a.info.quality or 0, b.info.quality or 0
-                if qa ~= qb then return qa > qb end
-                local na, nb = Name(a), Name(b)
-                if na ~= nb then return na < nb end
-                return (a.bag * 1000 + a.slot) < (b.bag * 1000 + b.slot)
-            end)
-            Section(s.text .. " (" .. #g .. ")", g)
+        if g then Section(s.key, s.text .. " (" .. #g .. ")", Sorted(g)) end
+    end
+    -- then what is new, then my own categories (empty ones show too, so there is somewhere to drop things), then the rest
+    Kind(SECTIONS[1])
+    for _, name in ipairs(addon.BagCatNames()) do
+        local g = groups["custom:" .. name] or {}
+        if #g > 0 or not isBank then
+            local label = name .. " (" .. #g .. ")" .. (#g == 0 and "  |cff808080drag an item here|r" or "")
+            Section("custom:" .. name, label, Sorted(g), nil, name)
         end
     end
+    for i = 2, #SECTIONS do Kind(SECTIONS[i]) end
     HideHeaders(hdr)
+    if not isBank then
+        local add = AddButton()
+        add:ClearAllPoints()
+        add:SetPoint("TOPLEFT", frame.body, "TOPLEFT", 0, -y)
+        add:Show()
+        y = y + 20
+    end
     return y
 end
 
@@ -851,7 +1051,7 @@ Refresh = function(contentOnly)
         frame.sort:Show()
     else
         -- another character, or the bank when I am not at it: the saved list
-        if not InCombatLockdown() then for _, bf in pairs(bagFrames) do bf:Hide() end end
+        if not InCombatLockdown() then for _, bf in pairs(bagFrames) do bf:Hide() end; HideHeaders(0) end
         local shown = ShowOther()
         local rows = math.ceil(shown / cols)
         frame.body:SetSize(cols * (SZ + GAP), rows * (SZ + GAP))
@@ -882,6 +1082,7 @@ Refresh = function(contentOnly)
     frame.money:SetPoint("BOTTOMRIGHT", -10, 7)
     local copper = GetMoney and GetMoney() or 0
     frame.money:SetText(mine and (GetCoinTextureString and GetCoinTextureString(copper, 16) or tostring(copper)) or "")
+    if addon.DecorateBagWindow and not isBank then addon.DecorateBagWindow(frame) end          -- LazyBags: the update arrow
     dirty = false
 end
 
@@ -1122,10 +1323,23 @@ function addon:HandleExtraCommand(cmd, rest)
         elseif a == "scale" and tonumber(b) then
             db.bagsScale = math.max(0.5, math.min(2, tonumber(b))); main.Build(); main.Frame():SetScale(db.bagsScale)
             bankWin.Build(); bankWin.Frame():SetScale(db.bagsScale)
+        elseif a == "cat" then
+            local text = (rest or ""):match("^%s*%S+%s*(.-)%s*$") or ""
+            local verb, name = text:match("^(%S*)%s*(.*)$")
+            verb = (verb or ""):lower()
+            if verb == "add" and name ~= "" then
+                local made = addon.BagCatAdd(name)
+                Print(made and (L("category added: ") .. made .. L(". Drag items onto its heading.")) or L("that name is too long"))
+            elseif (verb == "delete" or verb == "remove") and name ~= "" then
+                Print(addon.BagCatDelete(name) and (L("category deleted: ") .. name) or (L("no category called ") .. name))
+            else
+                local list = addon.BagCatNames()
+                Print(L("your categories: ") .. (#list > 0 and table.concat(list, ", ") or "none yet") .. L("   (/lazy bags cat add <name>, /lazy bags cat delete <name>)"))
+            end
         elseif a == "reset" then
             db.bagsPos = nil; main.Build(); main.Frame():ClearAllPoints(); main.Frame():SetPoint("BOTTOMRIGHT", UIParent, "BOTTOMRIGHT", -80, 110)
         else
-            Print(L("/lazy bags  (open)   /lazy bags replace on|off   /lazy bags cols <n>   /lazy bags scale <n>   /lazy bags reset"))
+            Print(L("/lazy bags  (open)   /lazy bags replace on|off   /lazy bags cols <n>   /lazy bags scale <n>   /lazy bags reset   /lazy bags cat"))
         end
         return true
     end

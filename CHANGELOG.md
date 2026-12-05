@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.50.0
+
+A `/reload` is enough after updating.
+
+### New
+- **New section in the bags:** what came in since you last closed them sits together at the top. On to start with.
+- **Open me section:** clams, lockboxes and loot bags.
+- **Soul Shards section.**
+- **Your own bag categories:** press "+ New category", name it, and drag items onto its heading.
+- **Collapse headings:** click any heading to fold it away. Searching opens everything.
+
+### Changed
+- **Grey items always go under Junk**, even new ones and openable ones.
+- **Battlegrounds is now in beta**, after testing in battlegrounds.
+
 ## 0.49.0
 
 A `/reload` is enough after updating.

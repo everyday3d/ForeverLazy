@@ -53,6 +53,18 @@ test("the glow can be switched off", function()
     addon.NewItemTrack({ [9] = 1 })
     assert(not addon.ItemIsNew(9))
 end)
+test("the New section keeps an item after I point at it, until the bags are closed", function()
+    db.bagsNewGlow = true
+    addon.NewItemTrack({})
+    addon.NewItemTrack({ [20] = 1 })
+    addon.ItemSeen(20)
+    assert(not addon.ItemIsNew(20) and addon.ItemIsRecent(20))
+    db.bagsNewSection = false
+    assert(not addon.ItemIsRecent(20))
+    db.bagsNewSection = nil
+    addon.AllItemsSeen()
+    assert(not addon.ItemIsRecent(20))
+end)
 test("toss: grey first and cheapest first; nothing precious, kept, asked for or unsellable", function()
     local function S(name, quality, price, classId, extra)
         local s = { bag = 0, slot = #name, name = name, quality = quality, price = price, classId = classId, count = 1 }
