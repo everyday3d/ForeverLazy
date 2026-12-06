@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.52.7
+
+Fully restart the game after updating (this version adds a new file).
+
+### New
+- **Mount trinket:** your chosen trinket (Carrot on a Stick to start with) is put on when you mount, and your own comes back when you get off. On to start with, in Options under Bags and items, Riding, where you also choose the trinket.
+
 ## 0.52.6
 
 A `/reload` is enough after updating from 0.52.3 or newer.

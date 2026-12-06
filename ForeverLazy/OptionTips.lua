@@ -258,6 +258,7 @@ local TIPS = {
     ["Warn me below this much ammo"] = "The ammo warning starts under this number.",
 
     -- bags, selling, items, crafting, gathering
+    ["Wear my mount trinket while mounted, and put my other trinket back when I get off"] = "When you mount, the trinket you chose (Carrot on a Stick to start with) goes into your second trinket slot, and your own comes back when you get off. The game does not allow it in combat, so it waits until the fight is over.",
     ["Our bag window instead of the game's bags"] = "All your bags in one window with search and sections.",
     ["Warn me before I destroy an item that starts a quest or that my quest needs"] = "A red warning shows over the game's question, and the item's tooltip names the quest.",
     ["Remember what locked chests and doors ask for, and show it in their tooltip"] = "Try a locked one once and it is remembered. /lazy locks lists them.",

@@ -1,0 +1,140 @@
+-- Carrot on a Stick while mounted (no game needed): lua tests/carrot.lua
+local CARROT, TRINKET = 11122, 555
+local worn, bags, mounted, combat, taxi, foreverLazy, db
+CreateFrame = function() return { SetScript = function() end } end
+UnitName = function() return "Me" end
+GetRealmName = function() return "Realm" end
+IsMounted = function() return mounted end
+UnitOnTaxi = function() return taxi end
+InCombatLockdown = function() return combat end
+C_AddOns = { IsAddOnLoaded = function(n) return n == "ForeverLazy" and foreverLazy end }
+GetItemCount = function(id) local n = bags[id] and 1 or 0; for _, w in pairs(worn) do if w == id then n = n + 1 end end return n end
+GetInventoryItemID = function(_, slot) return worn[slot] end
+GetInventoryItemLink = function(_, slot) return worn[slot] and ("|Hitem:" .. worn[slot] .. ":0|h[x]|h") or nil end
+EquipItemByName = function(item, slot)
+    local id = tonumber(item) or tonumber(item:match("item:(%d+)"))
+    if worn[slot] then bags[worn[slot]] = true end
+    bags[id] = nil
+    worn[slot] = id
+end
+local held
+PickupInventoryItem = function(slot) held = worn[slot]; worn[slot] = nil end
+C_Container = {
+    GetContainerNumFreeSlots = function() return 1, 0 end,
+    GetContainerNumSlots = function() return 1 end,
+    GetContainerItemInfo = function() return nil end,
+    PickupContainerItem = function() bags[held] = true end,
+}
+
+local function Load(name)
+    local addon = { GetDB = function() return db end }
+    assert(loadfile("ForeverLazy/Carrot.lua"))(name or "ForeverLazy", { addon = addon })
+    return addon
+end
+local function Fresh()
+    worn, bags, mounted, combat, taxi, foreverLazy, db = { [14] = TRINKET }, { [CARROT] = true }, false, false, false, false, {}
+    return Load()
+end
+
+local passed, failed = 0, 0
+local function test(name, fn)
+    local ok, err = pcall(fn)
+    if ok then passed = passed + 1 else failed = failed + 1; print("FAIL " .. name .. ": " .. tostring(err)) end
+end
+
+test("on by default: worn when mounted, my trinket back after", function()
+    local a = Fresh()
+    mounted = true; a.CarrotStep()
+    assert(worn[14] == CARROT)
+    mounted = false; a.CarrotStep(); a.CarrotStep()
+    assert(worn[14] == TRINKET and next(db.carrotWas) == nil)
+end)
+test("unticked it does nothing, and unticking in the saddle puts my trinket back", function()
+    local a = Fresh()
+    db.autoCarrot = false; mounted = true; a.CarrotStep()
+    assert(worn[14] == TRINKET)
+    db.autoCarrot = nil; a.CarrotStep(); db.autoCarrot = false; a.CarrotStep()
+    assert(worn[14] == TRINKET)
+end)
+test("nothing changes in a fight or on a flight path; it catches up afterwards", function()
+    local a = Fresh()
+    combat, mounted = true, true; a.CarrotStep()
+    assert(worn[14] == TRINKET)
+    combat = false; a.CarrotStep()
+    assert(worn[14] == CARROT)
+    mounted, combat = false, true; a.CarrotStep()
+    assert(worn[14] == CARROT)
+    combat = false; a.CarrotStep()
+    assert(worn[14] == TRINKET)
+    mounted, taxi = true, true; a.CarrotStep()
+    assert(worn[14] == TRINKET)
+end)
+test("an empty trinket slot is left empty again", function()
+    local a = Fresh()
+    worn[14] = nil
+    mounted = true; a.CarrotStep()
+    mounted = false; a.CarrotStep(); a.CarrotStep()
+    assert(worn[14] == nil and bags[CARROT])
+end)
+test("a carrot I put on myself stays on, and one I take off stays off for that ride", function()
+    local a = Fresh()
+    worn[13], bags[CARROT] = CARROT, nil
+    mounted = true; a.CarrotStep(); mounted = false; a.CarrotStep()
+    assert(worn[13] == CARROT and worn[14] == TRINKET)
+    a = Fresh()
+    mounted = true; a.CarrotStep(); a.CarrotStep()
+    EquipItemByName(TRINKET, 14); a.CarrotStep()
+    assert(worn[14] == TRINKET)
+end)
+test("no carrot, nothing happens", function()
+    local a = Fresh()
+    bags[CARROT] = nil; mounted = true; a.CarrotStep()
+    assert(worn[14] == TRINKET and db.carrotWas == nil)
+end)
+test("with Forever Lazy installed the compass leaves it to Forever Lazy", function()
+    Fresh()
+    foreverLazy, mounted = true, true
+    Load("ForeverLazyCompass").CarrotStep()
+    assert(worn[14] == TRINKET)
+    foreverLazy = false
+    Load("ForeverLazyCompass").CarrotStep()
+    assert(worn[14] == CARROT)
+end)
+
+local OTHER = 777
+GetItemInfoInstant = function(id) return id, nil, nil, (id == TRINKET or id == OTHER) and "INVTYPE_TRINKET" or "INVTYPE_HEAD" end
+GetItemInfo = function(id) return ({ [CARROT] = "Carrot on a Stick", [TRINKET] = "Old Charm", [OTHER] = "Riding Charm" })[id] end
+C_Container.GetContainerNumSlots = function(bag) return bag == 0 and 3 or 0 end
+C_Container.GetContainerItemInfo = function(_, slot) local ids = {} for id in pairs(bags) do ids[#ids + 1] = id end table.sort(ids) return ids[slot] and { itemID = ids[slot] } or nil end
+
+test("another trinket can be chosen from the ones I have, and it is the one worn", function()
+    local a = Fresh()
+    bags[OTHER], bags[99] = true, true
+    local shown
+    a.ShowMenu = function(items) shown = items end
+    a.MountTrinketMenu()
+    assert(#shown == 3, "carrot, my own and the other, not the hat: " .. #shown)
+    assert(shown[1].text:find("Carrot") and shown[1].text:find("chosen"))
+    shown[3].fn()
+    assert(db.mountTrinket == OTHER and a.MountTrinketName() == "Riding Charm")
+    mounted = true; a.CarrotStep()
+    assert(worn[14] == OTHER)
+    mounted = false; a.CarrotStep(); a.CarrotStep()
+    assert(worn[14] == TRINKET)
+end)
+test("choosing another while riding swaps it and still gives my own back", function()
+    local a = Fresh()
+    bags[OTHER] = true
+    mounted = true; a.CarrotStep()
+    local shown
+    a.ShowMenu = function(items) shown = items end
+    a.MountTrinketMenu()
+    for _, it in ipairs(shown) do if it.text:find("Riding Charm") then it.fn() end end
+    a.CarrotStep(); a.CarrotStep()
+    assert(worn[14] == OTHER)
+    mounted = false; a.CarrotStep()
+    assert(worn[14] == TRINKET)
+end)
+
+print(passed .. " passed, " .. failed .. " failed")
+if failed > 0 then os.exit(1) end

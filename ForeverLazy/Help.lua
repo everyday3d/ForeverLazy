@@ -280,6 +280,9 @@ end
 -- What is new
 --------------------------------------------------------------------------------
 local NEW = {
+    { "0.52.7", {
+        "NEW: your chosen mount trinket (Carrot on a Stick to start with) is put on when you mount, and your own comes back after. Options, Bags and items, Riding.",
+    } },
     { "0.52.6", {
         "FIXED: an error on every bag change with the new item glow and the New section both off.",
     } },

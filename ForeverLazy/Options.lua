@@ -29,7 +29,7 @@ local PAGES = {
     { "Quests and map", { "Quest map", "Services on the map", "Map pins", "Quest tracker", "Finding quests", "Quest hints", "Dungeons and class quests", "Quest sounds", "Library books" } },
     { "Combat", { "Nameplates", "Which plates", "Plates v2", "Plates v1", "Damage meter", "Gear" } },
     { "My class", { "Class options", "Paladin blessings", "Paladin helpers", "Paladin panel", "Hunter pet", "Shaman panel", "Totems", "Shaman buffs", "Shaman helpers" } },
-    { "Bags and items", { "Bags", "Item help", "Selling and looting", "Item tooltips", "Crafting", "Ore and herb nodes" } },
+    { "Bags and items", { "Bags", "Riding", "Item help", "Selling and looting", "Item tooltips", "Crafting", "Ore and herb nodes" } },
     { "Pillbox UF", { "Pillbox UF frames" } },
     { "Action bars", { "LazyBars action bars", "Each bar", "XP, bag and menu bars", "Action bars" } },
     { "Minimap", { "Minimap looks and extras", "Minimap button box" } },
@@ -548,6 +548,15 @@ local function BuildControls(parent)
         function() return DB().blessPanel == true end, function(v) DB().blessPanel = v and true or false; if addon.BlessingsRefresh then addon.BlessingsRefresh() end end)
     Check(content, L("... the old, square look for the blessing panel"), 40,
         function() return DB().blessPlain == true end, function(v) DB().blessPlain = v and true or nil; if addon.BlessingsRefresh then addon.BlessingsRefresh() end end)
+    Header(content, "Riding")
+    Check(content, L("Wear my mount trinket while mounted, and put my other trinket back when I get off"), 16,
+        function() return DB().autoCarrot ~= false end, function(v) if v then DB().autoCarrot = nil else DB().autoCarrot = false end end)
+    do
+        local pick
+        local function Words() if addon.MountTrinketName then pick:SetText(L("Mount trinket") .. ": " .. addon.MountTrinketName()) end end
+        pick = Button(content, L("Mount trinket"), 40, 300, function() if addon.MountTrinketMenu then addon.MountTrinketMenu(Words) end end, true)
+        refreshers[#refreshers + 1] = Words
+    end
     Header(content, "Bags")
     Check(content, L("Our bag window instead of the game's bags"), 16,
         function() return DB().bagsReplace == true end, function(v) DB().bagsReplace = v or nil; if addon.BagSyncWrappers then addon.BagSyncWrappers(true) end end)
