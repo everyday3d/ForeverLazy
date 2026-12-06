@@ -112,6 +112,26 @@ function addon.ChatKind(id)
     return kindOf and kindOf[id] or nil
 end
 
+-- In a dungeon the game hides the chat type of what other players say (a secret value), so the line is sorted by its colour
+-- instead: party, raid and instance chat each have their own colour in the game's chat settings
+local colours
+function addon.ChatKindByColour(r, g, b)
+    if type(r) ~= "number" or type(g) ~= "number" or type(b) ~= "number" or Secret(r) or Secret(g) or Secret(b) then return nil end
+    if not colours or #colours == 0 then
+        colours = {}
+        for tab, names in pairs(KINDS) do
+            for _, name in ipairs(names) do
+                local info = _G.ChatTypeInfo and _G.ChatTypeInfo[name]
+                if info and type(info.r) == "number" then colours[#colours + 1] = { info.r, info.g, info.b, tab } end
+            end
+        end
+    end
+    for _, c in ipairs(colours) do
+        if math.abs(c[1] - r) < 0.02 and math.abs(c[2] - g) < 0.02 and math.abs(c[3] - b) < 0.02 then return c[4] end
+    end
+    return nil
+end
+
 -- the time in front of a line, unless the game is already set to put one there
 local function Stamped(text)
     if DB().chatTimes == false or not date then return text end
@@ -130,7 +150,7 @@ end
 local function Receive(text, r, g, b, id, old)
     if type(text) == "nil" then return end
     if not old then text = Stamped(text) end
-    local kind = addon.ChatKind(id)
+    local kind = addon.ChatKind(id) or addon.ChatKindByColour(r, g, b)
     tabs.all.log:AddMessage(text, r, g, b)
     local tab = kind and tabs[kind]
     if not tab then return end

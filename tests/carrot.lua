@@ -136,5 +136,39 @@ test("choosing another while riding swaps it and still gives my own back", funct
     assert(worn[14] == TRINKET)
 end)
 
+local function ticks(a, n) for _ = 1, n do a.CarrotStep() end end
+
+test("two mount trinkets are off to start with: only the second slot changes", function()
+    local a = Fresh()
+    worn[13] = 123; bags[OTHER] = true
+    mounted = true; ticks(a, 4)
+    assert(worn[14] == CARROT and worn[13] == 123)
+end)
+test("two mount trinkets when asked: both on while mounted, both of mine back after", function()
+    local a = Fresh()
+    worn[13] = 123; bags[OTHER] = true
+    db.mountTrinketTwo, db.mountTrinket2 = true, OTHER
+    mounted = true; ticks(a, 6)
+    assert(worn[14] == CARROT and worn[13] == OTHER, "both on: " .. tostring(worn[13]) .. " " .. tostring(worn[14]))
+    mounted = false; ticks(a, 8)
+    assert(worn[14] == TRINKET and worn[13] == 123, "mine back: " .. tostring(worn[13]) .. " " .. tostring(worn[14]))
+    assert(next(db.carrotWas) == nil and next(db.carrotWas2) == nil)
+end)
+test("the second one can be picked from a menu, and untick puts my trinket back", function()
+    local a = Fresh()
+    worn[13] = 123; bags[OTHER] = true
+    local shown
+    a.ShowMenu = function(items) shown = items end
+    a.MountTrinketMenuTwo()
+    assert(shown[1].text:find("same again") and shown[1].text:find("chosen"))
+    for _, it in ipairs(shown) do if it.text:find("Riding Charm") then it.fn() end end
+    assert(db.mountTrinket2 == OTHER and a.MountTrinketNameTwo() == "Riding Charm")
+    db.mountTrinketTwo = true
+    mounted = true; ticks(a, 6)
+    assert(worn[13] == OTHER and worn[14] == CARROT)
+    db.mountTrinketTwo = nil; ticks(a, 4)
+    assert(worn[13] == 123 and worn[14] == CARROT, "the second goes back at once, the first stays for the ride")
+end)
+
 print(passed .. " passed, " .. failed .. " failed")
 if failed > 0 then os.exit(1) end

@@ -572,6 +572,14 @@ local function BuildControls(parent)
         pick = Button(content, L("Mount trinket"), 40, 300, function() if addon.MountTrinketMenu then addon.MountTrinketMenu(Words) end end, true)
         refreshers[#refreshers + 1] = Words
     end
+    Check(content, L("Wear two mount trinkets while mounted (the second goes in my first trinket slot)"), 16,
+        function() return DB().mountTrinketTwo == true end, function(v) DB().mountTrinketTwo = v and true or nil end)
+    do
+        local pick
+        local function Words() if addon.MountTrinketNameTwo then pick:SetText(L("Second mount trinket") .. ": " .. addon.MountTrinketNameTwo()) end end
+        pick = Button(content, L("Second mount trinket"), 40, 300, function() if addon.MountTrinketMenuTwo then addon.MountTrinketMenuTwo(Words) end end, true)
+        refreshers[#refreshers + 1] = Words
+    end
     Header(content, "Bags")
     Check(content, L("Our bag window instead of the game's bags"), 16,
         function() return DB().bagsReplace == true end, function(v) DB().bagsReplace = v or nil; if addon.BagSyncWrappers then addon.BagSyncWrappers(true) end end)

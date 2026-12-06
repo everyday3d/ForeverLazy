@@ -280,6 +280,10 @@ end
 -- What is new
 --------------------------------------------------------------------------------
 local NEW = {
+    { "0.52.11", {
+        "NEW: two mount trinkets. Off until you tick it: Options, Bags and items, Riding.",
+        "FIXED: party, raid and instance chat reach the Party tab of LazyChat in a dungeon.",
+    } },
     { "0.52.10", {
         "FIXED: action bar errors. LazyBars leaves the game's pet bar alone, so the cooldown, flyout and pet bar errors stop.",
         "FIXED: range colours hook nothing while tullaRange does the job or the option is off.",

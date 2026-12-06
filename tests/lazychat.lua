@@ -104,6 +104,20 @@ test("each line lands in General and in its own tab, with the time", function()
     GetCVar = function() return "none" end
 end)
 
+test("in a dungeon, where the chat type is hidden, party lines are sorted by their colour", function()
+    ChatTypeInfo.PARTY = { id = 2, r = 0.667, g = 0.667, b = 1 }
+    ChatTypeInfo.INSTANCE_CHAT = { id = 3, r = 1, g = 0.5, b = 0 }
+    ChatTypeInfo.GUILD = { id = 4, r = 0.25, g = 1, b = 0.25 }
+    issecretvalue = function(v) return v == "hidden" end
+    assert(addon.ChatKindByColour(0.667, 0.667, 1) == "party" and addon.ChatKindByColour(1, 0.5, 0) == "party")
+    assert(addon.ChatKindByColour(0.25, 1, 0.25) == "guild" and addon.ChatKindByColour(0.3, 0.3, 0.3) == nil)
+    assert(addon.ChatKindByColour("hidden", 1, 1) == nil, "a hidden colour is left alone")
+    local before = #log(3).lines
+    for _, h in ipairs(hooks) do if h[2] == "AddMessage" then h[3](ChatFrame1, "inc", 0.667, 0.667, 1, "hidden") end end
+    assert(#log(3).lines == before + 1, "it reaches the Party tab")
+    issecretvalue = nil
+end)
+
 test("tabs count what has not been seen", function()
     assert(label(4):find("1") and label(2) == "Guild" and label(5) == "Loot", "on General only whispers count")
     addon.ChatPick("whisper")

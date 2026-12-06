@@ -7,7 +7,9 @@ local addon = ns.addon
 
 local CARROT = 11122
 local SLOT = 14                     -- the second trinket
-local handled = false               -- worn once this ride: if I take it off myself, it stays off until the next one
+local SLOT_A = 13                   -- the first trinket: only used when I ask for two mount trinkets (mountTrinketTwo)
+local handled = { false, false }    -- worn once this ride: if I take it off myself, it stays off until the next one
+local tried = { 0, 0 }              -- attempts this ride, so a trinket that will not go on (a unique one) is not tried for ever
 
 local function Count(id)
     local f = (C_Item and C_Item.GetItemCount) or GetItemCount
@@ -57,6 +59,8 @@ end
 
 -- the trinket to ride with
 local function Wanted(db) return tonumber(db.mountTrinket) or CARROT end
+-- the second one, when I ask for two: another I chose, else the same again (which needs two of them)
+local function WantedTwo(db) return tonumber(db.mountTrinket2) or Wanted(db) end
 
 local function Name(id)
     local name = C_Item and C_Item.GetItemNameByID and C_Item.GetItemNameByID(id)
@@ -104,45 +108,82 @@ function addon.MountTrinketMenu(after)
     for _, t in ipairs(addon.MountTrinkets()) do
         items[#items + 1] = { text = t.name .. (t.id == Wanted(db) and "  |cff6bd16b(chosen)|r" or ""), fn = function()
             db.mountTrinket = t.id ~= CARROT and t.id or nil
-            handled = false
+            handled[1], handled[2] = false, false
             if after then after() end
         end }
     end
     addon.ShowMenu(items, "Mount trinket")
 end
 
+function addon.MountTrinketNameTwo()
+    local db = addon.GetDB and addon.GetDB()
+    return Name(db and WantedTwo(db) or CARROT)
+end
+
+-- the choice for the second mount trinket ("the same again" is the first entry)
+function addon.MountTrinketMenuTwo(after)
+    local db = addon.GetDB()
+    local items = { { text = "The same again" .. (not db.mountTrinket2 and "  |cff6bd16b(chosen)|r" or ""), fn = function()
+        db.mountTrinket2 = nil
+        handled[2] = false
+        if after then after() end
+    end } }
+    for _, t in ipairs(addon.MountTrinkets()) do
+        items[#items + 1] = { text = t.name .. (t.id == tonumber(db.mountTrinket2) and "  |cff6bd16b(chosen)|r" or ""), fn = function()
+            db.mountTrinket2 = t.id
+            handled[2] = false
+            if after then after() end
+        end }
+    end
+    addon.ShowMenu(items, "Second mount trinket")
+end
+
+local function WornCount(id) return (Worn(13) == id and 1 or 0) + (Worn(14) == id and 1 or 0) end
+
+-- One trinket slot: put the wanted one on while riding, and my own back after. `need` is how many of it must be worn (two
+-- when both slots want the same one). True when it put something on or took something off this time.
+local function Step(db, i, store, slot, want, need, riding, on)
+    local me = Mine()
+    local was = db[store] and db[store][me]
+    if on and riding then
+        if WornCount(want) >= need then handled[i] = true; return false end
+        if handled[i] or Count(want) == 0 or not CanChange() then return false end
+        tried[i] = tried[i] + 1
+        if i == 2 and tried[i] > 4 then handled[i] = true; return false end
+        if was and Worn(was.slot) == was.item then
+            was.item = want                         -- I chose another while riding: swap it, still remembering my own
+            Equip(want, was.slot)
+            return true
+        end
+        db[store] = db[store] or {}
+        db[store][me] = { slot = slot, item = want, link = GetInventoryItemLink and GetInventoryItemLink("player", slot) or false }
+        Equip(want, slot)
+        return true
+    end
+    if not was then return false end
+    if Worn(was.slot) ~= was.item then db[store][me] = nil; return false end      -- back to normal, or I changed it myself
+    if not CanChange() then return false end
+    if was.link then
+        local id = tonumber(tostring(was.link):match("item:(%d+)"))
+        if id and Count(id) > 0 then Equip(was.link, was.slot) else db[store][me] = nil end    -- it is gone: leave things be
+    else
+        TakeOff(was.slot)
+    end
+    return true
+end
+
 function addon.CarrotStep()
     local db = addon.GetDB and addon.GetDB()
     if not db or OtherDoesIt() then return end
     local riding = IsMounted and IsMounted() and not (UnitOnTaxi and UnitOnTaxi("player")) and true or false
-    if not riding then handled = false end
-    local me = Mine()
-    local was = db.carrotWas and db.carrotWas[me]
+    if not riding then handled[1], handled[2], tried[1], tried[2] = false, false, 0, 0 end
+    local on = db.autoCarrot ~= false
     local want = Wanted(db)
-    if db.autoCarrot ~= false and riding then
-        if Worn(13) == want or Worn(14) == want then handled = true; return end
-        if handled or Count(want) == 0 or not CanChange() then return end
-        if was and Worn(was.slot) == was.item then
-            was.item = want                         -- I chose another while riding: swap it, still remembering my own
-            Equip(want, was.slot)
-            return
-        end
-        db.carrotWas = db.carrotWas or {}
-        db.carrotWas[me] = { slot = SLOT, item = want, link = GetInventoryItemLink and GetInventoryItemLink("player", SLOT) or false }
-        Equip(want, SLOT)
-        return
-    end
-    if not was then return end
-    if Worn(was.slot) ~= was.item then db.carrotWas[me] = nil; return end      -- back to normal, or I changed it myself
-    if not CanChange() then return end
-    if was.link then
-        local id = tonumber(tostring(was.link):match("item:(%d+)"))
-        if id and Count(id) > 0 then Equip(was.link, was.slot) else db.carrotWas[me] = nil end    -- it is gone: leave things be
-    else
-        TakeOff(was.slot)
-    end
+    -- one change at a time: the game holds an item while it moves
+    if Step(db, 1, "carrotWas", SLOT, want, 1, riding, on) then return end
+    local want2 = WantedTwo(db)
+    Step(db, 2, "carrotWas2", SLOT_A, want2, want2 == want and 2 or 1, riding, on and db.mountTrinketTwo == true)
 end
-
 local frame = CreateFrame("Frame")
 local acc = 0
 frame:SetScript("OnUpdate", function(_, dt)

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.52.11
+
+### New
+- **Two mount trinkets:** a tick box in Options, Bags and items, Riding (off until you tick it). When you mount, a second mount trinket goes into your first trinket slot as well, and your own come back when you get off. Pick it with the new Second mount trinket button; The same again needs two of that trinket and one that is not unique.
+
+### Fixed
+- **Party tab in a dungeon:** party, raid and instance chat now reach the Party tab of LazyChat. In a dungeon the game hides which kind of chat a line is, so the tab sorts them by their colour.
+
 ## 0.52.10
 
 ### Fixed
