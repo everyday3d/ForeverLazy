@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.52.9
+
+Fully restart the game after updating (this version adds a new file).
+
+### New
+- **Version line in the options:** Options, Start here, Help shows which version is running and whether a newer one has been seen. An addon cannot look it up online, so it learns of a newer version from players in your group or guild who run one (Forever Lazy shows its What's new button as before). The addons that go with Forever Lazy (Compass, LazyBags, LazyShaman, Blessings, Pillbox UF) show the same line on their own settings pages.
+
 ## 0.52.8
 
 Fully restart the game after updating (this version adds new files).

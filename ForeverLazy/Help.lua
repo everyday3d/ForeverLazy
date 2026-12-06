@@ -280,6 +280,9 @@ end
 -- What is new
 --------------------------------------------------------------------------------
 local NEW = {
+    { "0.52.9", {
+        "NEW: the options show which version you are running and whether a newer one has been seen. Options, Start here, Help.",
+    } },
     { "0.52.8", {
         "NEW: the LEVELLING ROUTE, a set route from level 1 to 60 that the compass follows step by step, with a small panel. Off until you tick it: Options, Levelling Route.",
         "NEW: a new look. Pop-ups are cards and our windows are navy and gold.",

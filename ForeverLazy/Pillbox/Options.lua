@@ -293,6 +293,15 @@ local function Build()
     how:SetPoint("LEFT", lock, "RIGHT", 10, 0)
     Size(how, SMALL)
     how:SetText("Unlocked, drag any frame. The gray box and target frames show while this is open.")
+    -- which version is running, and whether a newer one has been seen (standalone only: Forever Lazy has its own line)
+    if ns.UpdateShort then
+        local version = body:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+        version:SetPoint("BOTTOMLEFT", 16, 68)
+        Size(version, SMALL)
+        version:SetText(ns.UpdateShort())
+        body:HookScript("OnShow", function() version:SetText(ns.UpdateShort()) end)
+        ns.UpdateOnChange = function() version:SetText(ns.UpdateShort()) end
+    end
     w:Hide()
     -- the target frames come up for arranging, and go again, with this window
     w:SetScript("OnShow", function() if F.Apply then F.Apply() end end)

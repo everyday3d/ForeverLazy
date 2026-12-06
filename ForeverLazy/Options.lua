@@ -471,6 +471,18 @@ local function BuildControls(parent)
     local langBtn
     langBtn = Button(content, "", 16, 330, function() if addon.LanguageCycle then addon.LanguageCycle() end end, true)
     refreshers[#refreshers + 1] = function() if addon.LanguageName then langBtn:SetText(L("Language") .. ": " .. addon.LanguageName()) end end
+    -- which version is running, and whether a newer one has been seen (from players in my group or guild)
+    if addon.UpdateLines then
+        local line1, line2 = addon.UpdateLines()
+        local v1 = Label(content, line1)
+        y = y - 22
+        local v2 = Label(content, line2)
+        y = y - 44
+        refreshers[#refreshers + 1] = function()
+            local a, b = addon.UpdateLines()
+            v1:SetText(a); v2:SetText(b)
+        end
+    end
 
     Header(content, "Quest sounds")
     Label(content, L("Sounds from the game, nothing to install. A quest ready to hand in plays a voice (Peasant 'Job's done!' for the Alliance, Peon 'Work complete!' for the Horde). A finished quest step plays an effect."))
