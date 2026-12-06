@@ -302,7 +302,7 @@ local function Build()
     title:SetText(L("Group finder filter"))
     local close = LookClose(CreateFrame("Button", nil, w, "UIPanelCloseButton"))
     close:SetPoint("TOPRIGHT", 2, 2)
-    table.insert(UISpecialFrames, "ForeverLazy_GroupFilter")
+    do local n = "ForeverLazy_GroupFilter"; local sc = securecallfunction or function(fn, ...) return fn(...) end; if _G[n] then sc(rawset, _G, n, _G[n]) end; sc(table.insert, UISpecialFrames, n) end
 
     -- search box
     local lbl = w:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")

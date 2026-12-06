@@ -263,7 +263,7 @@ local function Build()
     heat:SetSize(120, 26); heat:SetText(L("XP hot spots")); heat:SetPoint("LEFT", rebuild, "RIGHT", 6, 0)
     heat:SetScript("OnClick", function() Run("xpmap") end)
 
-    table.insert(UISpecialFrames, "ForeverLazy_Guide")
+    do local n = "ForeverLazy_Guide"; local sc = securecallfunction or function(fn, ...) return fn(...) end; if _G[n] then sc(rawset, _G, n, _G[n]) end; sc(table.insert, UISpecialFrames, n) end
     f:SetScript("OnShow", Refresh)
     f:Hide()
     return f

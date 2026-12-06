@@ -475,8 +475,8 @@ local function HideGameCast()
     for _, name in ipairs({ "PlayerCastingBarFrame", "CastingBarFrame" }) do
         local bar = _G[name]
         if bar then
-            bar:UnregisterAllEvents()
-            bar:Hide()
+            if securecallfunction then securecallfunction(bar.UnregisterAllEvents, bar); securecallfunction(bar.Hide, bar)
+            else bar:UnregisterAllEvents(); bar:Hide() end
             castHidden = true
         end
     end
@@ -1016,12 +1016,12 @@ function Units.Apply()
         if spec.key == "player" and on and db.playerCast ~= false and db.hideGameCast then HideGameCast() end
         -- the game's own combo points float where its target frame was: put them away with it
         if spec.key == "target" and on and db.combo == true and db.hideGameTarget and not gameHidden.ComboFrame and ComboFrame then
-            ComboFrame:UnregisterAllEvents()
-            ComboFrame:Hide()
+            if securecallfunction then securecallfunction(ComboFrame.UnregisterAllEvents, ComboFrame); securecallfunction(ComboFrame.Hide, ComboFrame)
+            else ComboFrame:UnregisterAllEvents(); ComboFrame:Hide() end
             gameHidden.ComboFrame = true
         end
         if on and spec.hide and db[spec.hide] and not gameHidden[spec.game] and _G[spec.game] and RegisterStateDriver then
-            RegisterStateDriver(_G[spec.game], "visibility", "hide")
+            (securecallfunction or function(fn, ...) return fn(...) end)(RegisterStateDriver, _G[spec.game], "visibility", "hide")
             gameHidden[spec.game] = true
         end
     end

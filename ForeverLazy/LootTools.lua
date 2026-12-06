@@ -280,7 +280,7 @@ local function BuildToss()
     f:SetBackdropColor(0.04, 0.04, 0.06, 0.95)
     f:SetBackdropBorderColor(0.6, 0.6, 0.7, 1)
     if addon.Look then addon.Look.Backdrop(f, 0.95) end
-    if UISpecialFrames then table.insert(UISpecialFrames, "ForeverLazyTossFrame") end
+    if UISpecialFrames then do local n = "ForeverLazyTossFrame"; local sc = securecallfunction or function(fn, ...) return fn(...) end; if _G[n] then sc(rawset, _G, n, _G[n]) end; sc(table.insert, UISpecialFrames, n) end end
     local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     title:SetPoint("TOPLEFT", 12, -10)
     title:SetText(L("Bags full? Toss this"))

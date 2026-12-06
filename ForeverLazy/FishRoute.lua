@@ -278,7 +278,7 @@ local function Build()
     texts.title:SetText(L("Fishing route"))
     texts.fish:SetText(L("Fish in one of these (click to set the compass):"))
     texts.foot:SetText(L("Zone numbers come from fishing guides and may be wrong on WoW Forever."))
-    if UISpecialFrames and tinsert then tinsert(UISpecialFrames, "ForeverLazy_FishRoute") end
+    if UISpecialFrames and tinsert then do local n = "ForeverLazy_FishRoute"; local sc = securecallfunction or function(fn, ...) return fn(...) end; if _G[n] then sc(rawset, _G, n, _G[n]) end; sc(table.insert, UISpecialFrames, n) end end
     win:Hide()
 end
 

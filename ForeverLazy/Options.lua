@@ -572,7 +572,7 @@ local function BuildControls(parent)
         pick = Button(content, L("Mount trinket"), 40, 300, function() if addon.MountTrinketMenu then addon.MountTrinketMenu(Words) end end, true)
         refreshers[#refreshers + 1] = Words
     end
-    Check(content, L("Wear two mount trinkets while mounted (the second goes in my first trinket slot)"), 16,
+    Check(content, L("Wear two mount trinkets while mounted (the second goes in my second trinket slot)"), 16,
         function() return DB().mountTrinketTwo == true end, function(v) DB().mountTrinketTwo = v and true or nil end)
     do
         local pick
@@ -1758,7 +1758,7 @@ function addon:OpenOptions()
         panel:ClearAllPoints()
         panel:SetPoint("TOPLEFT", 4, -24)
         panel:SetPoint("BOTTOMRIGHT", -4, 4)
-        tinsert(UISpecialFrames, "ForeverLazy_OptionsWindow")
+        do local n = "ForeverLazy_OptionsWindow"; local sc = securecallfunction or function(fn, ...) return fn(...) end; if _G[n] then sc(rawset, _G, n, _G[n]) end; sc(table.insert, UISpecialFrames, n) end
         panel:SetScript("OnShow", function() AttachTo(panel) end)
     end
     standalone:SetShown(not standalone:IsShown())
@@ -1883,7 +1883,7 @@ local function ShowWelcome()
                 addon:OpenOptions()
             end
         end)
-        table.insert(UISpecialFrames, "ForeverLazy_Welcome")
+        do local n = "ForeverLazy_Welcome"; local sc = securecallfunction or function(fn, ...) return fn(...) end; if _G[n] then sc(rawset, _G, n, _G[n]) end; sc(table.insert, UISpecialFrames, n) end
         f:Hide()
         welcomeFrame = f
     end

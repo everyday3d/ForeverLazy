@@ -394,7 +394,7 @@ local function ShowResults(want, mine, list, names, note)
         f.content = CreateFrame("Frame", nil, scroll)
         f.content:SetSize(440, 10)
         scroll:SetScrollChild(f.content)
-        table.insert(UISpecialFrames, "ForeverLazy_NodeFinder")
+        do local n = "ForeverLazy_NodeFinder"; local sc = securecallfunction or function(fn, ...) return fn(...) end; if _G[n] then sc(rawset, _G, n, _G[n]) end; sc(table.insert, UISpecialFrames, n) end
         f:Hide()
         win = f
     end

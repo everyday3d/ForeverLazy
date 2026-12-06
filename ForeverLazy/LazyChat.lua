@@ -336,7 +336,9 @@ end
 -- The game's window gives way. Its edit box stays: typing, commands and whispers work as ever
 --------------------------------------------------------------------------------
 local function PutAway(f)
-    if f and f.SetParent then f:SetParent(hidden) end
+    if f and f.SetParent then
+        if securecallfunction then securecallfunction(f.SetParent, f, hidden) else f:SetParent(hidden) end
+    end
 end
 
 local function TakeEditBox()

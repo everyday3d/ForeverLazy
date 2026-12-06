@@ -108,6 +108,13 @@ local function ShowBuyTip(owner, placed, why)
     GameTooltip:Show()
 end
 
+-- calls on the game's own frames go through securecallfunction, so what its code writes meanwhile is not marked as mine
+local function Sec(obj, name, ...)
+    local fn = obj and obj[name]
+    if not fn then return end
+    if securecallfunction then return securecallfunction(fn, obj, ...) end
+    return fn(obj, ...)
+end
 local proxied                -- { button =, parent =, points = { ... }, alpha =, target = }
 local hookedButtons = {}
 local function RestoreProxy()
@@ -115,10 +122,10 @@ local function RestoreProxy()
     local pb = proxied.button
     if InCombatLockdown and InCombatLockdown() then return end        -- a secure button moves only out of combat
     pcall(function()
-        pb:SetParent(proxied.parent)
-        pb:ClearAllPoints()
-        for _, pt in ipairs(proxied.points) do pb:SetPoint(pt[1], pt[2], pt[3], pt[4], pt[5]) end
-        pb:SetAlpha(proxied.alpha or 1)
+        Sec(pb, "SetParent", proxied.parent)
+        Sec(pb, "ClearAllPoints")
+        for _, pt in ipairs(proxied.points) do Sec(pb, "SetPoint", pt[1], pt[2], pt[3], pt[4], pt[5]) end
+        Sec(pb, "SetAlpha", proxied.alpha or 1)
     end)
     proxied = nil
 end
@@ -140,13 +147,13 @@ local function ProxyOver(target)
         pcall(pb.HookScript, pb, "OnLeave", function() GameTooltip:Hide(); if proxied and proxied.button == pb then RestoreProxy() end end)
     end
     pcall(function()
-        if pb.SetAttribute and Enum and Enum.BankType then pb:SetAttribute("overrideBankType", Enum.BankType.Character) end
-        pb:SetParent(target)
-        pb:ClearAllPoints()
-        pb:SetAllPoints(target)
-        pb:SetFrameLevel(target:GetFrameLevel() + 10)
-        pb:SetAlpha(0)
-        pb:Show()
+        if pb.SetAttribute and Enum and Enum.BankType then Sec(pb, "SetAttribute", "overrideBankType", Enum.BankType.Character) end
+        Sec(pb, "SetParent", target)
+        Sec(pb, "ClearAllPoints")
+        Sec(pb, "SetAllPoints", target)
+        Sec(pb, "SetFrameLevel", target:GetFrameLevel() + 10)
+        Sec(pb, "SetAlpha", 0)
+        Sec(pb, "Show")
     end)
     return true
 end

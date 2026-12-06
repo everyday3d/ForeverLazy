@@ -209,14 +209,20 @@ local function DressXP(holder, c)
     UpdateXP()
 end
 
+-- (calls on the game's own frames go through Bars.lua's Sec, so what the game's layout code writes is not marked as mine)
+local function Sec(obj, name, ...)
+    if addon.BarsSec then return addon.BarsSec(obj, name, ...) end
+    return obj[name](obj, ...)
+end
+
 local gameHushed = false
 local function HushGameXP()
     local bar = _G.StatusTrackingBarManager
     if gameHushed or not bar then return end
     gameHushed = true
-    bar:UnregisterAllEvents()
-    bar:Hide()
-    if hooksecurefunc then hooksecurefunc(bar, "Show", function(self) self:Hide() end) end
+    Sec(bar, "UnregisterAllEvents")
+    Sec(bar, "Hide")
+    if hooksecurefunc then hooksecurefunc(bar, "Show", function(self) Sec(self, "Hide") end) end
 end
 
 --------------------------------------------------------------------------------
@@ -238,12 +244,12 @@ local function SeatBags()
         local b = _G[name]
         if b then
             if name == "KeyRingButton" and bagSettings.keyRing == false then
-                b:Hide()
+                Sec(b, "Hide")
             else
-                b:SetParent(holder)
-                b:ClearAllPoints()
-                b:SetPoint("LEFT", holder, "LEFT", x, 0)
-                b:Show()
+                Sec(b, "SetParent", holder)
+                Sec(b, "ClearAllPoints")
+                Sec(b, "SetPoint", "LEFT", holder, "LEFT", x, 0)
+                Sec(b, "Show")
                 x = x + b:GetWidth() + spacing
                 tall = math.max(tall, b:GetHeight())
             end
@@ -258,10 +264,10 @@ local function MakeBags(holder)
     local own = _G.BagsBar
     if own then
         if EventRegistry then EventRegistry:UnregisterCallback("MainMenuBarManager.OnExpandChanged", own) end
-        own:SetParent(addon.BarsHidden)
+        Sec(own, "SetParent", addon.BarsHidden)
         if hooksecurefunc and own.Layout then hooksecurefunc(own, "Layout", SeatBags) end
     end
-    if _G.BagBarExpandToggle then _G.BagBarExpandToggle:Hide() end
+    if _G.BagBarExpandToggle then Sec(_G.BagBarExpandToggle, "Hide") end
 end
 
 --------------------------------------------------------------------------------
@@ -275,9 +281,9 @@ local function SeatMenu()
     if not (menuHolder and menu) or menuSeating then return end
     if InCombatLockdown() and menu.IsProtected and menu:IsProtected() then return end
     menuSeating = true
-    menu:SetParent(menuHolder)
-    menu:ClearAllPoints()
-    menu:SetPoint("CENTER", menuHolder, "CENTER", 0, 0)
+    Sec(menu, "SetParent", menuHolder)
+    Sec(menu, "ClearAllPoints")
+    Sec(menu, "SetPoint", "CENTER", menuHolder, "CENTER", 0, 0)
     local s = menu.GetScale and menu:GetScale() or 1
     menuHolder:SetSize(menu:GetWidth() * s + 4, menu:GetHeight() * s + 4)
     menuSeating = false

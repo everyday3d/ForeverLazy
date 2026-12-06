@@ -590,7 +590,7 @@ function ShowChooser()
         close:SetPoint("TOPRIGHT", -2, -2)
         chooser.rows = {}
         chooser:Hide()
-        if UISpecialFrames then table.insert(UISpecialFrames, "ForeverLazyPanelChooser") end
+        if UISpecialFrames then do local n = "ForeverLazyPanelChooser"; local sc = securecallfunction or function(fn, ...) return fn(...) end; if _G[n] then sc(rawset, _G, n, _G[n]) end; sc(table.insert, UISpecialFrames, n) end end
     end
     chooser:SetShown(not chooser:IsShown())
     RefreshChooser()

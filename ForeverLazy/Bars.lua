@@ -14,6 +14,21 @@ local Print = addon.Print
 
 local function DB() return addon.GetDB() end
 
+-- Calls on the game's own frames go through securecallfunction: its layout code runs inside them (hiding a bar makes the
+-- game re-lay its other bars), and run as plain calls everything it wrote was marked as mine, which broke its action buttons
+local function Sec(obj, name, ...)
+    local fn = obj[name]
+    if not fn then return end
+    if securecallfunction then return securecallfunction(fn, obj, ...) end
+    return fn(obj, ...)
+end
+addon.BarsSec = Sec
+
+-- the game's own "statehidden" flag, set the way Dominos does: with no attribute handlers run (they would run as my code)
+local function StateHidden(b)
+    if b.SetAttributeNoHandler then Sec(b, "SetAttributeNoHandler", "statehidden", true) else Sec(b, "SetAttribute", "statehidden", true) end
+end
+
 local NUM_BARS = 14
 local PER_BAR = 12
 -- which of the game's action pages each bar shows. Bar 2 is the game's "Action Bar 2" and so on, and the numbering
@@ -701,13 +716,13 @@ local function StanceBar()
         bars.stance = f
         local old = _G.StanceBar
         if old then
-            old:UnregisterAllEvents()
-            old:Hide()
-            old:SetParent(hidden)
+            Sec(old, "UnregisterAllEvents")
+            Sec(old, "Hide")
+            Sec(old, "SetParent", hidden)
             for _, b in pairs(old.actionButtons or {}) do
-                b:UnregisterAllEvents()
-                b:SetAttribute("statehidden", true)
-                b:Hide()
+                Sec(b, "UnregisterAllEvents")
+                StateHidden(b)
+                Sec(b, "Hide")
             end
         end
     end
@@ -758,13 +773,17 @@ end
 local function HideGameBars()
     local function away(bar, keepEvents)
         if not bar then return end
-        if not keepEvents then bar:UnregisterAllEvents() end
-        if bar.HideBase then bar:HideBase() else bar:Hide() end
-        bar:SetParent(hidden)
+        if not keepEvents then Sec(bar, "UnregisterAllEvents") end
+        if bar.HideBase then Sec(bar, "HideBase") else Sec(bar, "Hide") end
+        Sec(bar, "SetParent", hidden)
         for _, b in pairs(bar.actionButtons or {}) do
-            b:UnregisterAllEvents()
-            b:SetAttribute("statehidden", true)
-            b:Hide()
+            Sec(b, "UnregisterAllEvents")
+            StateHidden(b)
+            Sec(b, "Hide")
+        end
+        -- the bars put away stop listing their buttons, so the game stops updating them (the main bar keeps its own)
+        if bar ~= _G.MainActionBar and type(bar.actionButtons) == "table" and wipe then
+            if securecallfunction then securecallfunction(wipe, bar.actionButtons) else wipe(bar.actionButtons) end
         end
     end
     away(_G.MainActionBar, true)
@@ -776,10 +795,10 @@ local function HideGameBars()
         for i = 1, PER_BAR do
             local b = _G["ActionButton" .. i]
             if b then
-                b:UnregisterAllEvents()
-                b:SetAttribute("statehidden", true)
-                b:SetParent(hidden)
-                b:Hide()
+                Sec(b, "UnregisterAllEvents")
+                StateHidden(b)
+                Sec(b, "SetParent", hidden)
+                Sec(b, "Hide")
             end
         end
     end
@@ -1047,7 +1066,7 @@ local function DonePanel()
     done:SetScript("OnClick", function() addon.BarsMove(false) end)
     -- Escape closes it, and closing it locks the bars
     panel:SetScript("OnHide", function() if moving then addon.BarsMove(false) end end)
-    if UISpecialFrames then UISpecialFrames[#UISpecialFrames + 1] = "ForeverLazyBarsDone" end
+    if UISpecialFrames then do local n = "ForeverLazyBarsDone"; local sc = securecallfunction or function(fn, ...) return fn(...) end; if _G[n] then sc(rawset, _G, n, _G[n]) end; sc(table.insert, UISpecialFrames, n) end end
     return panel
 end
 
@@ -1156,7 +1175,10 @@ local function Start()
         end
     end
     running = true
-    hidden = CreateFrame("Frame")
+    -- the game's bars are put under this frame. A secure one: a protected bar under a plain frame cannot be laid out by the
+    -- game while you fight (its edit-mode layout is blocked, and every action button after it runs as tainted code)
+    hidden = CreateFrame("Frame", nil, UIParent, "SecureHandlerBaseTemplate")
+    if hidden.SetAllPoints and UIParent then hidden:SetAllPoints(UIParent) end       -- as big as the screen, like Dominos' own
     hidden:Hide()
     addon.BarsHidden = hidden
     wrapper = CreateFrame("Frame", nil, nil, "SecureHandlerBaseTemplate")

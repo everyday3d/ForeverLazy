@@ -180,9 +180,11 @@ function addon.CarrotStep()
     local on = db.autoCarrot ~= false
     local want = Wanted(db)
     -- one change at a time: the game holds an item while it moves
-    if Step(db, 1, "carrotWas", SLOT, want, 1, riding, on) then return end
+    -- with two on, the first mount trinket goes in the first slot and the second one (Desert Rose and the like) in the second slot
+    local two = db.mountTrinketTwo == true
+    if Step(db, 1, "carrotWas", two and SLOT_A or SLOT, want, 1, riding, on) then return end
     local want2 = WantedTwo(db)
-    Step(db, 2, "carrotWas2", SLOT_A, want2, want2 == want and 2 or 1, riding, on and db.mountTrinketTwo == true)
+    Step(db, 2, "carrotWas2", SLOT, want2, want2 == want and 2 or 1, riding, on and two)
 end
 local frame = CreateFrame("Frame")
 local acc = 0

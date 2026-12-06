@@ -139,7 +139,7 @@ local function ShowLink(url, source)
         f.box:SetSize(440, 24); f.box:SetPoint("TOP", 0, -34); f.box:SetAutoFocus(true)
         f.box:SetScript("OnEscapePressed", function() f:Hide() end)
         local close = LookClose(CreateFrame("Button", nil, f, "UIPanelCloseButton")); close:SetPoint("TOPRIGHT", 2, 2)
-        table.insert(UISpecialFrames, "ForeverLazy_TalentLink")
+        do local n = "ForeverLazy_TalentLink"; local sc = securecallfunction or function(fn, ...) return fn(...) end; if _G[n] then sc(rawset, _G, n, _G[n]) end; sc(table.insert, UISpecialFrames, n) end
         f:Hide()
         linkWin = f
     end

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.52.12
+
+### Changed
+- **Two mount trinkets:** the second mount trinket (Desert Rose and the like) now goes in your second trinket slot, and the first mount trinket in your first slot.
+
+### Fixed
+- **Cooldown and action bar errors:** the errors that showed up in combat and went away on a reload came from our code touching the game's own windows and buttons. The action bars, bag buttons, bag window, bank and many of our windows now leave the game's code alone: the game's hidden bars are parked without running its handlers, the bag keys hook the game instead of replacing its functions, and our windows register to close with Escape in a way that does not taint the game.
+
 ## 0.52.11
 
 ### New

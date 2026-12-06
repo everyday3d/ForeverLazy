@@ -1930,7 +1930,7 @@ function addon.ShowTextPopup(title, text)
         eb:SetScript("OnEscapePressed", function(self) self:ClearFocus(); f:Hide() end)
         sf:SetScrollChild(eb)
         f.edit = eb
-        if UISpecialFrames then table.insert(UISpecialFrames, "ForeverLazyTextPopup") end
+        if UISpecialFrames then do local n = "ForeverLazyTextPopup"; local sc = securecallfunction or function(fn, ...) return fn(...) end; if _G[n] then sc(rawset, _G, n, _G[n]) end; sc(table.insert, UISpecialFrames, n) end end
         addon.textPopup = f
     end
     f.title:SetText(title or "Forever Lazy")

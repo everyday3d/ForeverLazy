@@ -218,7 +218,7 @@ local function CopyBox(url)
         f.e:SetSize(430, 24); f.e:SetPoint("TOPLEFT", 16, -34); f.e:SetAutoFocus(true)
         f.e:SetScript("OnEscapePressed", function() f:Hide() end)
         f.e:SetScript("OnEnterPressed", function() f:Hide() end)
-        table.insert(UISpecialFrames, "ForeverLazy_UrlBox")
+        do local n = "ForeverLazy_UrlBox"; local sc = securecallfunction or function(fn, ...) return fn(...) end; if _G[n] then sc(rawset, _G, n, _G[n]) end; sc(table.insert, UISpecialFrames, n) end
     end
     f:Show()
     f.e:SetText(url)

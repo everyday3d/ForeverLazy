@@ -636,7 +636,7 @@ local function MakeBookMenu()
     menuCatcher:SetScript("OnClick", function() f:Hide() end)
     f:SetScript("OnShow", function() menuCatcher:Show() end)
     f:SetScript("OnHide", function() menuCatcher:Hide() end)
-    table.insert(UISpecialFrames, "ForeverLazy_BookMenu")
+    do local n = "ForeverLazy_BookMenu"; local sc = securecallfunction or function(fn, ...) return fn(...) end; if _G[n] then sc(rawset, _G, n, _G[n]) end; sc(table.insert, UISpecialFrames, n) end
     f:Hide()
     return f
 end

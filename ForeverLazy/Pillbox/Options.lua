@@ -112,7 +112,7 @@ local function Build()
                     insets = { left = 3, right = 3, top = 3, bottom = 3 } })
     w:SetBackdropColor(0.04, 0.04, 0.06, 0.96)
     w:SetBackdropBorderColor(0.6, 0.6, 0.7, 1)
-    if UISpecialFrames then table.insert(UISpecialFrames, "PillboxUFOptions") end
+    if UISpecialFrames then do local n = "PillboxUFOptions"; local sc = securecallfunction or function(fn, ...) return fn(...) end; if _G[n] then sc(rawset, _G, n, _G[n]) end; sc(table.insert, UISpecialFrames, n) end end
 
     local close = CreateFrame("Button", nil, w, "UIPanelCloseButton")
     close:SetPoint("TOPRIGHT", 2, 2)

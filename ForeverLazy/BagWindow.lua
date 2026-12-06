@@ -120,7 +120,7 @@ local function AskName(itemID)
             f:Hide()
         end)
         f.edit:SetScript("OnEscapePressed", function() f:Hide() end)
-        if UISpecialFrames then table.insert(UISpecialFrames, "ForeverLazyBagsCatName") end
+        if UISpecialFrames then do local n = "ForeverLazyBagsCatName"; local sc = securecallfunction or function(fn, ...) return fn(...) end; if _G[n] then sc(rawset, _G, n, _G[n]) end; sc(table.insert, UISpecialFrames, n) end end
         nameBox = f
     end
     nameBox.item = itemID
@@ -274,7 +274,7 @@ local function BuildNow()
         frame:SetPoint("BOTTOMRIGHT", UIParent, "BOTTOMRIGHT", -80, 110)      -- placed beside the bag window each time the bank opens
     elseif pos then frame:SetPoint(pos[1], UIParent, pos[2], pos[3], pos[4]) else frame:SetPoint("BOTTOMRIGHT", UIParent, "BOTTOMRIGHT", -80, 110) end
     frame:SetScale((DB() and DB().bagsScale) or 1)
-    if UISpecialFrames then table.insert(UISpecialFrames, "ForeverLazyBagsFrame" .. GN) end
+    if UISpecialFrames then do local n = "ForeverLazyBagsFrame" .. GN; local sc = securecallfunction or function(fn, ...) return fn(...) end; if _G[n] then sc(rawset, _G, n, _G[n]) end; sc(table.insert, UISpecialFrames, n) end end
     frame:Hide()
     -- closing my bags counts as having looked at what was new
     if not isBank then frame:HookScript("OnHide", function() if addon.AllItemsSeen then addon.AllItemsSeen() end end) end
@@ -1168,20 +1168,47 @@ local function Takeover()
     return db.bagsReplace == true
 end
 
--- the game's own bag functions: when we are in charge they open our window instead
+-- the game's own bag functions: when we are in charge our window opens too, and the game's own is put away again.
+-- They are HOOKED, never replaced: replacing one (CloseAllBags and the rest) made every piece of the game's code that read it run
+-- as tainted code, and opening the talents then left its action buttons with errors until a /reload
 local orig = {}
-local function Wrap(name, fn)
-    local o = _G[name]
-    if type(o) ~= "function" then return end
-    orig[name] = o
-    _G[name] = function(...)
-        if Takeover() then
-            local ok, err = pcall(fn, ...)
-            if not ok then Print(L("the bag window hit an error: ") .. tostring(err)) end
-            return
+local function HideGameBags()
+    local function away(f)
+        if f and f.IsShown and f:IsShown() and f.Hide then
+            if securecallfunction then securecallfunction(f.Hide, f) else f:Hide() end
         end
-        return o(...)
     end
+    for i = 1, 13 do away(_G["ContainerFrame" .. i]) end
+    away(_G.ContainerFrameCombinedBags)
+end
+-- The game's bag functions call each other (ToggleAllBags opens and closes through the others), and putting its windows away
+-- makes it call the close functions. So what the hooks hear is gathered for a moment and acted on once: a toggle if there was
+-- one, else the last open or close
+local heard, flushing, scheduled = {}, false, false
+local function Flush()
+    scheduled = false
+    local list = heard
+    heard = {}
+    if #list == 0 or not Takeover() then return end
+    local pick
+    for _, h in ipairs(list) do if h.toggle then pick = h; break end end
+    pick = pick or list[#list]
+    local ok, err = pcall(pick.fn, unpack(pick.args))
+    if not ok then Print(L("the bag window hit an error: ") .. tostring(err)) end
+    flushing = true
+    pcall(HideGameBags)
+    flushing = false
+end
+local function Wrap(name, fn)
+    if type(_G[name]) ~= "function" or not hooksecurefunc then return end
+    local toggle = name:find("^Toggle") ~= nil
+    hooksecurefunc(name, function(...)
+        if flushing or not Takeover() then return end
+        heard[#heard + 1] = { fn = fn, toggle = toggle, args = { ... } }
+        if scheduled then return end
+        scheduled = true
+        if C_Timer and C_Timer.After then C_Timer.After(0, Flush) else Flush() end
+    end)
 end
 local wrapped = false
 local function InitWrappers()

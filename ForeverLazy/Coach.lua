@@ -220,7 +220,7 @@ local function Build()
     local note = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     note:SetPoint("LEFT", refresh, "RIGHT", 10, 0); note:SetWidth(330); note:SetJustifyH("LEFT")
     note:SetText(L("Advice from measured numbers. Each line says what it rests on."))
-    table.insert(UISpecialFrames, "ForeverLazy_Coach")
+    do local n = "ForeverLazy_Coach"; local sc = securecallfunction or function(fn, ...) return fn(...) end; if _G[n] then sc(rawset, _G, n, _G[n]) end; sc(table.insert, UISpecialFrames, n) end
     f:SetScript("OnShow", Refresh)
     f:Hide()
     return f

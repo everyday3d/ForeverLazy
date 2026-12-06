@@ -78,7 +78,7 @@ function addon.ShowPlanLog()
         scroll:SetScrollChild(f.content)
         logText = f.content:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
         logText:SetPoint("TOPLEFT", 0, 0); logText:SetWidth(556); logText:SetJustifyH("LEFT"); logText:SetJustifyV("TOP")
-        table.insert(UISpecialFrames, "ForeverLazy_PlanLog")
+        do local n = "ForeverLazy_PlanLog"; local sc = securecallfunction or function(fn, ...) return fn(...) end; if _G[n] then sc(rawset, _G, n, _G[n]) end; sc(table.insert, UISpecialFrames, n) end
         f:Hide()
         logWin = f
     end

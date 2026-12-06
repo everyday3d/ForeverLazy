@@ -149,7 +149,7 @@ test("two mount trinkets when asked: both on while mounted, both of mine back af
     worn[13] = 123; bags[OTHER] = true
     db.mountTrinketTwo, db.mountTrinket2 = true, OTHER
     mounted = true; ticks(a, 6)
-    assert(worn[14] == CARROT and worn[13] == OTHER, "both on: " .. tostring(worn[13]) .. " " .. tostring(worn[14]))
+    assert(worn[13] == CARROT and worn[14] == OTHER, "both on: " .. tostring(worn[13]) .. " " .. tostring(worn[14]))
     mounted = false; ticks(a, 8)
     assert(worn[14] == TRINKET and worn[13] == 123, "mine back: " .. tostring(worn[13]) .. " " .. tostring(worn[14]))
     assert(next(db.carrotWas) == nil and next(db.carrotWas2) == nil)
@@ -165,9 +165,9 @@ test("the second one can be picked from a menu, and untick puts my trinket back"
     assert(db.mountTrinket2 == OTHER and a.MountTrinketNameTwo() == "Riding Charm")
     db.mountTrinketTwo = true
     mounted = true; ticks(a, 6)
-    assert(worn[13] == OTHER and worn[14] == CARROT)
+    assert(worn[14] == OTHER and worn[13] == CARROT)
     db.mountTrinketTwo = nil; ticks(a, 4)
-    assert(worn[13] == 123 and worn[14] == CARROT, "the second goes back at once, the first stays for the ride")
+    assert(worn[14] == TRINKET and worn[13] == CARROT, "the second goes back at once, the first stays for the ride")
 end)
 
 print(passed .. " passed, " .. failed .. " failed")

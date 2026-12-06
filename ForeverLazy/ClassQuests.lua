@@ -513,7 +513,7 @@ function addon.ClassWindow()
         f.content = CreateFrame("Frame", nil, scroll)
         f.content:SetSize(460, 10)
         scroll:SetScrollChild(f.content)
-        table.insert(UISpecialFrames, "ForeverLazy_ClassWindow")
+        do local n = "ForeverLazy_ClassWindow"; local sc = securecallfunction or function(fn, ...) return fn(...) end; if _G[n] then sc(rawset, _G, n, _G[n]) end; sc(table.insert, UISpecialFrames, n) end
         f:Hide()
         cwin = f
     end

@@ -280,6 +280,10 @@ end
 -- What is new
 --------------------------------------------------------------------------------
 local NEW = {
+    { "0.52.12", {
+        "CHANGED: with two mount trinkets on, the second one goes in your second trinket slot and the first in your first slot.",
+        "FIXED: the cooldown and action bar errors that came back in combat and went away on a reload. Our action bars, bags and windows no longer touch the game's own code.",
+    } },
     { "0.52.11", {
         "NEW: two mount trinkets. Off until you tick it: Options, Bags and items, Riding.",
         "FIXED: party, raid and instance chat reach the Party tab of LazyChat in a dungeon.",

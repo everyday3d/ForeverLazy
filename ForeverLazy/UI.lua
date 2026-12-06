@@ -87,7 +87,7 @@ local function BuildMenu()
     catcher:SetScript("OnClick", function() f:Hide() end)
     f:SetScript("OnShow", function() catcher:Show() end)
     f:SetScript("OnHide", function() catcher:Hide() end)
-    table.insert(UISpecialFrames, "ForeverLazy_Menu")
+    do local n = "ForeverLazy_Menu"; local sc = securecallfunction or function(fn, ...) return fn(...) end; if _G[n] then sc(rawset, _G, n, _G[n]) end; sc(table.insert, UISpecialFrames, n) end
     f:Hide()
     return f
 end

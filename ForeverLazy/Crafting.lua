@@ -728,7 +728,7 @@ local function BuildTradeSkills()
     f.bars = {}
     pcall(f.RegisterEvent, f, "SKILL_LINES_CHANGED")
     f:SetScript("OnEvent", function() if f:IsShown() then FillTradeSkills() end end)
-    if UISpecialFrames then tinsert(UISpecialFrames, "ForeverLazy_TradeSkills") end
+    if UISpecialFrames then do local n = "ForeverLazy_TradeSkills"; local sc = securecallfunction or function(fn, ...) return fn(...) end; if _G[n] then sc(rawset, _G, n, _G[n]) end; sc(table.insert, UISpecialFrames, n) end end
     f:Hide()
     return f
 end

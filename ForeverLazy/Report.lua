@@ -62,7 +62,7 @@ local function Build()
     grip:SetScript("OnMouseDown", function() f:StartSizing("BOTTOMRIGHT") end)
     grip:SetScript("OnMouseUp", function() f:StopMovingOrSizing() end)
     f:SetScript("OnSizeChanged", function(_, w) edit:SetWidth(math.max(200, w - 60)) end)
-    table.insert(UISpecialFrames, "ForeverLazy_Report")
+    do local n = "ForeverLazy_Report"; local sc = securecallfunction or function(fn, ...) return fn(...) end; if _G[n] then sc(rawset, _G, n, _G[n]) end; sc(table.insert, UISpecialFrames, n) end
     f:Hide()
     return f
 end

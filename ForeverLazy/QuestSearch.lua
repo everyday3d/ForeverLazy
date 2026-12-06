@@ -408,7 +408,7 @@ local function Build()
             if done then Search() end
         end
     end)
-    table.insert(UISpecialFrames, "ForeverLazy_QuestSearch")
+    do local n = "ForeverLazy_QuestSearch"; local sc = securecallfunction or function(fn, ...) return fn(...) end; if _G[n] then sc(rawset, _G, n, _G[n]) end; sc(table.insert, UISpecialFrames, n) end
     f:Hide()
     return f
 end

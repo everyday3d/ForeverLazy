@@ -240,7 +240,7 @@ local function BuildSkipMenu()
     skipCatcher:SetScript("OnClick", function() f:Hide() end)
     f:SetScript("OnShow", function() skipCatcher:Show() end)
     f:SetScript("OnHide", function() skipCatcher:Hide() end)
-    table.insert(UISpecialFrames, "ForeverLazy_SkipMenu")
+    do local n = "ForeverLazy_SkipMenu"; local sc = securecallfunction or function(fn, ...) return fn(...) end; if _G[n] then sc(rawset, _G, n, _G[n]) end; sc(table.insert, UISpecialFrames, n) end
     f:Hide()
     return f
 end

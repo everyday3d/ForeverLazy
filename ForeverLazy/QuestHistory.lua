@@ -147,7 +147,7 @@ local function Build()
         offset = math.max(0, math.min(math.max(0, #zones - ROWS), offset - delta * 3))
         Render()
     end)
-    table.insert(UISpecialFrames, "ForeverLazy_QuestHistory")
+    do local n = "ForeverLazy_QuestHistory"; local sc = securecallfunction or function(fn, ...) return fn(...) end; if _G[n] then sc(rawset, _G, n, _G[n]) end; sc(table.insert, UISpecialFrames, n) end
     f:Hide()
     return f
 end
