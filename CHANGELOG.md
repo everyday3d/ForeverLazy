@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.52.10
+
+### Fixed
+- **Action bar errors:** LazyBars no longer takes over the game's pet bar. Taking it made the game's action buttons run as tainted code, which caused thousands of cooldown, flyout and pet bar errors. The pet bar now stays where the game puts it.
+- **Range colours:** nothing is hooked on the action buttons while tullaRange is doing the job or the option is off.
+
 ## 0.52.9
 
 Fully restart the game after updating (this version adds a new file).

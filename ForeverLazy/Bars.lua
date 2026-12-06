@@ -838,6 +838,9 @@ end
 
 local function ApplySmall(key)
     local c = Config(key)
+    -- the game's pet bar stays where the game puts it: taking its buttons and the bar itself made every action button
+    -- run as tainted code (cooldown, flyout and pet bar errors)
+    if key == "pet" then return end
     local f
     if key == "pet" then f = PetBar() else
         f = StanceBar()

@@ -83,7 +83,7 @@ end
 
 local enabled = false
 local function Enable()
-    if enabled then return end
+    if enabled or Handled() or not On() then return end     -- nothing is hooked while another addon does this job or it is off
     local frame = _G.ActionBarButtonEventsFrame
     if not (frame and frame.ForEachFrame) then return end
     enabled = true

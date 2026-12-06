@@ -280,6 +280,10 @@ end
 -- What is new
 --------------------------------------------------------------------------------
 local NEW = {
+    { "0.52.10", {
+        "FIXED: action bar errors. LazyBars leaves the game's pet bar alone, so the cooldown, flyout and pet bar errors stop.",
+        "FIXED: range colours hook nothing while tullaRange does the job or the option is off.",
+    } },
     { "0.52.9", {
         "NEW: the options show which version you are running and whether a newer one has been seen. Options, Start here, Help.",
     } },
