@@ -8,6 +8,9 @@
 local ADDON, ns = ...
 local L = ns.L
 local addon = ns.addon
+local function LookSkin(b) return addon.Look and addon.Look.Skin(b) or b end
+local function LookClose(b) return addon.Look and addon.Look.SkinClose(b) or b end
+local function LookPanel(f) if addon.Look then addon.Look.Panel(f) end end
 local api = ns.api
 local Print = addon.Print
 local hbd = api.hbd
@@ -379,13 +382,12 @@ local function ShowResults(want, mine, list, names, note)
         f:SetClampedToScreen(true)
         f:SetMovable(true); f:EnableMouse(true); f:RegisterForDrag("LeftButton")
         f:SetScript("OnDragStart", f.StartMoving); f:SetScript("OnDragStop", f.StopMovingOrSizing)
-        local bg = f:CreateTexture(nil, "BACKGROUND")
-        bg:SetAllPoints(); bg:SetColorTexture(0.05, 0.05, 0.08, 0.96)
+        LookPanel(f)
         f.title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
         f.title:SetPoint("TOPLEFT", 16, -14)
         f.head = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
         f.head:SetPoint("TOPLEFT", 16, -46); f.head:SetWidth(468); f.head:SetJustifyH("LEFT")
-        local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
+        local close = LookClose(CreateFrame("Button", nil, f, "UIPanelCloseButton"))
         close:SetPoint("TOPRIGHT", 2, 2)
         local scroll = CreateFrame("ScrollFrame", "ForeverLazy_NodeFinderScroll", f, "UIPanelScrollFrameTemplate")
         scroll:SetPoint("TOPLEFT", 16, -100); scroll:SetPoint("BOTTOMRIGHT", -34, 16)
@@ -415,7 +417,7 @@ local function ShowResults(want, mine, list, names, note)
             r = {}
             r.text = win.content:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
             r.text:SetJustifyH("LEFT")
-            r.btn = CreateFrame("Button", nil, win.content, "UIPanelButtonTemplate")
+            r.btn = LookSkin(CreateFrame("Button", nil, win.content, "UIPanelButtonTemplate"))
             r.btn:SetSize(120, 22)
             rows[i] = r
         end
@@ -489,7 +491,7 @@ local function Summary()
     Print(string.format(L("%d saved node%s:"), #list, #list == 1 and "" or "s"))
     for i = 1, math.min(8, #order) do Print(string.format(L("  %s: %d spot%s"), order[i].name, order[i].c, order[i].c == 1 and "" or "s")) end
     if #order > 8 then Print(string.format(L("  ...and %d other kinds"), #order - 8)) end
-    Print(L("/lazy nodes farm points the arrow at the nearest; /lazy nodes pins on|off; /lazy nodes clear"))
+    Print(L("/lazy nodes farm points the compass at the nearest; /lazy nodes pins on|off; /lazy nodes clear"))
 end
 
 local prev = addon.HandleExtraCommand
@@ -512,9 +514,9 @@ function addon:HandleExtraCommand(cmd, rest)
             RefreshPins()
             local t = addon.NearestNode()
             if t then
-                Print(string.format(L("the arrow walks me to saved nodes (%s). First: %s"), f, t.name))
+                Print(string.format(L("the compass walks me to saved nodes (%s). First: %s"), f, t.name))
             else
-                Print(L("the arrow is set to saved nodes (") .. f .. L("), but I have none to point at here yet. Go find some!"))
+                Print(L("the compass is set to saved nodes (") .. f .. L("), but I have none to point at here yet. Go find some!"))
             end
         elseif sub == "debug" then
             local tr = TrackingNow()

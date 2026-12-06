@@ -3,6 +3,8 @@
 local ADDON, ns = ...
 local L = ns.L
 local addon = ns.addon
+local function LookClose(b) return addon.Look and addon.Look.SkinClose(b) or b end
+local function LookPanel(f) if addon.Look then addon.Look.Panel(f) end end
 local data = ns.data
 local Print = addon.Print
 
@@ -96,14 +98,13 @@ local function Build()
     f:SetClampedToScreen(true)
     f:SetMovable(true); f:EnableMouse(true); f:RegisterForDrag("LeftButton")
     f:SetScript("OnDragStart", f.StartMoving); f:SetScript("OnDragStop", f.StopMovingOrSizing)
-    local bg = f:CreateTexture(nil, "BACKGROUND")
-    bg:SetAllPoints(); bg:SetColorTexture(0.05, 0.05, 0.08, 0.96)
+    LookPanel(f)
     f.title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
     f.title:SetPoint("TOPLEFT", 14, -12)
     f.title:SetText(L("Quest history"))
     f.sub = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     f.sub:SetPoint("TOPLEFT", f.title, "BOTTOMLEFT", 0, -4)
-    local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
+    local close = LookClose(CreateFrame("Button", nil, f, "UIPanelCloseButton"))
     close:SetPoint("TOPRIGHT", 2, 2)
     f.rows = {}
     for i = 1, ROWS do

@@ -473,32 +473,7 @@ function addon.DungeonQuestsHere(instanceName)
     return out
 end
 
-local dToast
 local function ShowDungeonToast(name, quests)
-    if not dToast then
-        local f = CreateFrame("Frame", "ForeverLazy_DungeonToast", UIParent)
-        f:SetSize(460, 200)
-        f:SetPoint("TOP", 0, -140)
-        f:SetFrameStrata("DIALOG")
-        f:SetClampedToScreen(true)
-        f:SetMovable(true); f:EnableMouse(true); f:RegisterForDrag("LeftButton")
-        f:SetScript("OnDragStart", f.StartMoving); f:SetScript("OnDragStop", f.StopMovingOrSizing)
-        local bg = f:CreateTexture(nil, "BACKGROUND")
-        bg:SetAllPoints(); bg:SetColorTexture(0.05, 0.05, 0.08, 0.95)
-        f.title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-        f.title:SetPoint("TOP", 0, -12); f.title:SetWidth(420)
-        f.body = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-        f.body:SetPoint("TOP", f.title, "BOTTOM", 0, -8); f.body:SetWidth(424); f.body:SetJustifyH("LEFT")
-        local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
-        close:SetPoint("TOPRIGHT", 2, 2)
-        local btn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-        btn:SetSize(100, 22); btn:SetPoint("BOTTOM", 0, 10); btn:SetText(L("Close"))
-        btn:SetScript("OnClick", function() f:Hide() end)
-        table.insert(UISpecialFrames, "ForeverLazy_DungeonToast")
-        f:Hide()
-        dToast = f
-    end
-    dToast.title:SetText("Your quests in " .. name)
     local lines = {}
     for _, q in ipairs(quests) do
         lines[#lines + 1] = "|cffffd100" .. q.title .. "|r" .. (q.class and "  |cff80c0ff(class quest)|r" or "")
@@ -506,11 +481,12 @@ local function ShowDungeonToast(name, quests)
         for _, l in ipairs(q.lines) do lines[#lines + 1] = "   " .. l end
         lines[#lines + 1] = ""
     end
-    dToast.body:SetText(table.concat(lines, "\n"))
-    dToast:SetHeight(math.max(120, 90 + dToast.body:GetStringHeight()))
-    dToast:Show()
+    addon.Card({
+        key = "dungeon", icon = "Interface\\Icons\\INV_Misc_Key_03", title = "Your quests in " .. name, sub = L("THIS DUNGEON"),
+        text = table.concat(lines, "\n"),
+        primary = { L("Close") },
+    })
 end
-
 -- /lazy dungeons here: what my quests need in the dungeon I am in (any time, group or not)
 function addon.DungeonHere(auto)
     local name = addon.CurrentDungeon()

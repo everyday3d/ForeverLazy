@@ -7,6 +7,7 @@
 local ADDON, ns = ...
 local L = ns.L
 local addon = ns.addon
+local function LookPanel(f) if addon.Look then addon.Look.Panel(f) end end
 local api = ns.api
 local hbd = api.hbd
 local Print = addon.Print
@@ -214,7 +215,7 @@ local function LoadBooks(onlyZone, append, includeDone)
     end
     addon:RefreshPins()
     if addon.RefreshOptions then addon.RefreshOptions() end
-    Print(string.format(L("%d book waypoint%s set, nearest first. Walk to the arrow and click the book."),
+    Print(string.format(L("%d book waypoint%s set, nearest first. Follow the compass and click the book."),
         #ordered, #ordered == 1 and "" or "s") ..
         (skipped > 0 and (" (" .. skipped .. " couldn't be placed)") or "") ..
         (tooHigh > 0 and (" " .. tooHigh .. " left out as too high for your level.") or "") ..
@@ -422,7 +423,7 @@ function addon.BookPinMenu(e)
     return {
         { text = L("Mark as collected"), fn = Mark(true) },
         { text = L("Mark as not collected"), fn = Mark(false) },
-        { text = L("Point the arrow here"), fn = function() TrackBook(e) end },
+        { text = L("Point the compass here"), fn = function() TrackBook(e) end },
     }
 end
 
@@ -433,7 +434,7 @@ local function PinEnter(self)
     for i, line in ipairs(lines) do
         if i == 1 then GameTooltip:AddLine(line, 1, 0.82, 0) else GameTooltip:AddLine(line, 1, 1, 1, true) end
     end
-    if self.bookEntry then GameTooltip:AddLine(L("Right-click: mark it, or point the arrow here"), 0.5, 1, 0.5) end
+    if self.bookEntry then GameTooltip:AddLine(L("Right-click: mark it, or point the compass here"), 0.5, 1, 0.5) end
     GameTooltip:Show()
 end
 local function PinClick(self, button)
@@ -526,7 +527,7 @@ local function CheckZone()
         Print(string.format(L("%d library book%s in this zone - adding waypoints."), n, n == 1 and "" or "s"))
         LoadBooks(true, true)
     else
-        Print(string.format(L("%d library book%s in this zone. |cff55ff55/lazy books zone|r for arrows."), n, n == 1 and "" or "s"))
+        Print(string.format(L("%d library book%s in this zone. |cff55ff55/lazy books zone|r for compass stops."), n, n == 1 and "" or "s"))
     end
 end
 
@@ -594,8 +595,7 @@ local function MakeBookMenu()
     f:SetClampedToScreen(true)
     f:EnableMouse(true)
     f:EnableMouseWheel(true)
-    local bg = f:CreateTexture(nil, "BACKGROUND")
-    bg:SetAllPoints(); bg:SetColorTexture(0.05, 0.05, 0.08, 0.96)
+    LookPanel(f)
     f.title = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     f.title:SetPoint("TOPLEFT", 10, -8)
     f.hint = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
@@ -744,7 +744,7 @@ function addon:HandleExtraCommand(cmd, rest)
         else
             local px, py, pinst = hbd:GetPlayerWorldPosition()
             if px and target.instance and target.instance ~= pinst then
-                reasons[#reasons + 1] = "the next stop (" .. tostring(target.name or "?") .. ") is on another continent, so the arrow cannot point at it"
+                reasons[#reasons + 1] = "the next stop (" .. tostring(target.name or "?") .. ") is on another continent, so the compass cannot point at it"
             end
         end
         if f then

@@ -7,6 +7,8 @@
 local ADDON, ns = ...
 local L = ns.L
 local addon = ns.addon
+local function LookSkin(b) return addon.Look and addon.Look.Skin(b) or b end
+local function LookClose(b) return addon.Look and addon.Look.SkinClose(b) or b end
 local Print = addon.Print
 
 local R = {}
@@ -167,7 +169,7 @@ function R.GoZone(map)
     local zone = R.Zone(map)
     if not zone then return end
     local name = ZoneName(zone)
-    if not (addon.GoTo and addon.PoolSpots) then Print(L("I cannot set the arrow just now.")); return end
+    if not (addon.GoTo and addon.PoolSpots) then Print(L("I cannot set the compass just now.")); return end
     local ready = addon.PoolSpots(function(spots)
         local spot = R.BestSpot(spots, map)
         if spot then
@@ -242,7 +244,7 @@ local function Build()
     win:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() end)
     local bg = win:CreateTexture(nil, "BACKGROUND")
     bg:SetAllPoints(); bg:SetColorTexture(0, 0, 0, 0.85)
-    local close = CreateFrame("Button", nil, win, "UIPanelCloseButton")
+    local close = LookClose(CreateFrame("Button", nil, win, "UIPanelCloseButton"))
     close:SetPoint("TOPRIGHT", 0, 0)
     texts = {}
     local function At(key, y, font)
@@ -258,7 +260,7 @@ local function Build()
     At("fish", -86, "GameFontNormal")
     zoneButtons = {}
     for i = 1, 4 do
-        local b = CreateFrame("Button", nil, win, "UIPanelButtonTemplate")
+        local b = LookSkin(CreateFrame("Button", nil, win, "UIPanelButtonTemplate"))
         b:SetSize(330, 22)
         b:SetPoint("TOPLEFT", 14, -104 - (i - 1) * 25)
         b:SetScript("OnClick", function(self) if self.map then R.GoZone(self.map) end end)
@@ -267,14 +269,14 @@ local function Build()
     At("warning", -208)
     At("next", -224)
     At("training", -248)
-    trainButton = CreateFrame("Button", nil, win, "UIPanelButtonTemplate")
+    trainButton = LookSkin(CreateFrame("Button", nil, win, "UIPanelButtonTemplate"))
     trainButton:SetSize(200, 22)
     trainButton:SetPoint("TOPLEFT", 14, -296)
     trainButton:SetText(L("Point me there"))
     trainButton:SetScript("OnClick", function() if action then R.Train(action) end end)
     At("foot", -328, "GameFontDisableSmall")
     texts.title:SetText(L("Fishing route"))
-    texts.fish:SetText(L("Fish in one of these (click to set the arrow):"))
+    texts.fish:SetText(L("Fish in one of these (click to set the compass):"))
     texts.foot:SetText(L("Zone numbers come from fishing guides and may be wrong on WoW Forever."))
     if UISpecialFrames and tinsert then tinsert(UISpecialFrames, "ForeverLazy_FishRoute") end
     win:Hide()

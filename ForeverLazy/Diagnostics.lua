@@ -232,7 +232,7 @@ function addon.BugReport()
     if addon.ArrowTarget then
         local ok, at = pcall(addon.ArrowTarget)
         if not ok then Add("Arrow: ERROR " .. tostring(at))
-        elseif at == false then Add("Arrow: none, the next stop is in another zone")
+        elseif at == false then Add("Compass: none, the next stop is in another zone")
         elseif not at then Add("Arrow: no target")
         else Add(string.format("Arrow: %s (%.0f, %.0f), because: %s", tostring(at.name or at.label), at.x or 0, at.y or 0, tostring(addon.arrowWhy or "-"))) end
     end
@@ -305,6 +305,8 @@ local COMMANDS = {
         { "/lazy gear stats", "The stats it reads from your gear (a window)" },
         { "/lazy gear list", "The upgrades in your bags" },
         { "/lazy gear on|off, gear bar on|off, gear note on|off", "Switch the parts on or off" },
+        { "/lazy shop", "Quest items you can only buy at the auction house, and the way to the auctioneer" },
+        { "/lazy route", "The Levelling Route: show or hide its panel (on|off|list|reset)" },
         { "/lazy bankslots, bankslots on|off", "The bank bag slots row under the bank window: buy a slot, put a bag in it" },
         { "/lazy sellgray on|off|now, fastloot on|off", "Sell grey loot at vendors, and empty the loot window faster (both off until you turn them on)" },
         { "/lazy range on|off", "Colour action buttons out of range, no mana, or unusable" },

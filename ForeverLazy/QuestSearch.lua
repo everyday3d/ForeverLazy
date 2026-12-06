@@ -8,6 +8,9 @@
 local ADDON, ns = ...
 local L = ns.L
 local addon = ns.addon
+local function LookSkin(b) return addon.Look and addon.Look.Skin(b) or b end
+local function LookClose(b) return addon.Look and addon.Look.SkinClose(b) or b end
+local function LookPanel(f) if addon.Look then addon.Look.Panel(f) end end
 local api = ns.api
 local data = ns.data
 local Print = addon.Print
@@ -305,7 +308,7 @@ local function SetMode(key)
     mode = key
     if not win then return end
     for _, b in ipairs(win.modes or {}) do b:SetEnabled(b.key ~= mode) end          -- the one in use is greyed
-    win.hint:SetText(mode == "quests" and L("click: point the arrow   shift-click: link") or L("click: point the arrow"))
+    win.hint:SetText(mode == "quests" and L("click: point the compass   shift-click: link") or L("click: point the compass"))
     Search()
 end
 
@@ -321,14 +324,13 @@ local function Build()
     f:SetClampedToScreen(true)
     f:SetMovable(true); f:EnableMouse(true); f:RegisterForDrag("LeftButton")
     f:SetScript("OnDragStart", f.StartMoving); f:SetScript("OnDragStop", f.StopMovingOrSizing)
-    local bg = f:CreateTexture(nil, "BACKGROUND")
-    bg:SetAllPoints(); bg:SetColorTexture(0.05, 0.05, 0.08, 0.96)
+    LookPanel(f)
     f.title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
     f.title:SetPoint("TOPLEFT", 14, -12)
     f.title:SetText(L("Find"))
     f.modes = {}
     for i, m in ipairs(MODES) do
-        local b = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        local b = LookSkin(CreateFrame("Button", nil, f, "UIPanelButtonTemplate"))
         b:SetSize(86, 20)
         b:SetPoint("TOPLEFT", 90 + (i - 1) * 90, -10)
         b:SetText(L(m.label))
@@ -336,7 +338,7 @@ local function Build()
         b:SetScript("OnClick", function() SetMode(m.key) end)
         f.modes[i] = b
     end
-    local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
+    local close = LookClose(CreateFrame("Button", nil, f, "UIPanelCloseButton"))
     close:SetPoint("TOPRIGHT", 2, 2)
     local edit = CreateFrame("EditBox", "ForeverLazy_QuestSearchBox", f, "InputBoxTemplate")
     edit:SetSize(300, 22)
@@ -348,7 +350,7 @@ local function Build()
     f.edit = edit
     f.hint = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     f.hint:SetPoint("LEFT", edit, "RIGHT", 10, 0)
-    f.hint:SetText(L("click: point the arrow   shift-click: link"))
+    f.hint:SetText(L("click: point the compass   shift-click: link"))
     f.count = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     f.count:SetPoint("BOTTOMLEFT", 16, 14)
     f.rows = {}

@@ -6,6 +6,8 @@
 local ADDON, ns = ...
 local L = ns.L
 local addon = ns.addon
+local function LookClose(b) return addon.Look and addon.Look.SkinClose(b) or b end
+local function LookPanel(f) if addon.Look then addon.Look.Panel(f) end end
 local api = ns.api
 local Print = addon.Print
 
@@ -130,13 +132,13 @@ local function ShowLink(url, source)
         f:SetFrameStrata("DIALOG")
         f:SetMovable(true); f:EnableMouse(true); f:RegisterForDrag("LeftButton")
         f:SetScript("OnDragStart", f.StartMoving); f:SetScript("OnDragStop", f.StopMovingOrSizing)
-        local bg = f:CreateTexture(nil, "BACKGROUND"); bg:SetAllPoints(); bg:SetColorTexture(0.05, 0.05, 0.08, 0.96)
+        LookPanel(f)
         f.text = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
         f.text:SetPoint("TOP", 0, -10)
         f.box = CreateFrame("EditBox", nil, f, "InputBoxTemplate")
         f.box:SetSize(440, 24); f.box:SetPoint("TOP", 0, -34); f.box:SetAutoFocus(true)
         f.box:SetScript("OnEscapePressed", function() f:Hide() end)
-        local close = CreateFrame("Button", nil, f, "UIPanelCloseButton"); close:SetPoint("TOPRIGHT", 2, 2)
+        local close = LookClose(CreateFrame("Button", nil, f, "UIPanelCloseButton")); close:SetPoint("TOPRIGHT", 2, 2)
         table.insert(UISpecialFrames, "ForeverLazy_TalentLink")
         f:Hide()
         linkWin = f
@@ -150,45 +152,17 @@ end
 --------------------------------------------------------------------------------
 -- The reminder box
 --------------------------------------------------------------------------------
-local toast
 local function Toast(title, body, buttonText, onClick)
-    if not toast then
-        local f = CreateFrame("Frame", "ForeverLazy_TalentToast", UIParent)
-        f:SetSize(400, 110)
-        f:SetPoint("TOP", 0, -200)
-        f:SetFrameStrata("DIALOG")
-        f:SetClampedToScreen(true)
-        f:SetMovable(true); f:EnableMouse(true); f:RegisterForDrag("LeftButton")
-        f:SetScript("OnDragStart", f.StartMoving); f:SetScript("OnDragStop", f.StopMovingOrSizing)
-        local bg = f:CreateTexture(nil, "BACKGROUND")
-        bg:SetAllPoints(); bg:SetColorTexture(0.05, 0.05, 0.08, 0.94)
-        f.title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-        f.title:SetPoint("TOP", 0, -12); f.title:SetWidth(376)
-        f.body = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-        f.body:SetPoint("TOP", f.title, "BOTTOM", 0, -6); f.body:SetWidth(376)
-        f.go = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-        f.go:SetSize(150, 22); f.go:SetPoint("BOTTOMLEFT", 20, 10)
-        f.later = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-        f.later:SetSize(90, 22); f.later:SetPoint("LEFT", f.go, "RIGHT", 8, 0); f.later:SetText(L("Later"))
-        f.later:SetScript("OnClick", function() f:Hide() end)
-        f.guide = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-        f.guide:SetSize(100, 22); f.guide:SetPoint("LEFT", f.later, "RIGHT", 8, 0); f.guide:SetText(L("Guide link"))
-        f.guide:SetScript("OnClick", function()
+    addon.Card({
+        key = "talents", icon = "Interface\\Icons\\Ability_Marksmanship", title = title, sub = L("YOUR CLASS"), text = body,
+        primary = { buttonText, onClick },
+        quiet = { { L("Later") }, { L("Guide link"), function()
             local g = GuideFor()
             if g then ShowLink(g.url, g.source) else Print(L("no levelling guide for your class yet")) end
-        end)
-        f:Hide()
-        toast = f
-    end
-    toast.title:SetText(title)
-    toast.body:SetText(body)
-    toast.go:SetText(buttonText)
-    toast.go:SetScript("OnClick", function() toast:Hide(); if onClick then pcall(onClick) end end)
-    toast:SetHeight(math.max(96, 70 + toast.body:GetStringHeight()))
-    toast:Show()
-    if C_Timer then C_Timer.After(40, function() if toast:IsShown() and toast.title:GetText() == title then toast:Hide() end end) end
+        end } },
+        seconds = 40,
+    })
 end
-
 local told = { points = 0, trainerLevel = 0 }
 
 local function CheckPoints(force)

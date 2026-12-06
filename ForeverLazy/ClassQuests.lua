@@ -6,6 +6,9 @@
 local ADDON, ns = ...
 local L = ns.L
 local addon = ns.addon
+local function LookSkin(b) return addon.Look and addon.Look.Skin(b) or b end
+local function LookClose(b) return addon.Look and addon.Look.SkinClose(b) or b end
+local function LookPanel(f) if addon.Look then addon.Look.Panel(f) end end
 local api = ns.api
 local Print = addon.Print
 local hbd = api.hbd
@@ -361,60 +364,33 @@ local function HereNeeds(zoneId)
     return out
 end
 local function ShowToast(zoneId, needs)
-    if not toast then
-        local f = CreateFrame("Frame", "ForeverLazy_ClassToast", UIParent)
-        f:SetSize(420, 150)
-        f:SetPoint("TOP", 0, -270)
-        f:SetFrameStrata("DIALOG")
-        f:SetClampedToScreen(true)
-        f:SetMovable(true); f:EnableMouse(true); f:RegisterForDrag("LeftButton")
-        f:SetScript("OnDragStart", f.StartMoving); f:SetScript("OnDragStop", f.StopMovingOrSizing)
-        local bg = f:CreateTexture(nil, "BACKGROUND")
-        bg:SetAllPoints(); bg:SetColorTexture(0.05, 0.05, 0.08, 0.94)
-        f.title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-        f.title:SetPoint("TOP", 0, -12); f.title:SetWidth(400)
-        f.body = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-        f.body:SetPoint("TOP", f.title, "BOTTOM", 0, -8); f.body:SetWidth(396); f.body:SetJustifyH("LEFT")
-        local show = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-        show:SetSize(130, 22); show:SetPoint("BOTTOMLEFT", 16, 12); show:SetText(L("Show me"))
-        show:SetScript("OnClick", function()
-            f:Hide()
-            local n = f.needs and f.needs[1]
-            if n and n.spawn and n.spawn.uiMapId then
-                addon:AddWaypointZone(n.spawn.uiMapId, n.spawn.zx, n.spawn.zy, n.label or n.text)
-                local w = DB().waypoints[1]
-                if w then w.guard = true end          -- like a guard's directions: the arrow goes away when I get there
-            end
-        end)
-        local close = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-        close:SetSize(90, 22); close:SetPoint("LEFT", show, "RIGHT", 8, 0); close:SetText(L("Close"))
-        close:SetScript("OnClick", function() f:Hide() end)
-        f:Hide()
-        toast = f
-    end
-    toast.needs = needs
-    toast.title:SetText("Class quest in " .. MapName(zoneId))
     local lines = {}
     for i, n in ipairs(needs) do
         if i > 4 then lines[#lines + 1] = string.format("...and %d more", #needs - 4); break end
         lines[#lines + 1] = n.text
     end
-    toast.body:SetText(table.concat(lines, "\n"))
-    toast:SetHeight(math.max(110, 78 + toast.body:GetStringHeight()))
-    toast:Show()
-    if C_Timer then
-        local mine = zoneId
-        C_Timer.After(40, function() if toast and toast:IsShown() and toast.needs == needs then toast:Hide() end end)
-    end
+    addon.Card({
+        key = "classquest", icon = "Interface\\Icons\\INV_Misc_Book_09", title = "Class quest in " .. MapName(zoneId), sub = L("YOUR CLASS"),
+        text = table.concat(lines, "\n"),
+        primary = { L("Show me"), function()
+            local n = needs[1]
+            if n and n.spawn and n.spawn.uiMapId then
+                addon:AddWaypointZone(n.spawn.uiMapId, n.spawn.zx, n.spawn.zy, n.label or n.text)
+                local w = DB().waypoints[1]
+                if w then w.guard = true end          -- like a guard's directions: the arrow goes away when I get there
+            end
+        end },
+        quiet = { { L("Close") } },
+        seconds = 40,
+    })
 end
-
 local function CheckZone()
     local db = DB()
     if not db or db.classZoneAlert == false or not addon.ModuleOn("classq") then return end
     local zoneId = hbd:GetPlayerZone()
     if not zoneId or zoneId == lastZone then return end
     lastZone = zoneId
-    if toast then toast:Hide() end
+    addon.CardHide("classquest")
     if not list then Scan(); return end
     if UnitOnTaxi and UnitOnTaxi("player") then lastZone = nil; return end        -- still flying: ask again when I land
     if IsInInstance and IsInInstance() then return end
@@ -524,14 +500,13 @@ function addon.ClassWindow()
         f:SetClampedToScreen(true)
         f:SetMovable(true); f:EnableMouse(true); f:RegisterForDrag("LeftButton")
         f:SetScript("OnDragStart", f.StartMoving); f:SetScript("OnDragStop", f.StopMovingOrSizing)
-        local bg = f:CreateTexture(nil, "BACKGROUND")
-        bg:SetAllPoints(); bg:SetColorTexture(0.05, 0.05, 0.08, 0.96)
+        LookPanel(f)
         f.title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
         f.title:SetPoint("TOPLEFT", 16, -14)
         f.title:SetText(L("Your class quests"))
         f.empty = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
         f.empty:SetPoint("TOPLEFT", 16, -56); f.empty:SetWidth(480); f.empty:SetJustifyH("LEFT")
-        local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
+        local close = LookClose(CreateFrame("Button", nil, f, "UIPanelCloseButton"))
         close:SetPoint("TOPRIGHT", 2, 2)
         local scroll = CreateFrame("ScrollFrame", "ForeverLazy_ClassWindowScroll", f, "UIPanelScrollFrameTemplate")
         scroll:SetPoint("TOPLEFT", 16, -50); scroll:SetPoint("BOTTOMRIGHT", -34, 16)
@@ -556,7 +531,7 @@ function addon.ClassWindow()
             r.title:SetJustifyH("LEFT")
             r.body = cwin.content:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
             r.body:SetJustifyH("LEFT")
-            r.btn = CreateFrame("Button", nil, cwin.content, "UIPanelButtonTemplate")
+            r.btn = LookSkin(CreateFrame("Button", nil, cwin.content, "UIPanelButtonTemplate"))
             r.btn:SetSize(120, 22)
             crows[i] = r
         end

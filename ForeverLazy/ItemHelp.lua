@@ -118,6 +118,7 @@ local function Banner(lines)
                              insets = { left = 3, right = 3, top = 3, bottom = 3 } })
         banner:SetBackdropColor(0.25, 0.02, 0.02, 0.96)
         banner:SetBackdropBorderColor(1, 0.3, 0.2, 1)
+        if addon.Look then addon.Look.Backdrop(banner, 0.96) end
         banner.text = banner:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
         banner.text:SetPoint("CENTER")
         banner.text:SetWidth(390)

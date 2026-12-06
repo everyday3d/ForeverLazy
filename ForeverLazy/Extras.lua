@@ -1234,7 +1234,7 @@ function addon.PlanDebug()
         if not okA then
             Print(L("  arrow: ERROR ") .. tostring(at))
         elseif at == false then
-            Print(L("  arrow: none, the next stop is in another zone"))
+            Print(L("  compass: none, the next stop is in another zone"))
         elseif not at then
             Print(L("  arrow: no target"))
         else
@@ -2258,7 +2258,7 @@ function addon.PurgeDungeonStops(verbose)
     if named > 0 then
         addon:RefreshPins()
         if addon.RefreshOptions then addon.RefreshOptions() end
-        Print(string.format(L("took %d dungeon quest stop%s out of your arrow list"), named, named == 1 and "" or "s"))
+        Print(string.format(L("took %d dungeon quest stop%s out of your compass list"), named, named == 1 and "" or "s"))
     end
     if verbose and count == 0 and named == 0 then
         Print(L("no dungeon quests to take out (") .. #db.waypoints .. L(" stops looked at)"))

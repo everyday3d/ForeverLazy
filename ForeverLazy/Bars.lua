@@ -9,6 +9,7 @@
 local ADDON, ns = ...
 local L = ns.L
 local addon = ns.addon
+local function LookSkin(b) return addon.Look and addon.Look.Skin(b) or b end
 local Print = addon.Print
 
 local function DB() return addon.GetDB() end
@@ -1029,13 +1030,14 @@ local function DonePanel()
     panel:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 14,
         insets = { left = 3, right = 3, top = 3, bottom = 3 } })
     panel:SetBackdropColor(0.05, 0.06, 0.09, 0.96)
+    if addon.Look then addon.Look.Backdrop(panel, 0.96) end
     local title = panel:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     title:SetPoint("TOP", 0, -10)
     title:SetText(L("Moving your bars"))
     local help = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     help:SetPoint("TOP", 0, -30)
     help:SetText(L("Drag to move. Mouse wheel: size. Right-click: bar on or off."))
-    local done = CreateFrame("Button", "ForeverLazyBarsDoneButton", panel, "UIPanelButtonTemplate")
+    local done = LookSkin(CreateFrame("Button", "ForeverLazyBarsDoneButton", panel, "UIPanelButtonTemplate"))
     done:SetSize(150, 26)
     done:SetPoint("BOTTOM", 0, 10)
     done:SetText(L("Done - lock bars"))

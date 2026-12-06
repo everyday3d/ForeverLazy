@@ -8,6 +8,8 @@
 local ADDON, ns = ...
 local L = ns.L
 local addon = ns.addon
+local function LookSkin(b) return addon.Look and addon.Look.Skin(b) or b end
+local function LookClose(b) return addon.Look and addon.Look.SkinClose(b) or b end
 local Print = addon.Print
 
 local function DB() return addon.GetDB() end
@@ -510,7 +512,7 @@ local function Build()
     f.title = title:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     f.title:SetPoint("LEFT", 6, 0)
     f.title:SetText(L("Blessings"))
-    local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
+    local close = LookClose(CreateFrame("Button", nil, f, "UIPanelCloseButton"))
     close:SetSize(18, 18); close:SetPoint("TOPRIGHT", 1, 1)
     close:SetScript("OnClick", function()
         DB().blessPanel = false
@@ -969,7 +971,7 @@ local function Refresh()
     -- with another paladin in the group: one click gives every class a blessing the others are not giving
     if canSplit then
         if not frame.split then
-            local sb = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
+            local sb = LookSkin(CreateFrame("Button", nil, frame, "UIPanelButtonTemplate"))
             sb:SetSize(180, 18)
             sb:SetText(L("Split with the other paladins"))
             sb:SetScript("OnClick", function()

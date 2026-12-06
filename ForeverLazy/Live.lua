@@ -127,7 +127,7 @@ local function Receive(sender, text)
                 local here = hbd:GetPlayerZone()
                 if here == map and not told[npc] and DB().hiveRareAlert ~= false then
                     told[npc] = now
-                    Print(string.format(L("rare seen nearby: %s (%d, %d). /lazy hive rare points an arrow at it"), name, zx * 100, zy * 100))
+                    Print(string.format(L("rare seen nearby: %s (%d, %d). /lazy hive rare points the compass at it"), name, zx * 100, zy * 100))
                 end
             end
         end
@@ -411,7 +411,7 @@ ev:SetScript("OnUpdate", function(_, dt)
                 local est = addon.HiveRareEstimate(npc)
                 if est and now - (r.deadAt or r.t) >= est then
                     r.alerted = true
-                    Print(string.format(L("%s should be back about now (it usually takes about %d minutes). /lazy hive rare points an arrow at the spot"), r.name, math.floor(est / 60)))
+                    Print(string.format(L("%s should be back about now (it usually takes about %d minutes). /lazy hive rare points the compass at the spot"), r.name, math.floor(est / 60)))
                 end
             end
         end
@@ -493,7 +493,7 @@ function addon:HandleExtraCommand(cmd, rest)
             local r = NearestRare()
             if not r then Print(L("no rare reported in this zone lately")); return true end
             addon:AddWaypointZone(r.map, r.zx, r.zy, "Rare: " .. r.name)
-            Print(L("arrow set on ") .. r.name .. L(" (where it was last seen)"))
+            Print(L("compass set on ") .. r.name .. L(" (where it was last seen)"))
             return true
         end
     end

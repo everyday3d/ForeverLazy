@@ -13,6 +13,7 @@
 local ADDON, ns = ...
 local L = ns.L
 local addon = ns.addon
+local function LookSkin(b) return addon.Look and addon.Look.Skin(b) or b end
 local api = ns.api
 local Print = addon.Print
 local hbd = api.hbd
@@ -676,7 +677,7 @@ local function Build()
         end
     end)
     local function SizeButton(text, anchor, delta)
-        local b = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        local b = LookSkin(CreateFrame("Button", nil, f, "UIPanelButtonTemplate"))
         b:SetSize(24, 18); b:SetText(text); b:SetPoint("RIGHT", anchor, "LEFT", -2, 0)
         b:SetFrameLevel(f:GetFrameLevel() + 6)
         b:SetScript("OnClick", function()
@@ -725,7 +726,7 @@ local function Build()
     grip:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
     grip:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down")
     -- the text size buttons and the corner grip only show while the mouse is over the window
-    local mini = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+    local mini = LookSkin(CreateFrame("Button", nil, f, "UIPanelButtonTemplate"))
     mini:SetSize(22, 18); mini:SetText("_"); mini:SetPoint("RIGHT", smaller, "LEFT", -2, 0)
     mini:SetFrameLevel(f:GetFrameLevel() + 6)
     mini:SetScript("OnClick", function()

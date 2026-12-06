@@ -11,6 +11,9 @@
 local ADDON, ns = ...
 local L = ns.L
 local addon = ns.addon
+local function LookSkin(b) return addon.Look and addon.Look.Skin(b) or b end
+local function LookClose(b) return addon.Look and addon.Look.SkinClose(b) or b end
+local function LookPanel(f) if addon.Look then addon.Look.Panel(f) end end
 local api = ns.api
 local Print = addon.Print
 
@@ -72,8 +75,7 @@ local function BuildMenu()
     f:SetFrameStrata("FULLSCREEN_DIALOG")
     f:SetClampedToScreen(true)
     f:EnableMouse(true)
-    local bg = f:CreateTexture(nil, "BACKGROUND")
-    bg:SetAllPoints(); bg:SetColorTexture(0.05, 0.05, 0.08, 0.96)
+    LookPanel(f)
     f.title = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     f.title:SetPoint("TOPLEFT", 10, -8)
     f.rows = {}
@@ -385,7 +387,7 @@ end
 -- Small helpers for buttons beside the game's windows
 --------------------------------------------------------------------------------
 local function MakeButton(parent, text, w, fn)
-    local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
+    local b = LookSkin(CreateFrame("Button", nil, parent, "UIPanelButtonTemplate"))
     b:SetSize(w, 22)
     b:SetText(text)
     b:SetScript("OnClick", fn)
@@ -570,12 +572,11 @@ local function BuildCraftPanel(frame)
             PlaceCraftPanel(self, self:GetParent())
         end
     end)
-    local bg = p:CreateTexture(nil, "BACKGROUND")
-    bg:SetAllPoints(); bg:SetColorTexture(0.05, 0.05, 0.08, 0.92)
+    LookPanel(p)
     local t = p:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     t:SetPoint("TOPLEFT", 10, -8); t:SetText(L("Forever Lazy: craft plan"))
     -- close it; it comes back the next time the crafting window opens, or when a different recipe is selected
-    local closeBtn = CreateFrame("Button", nil, p, "UIPanelCloseButton")
+    local closeBtn = LookClose(CreateFrame("Button", nil, p, "UIPanelCloseButton"))
     closeBtn:SetSize(22, 22); closeBtn:SetPoint("TOPRIGHT", 2, 2)
     closeBtn:SetScript("OnClick", function()
         craftClosed = { sel = CraftSelection() }
@@ -1010,7 +1011,7 @@ end)
 -- A new zone: offer to plan it, but only once I have stayed a while (not while just passing through)
 --------------------------------------------------------------------------------
 local STAY_SECONDS = 25
-local lastZone, zoneToast, zoneToken = nil, nil, 0
+local lastZone, zoneToken = nil, 0
 
 local function ZoneName(id)
     local info = C_Map and C_Map.GetMapInfo and id and C_Map.GetMapInfo(id)
@@ -1018,52 +1019,20 @@ local function ZoneName(id)
 end
 
 local function ShowZoneToast(zoneId)
-    if not zoneToast then
-        local f = CreateFrame("Frame", "ForeverLazy_ZoneToast", UIParent)
-        f:SetSize(400, 92)
-        f:SetPoint("TOP", 0, -150)
-        f:SetFrameStrata("DIALOG")
-        f:SetClampedToScreen(true)
-        f:SetMovable(true); f:EnableMouse(true); f:RegisterForDrag("LeftButton")
-        f:SetScript("OnDragStart", f.StartMoving); f:SetScript("OnDragStop", f.StopMovingOrSizing)
-        local bg = f:CreateTexture(nil, "BACKGROUND")
-        bg:SetAllPoints(); bg:SetColorTexture(0.05, 0.05, 0.08, 0.92)
-        f.text = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-        f.text:SetPoint("TOP", 0, -12); f.text:SetWidth(380)
-        f.sub = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-        f.sub:SetPoint("TOP", f.text, "BOTTOM", 0, -4); f.sub:SetWidth(380)
-        f.sub:SetText(L("Plan the quests you can do here, or leave it if you are just passing through?"))
-        local plan = MakeButton(f, "Plan it", 90, function()
-            f:Hide()
-            if addon.PlanRoute then addon:PlanRoute() end
-        end)
-        plan:SetPoint("BOTTOMLEFT", 20, 10)
-        local later = MakeButton(f, "Not now", 90, function() f:Hide() end)
-        later:SetPoint("LEFT", plan, "RIGHT", 6, 0)
-        local never = MakeButton(f, "Not in this zone", 130, function()
+    local base = "Plan the quests you can do here, or leave it if you are just passing through?"
+    local pace = addon.HivePace and addon.HivePace(ZoneName(zoneId))
+    addon.Card({
+        key = "zone", icon = "Interface\\Icons\\INV_Misc_Map_01", title = L("You are in ") .. ZoneName(zoneId), sub = L("Plan this zone?"),
+        text = L(base) .. (pace and string.format("\n" .. L("You have earned about %d XP per hour here before."), pace) or ""),
+        primary = { L("Plan it"), function() if addon.PlanRoute then addon:PlanRoute() end end },
+        quiet = { { L("Not now") }, { L("Not in this zone"), function()
             local db = DB()
             db.zoneNoAsk = db.zoneNoAsk or {}
-            if f.zoneId then db.zoneNoAsk[f.zoneId] = true end
-            f:Hide()
-        end)
-        never:SetPoint("LEFT", later, "RIGHT", 6, 0)
-        f:Hide()
-        zoneToast = f
-    end
-    zoneToast.zoneId = zoneId
-    zoneToast.text:SetText("You are in " .. ZoneName(zoneId))
-    do
-        local base = "Plan the quests you can do here, or leave it if you are just passing through?"
-        local pace = addon.HivePace and addon.HivePace(ZoneName(zoneId))
-        zoneToast.sub:SetText(pace and (base .. string.format("\nYou have earned about %d XP per hour here before.", pace)) or base)
-    end
-    zoneToast:Show()
-    local token = zoneToken
-    if C_Timer and C_Timer.After then
-        C_Timer.After(30, function() if zoneToast and zoneToast:IsShown() and token == zoneToken then zoneToast:Hide() end end)
-    end
+            db.zoneNoAsk[zoneId] = true
+        end } },
+        seconds = 30,
+    })
 end
-
 local function CheckZoneOffer(zoneId, token)
     if token ~= zoneToken or not On() then return end
     local db = DB()
@@ -1092,7 +1061,7 @@ zoneEv:SetScript("OnEvent", function()
         if not id or id == lastZone then return end
         lastZone = id
         zoneToken = zoneToken + 1
-        if zoneToast then zoneToast:Hide() end
+        addon.CardHide("zone")
         local token = zoneToken
         C_Timer.After(STAY_SECONDS, function() pcall(CheckZoneOffer, id, token) end)
     end)

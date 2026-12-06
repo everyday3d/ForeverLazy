@@ -4,6 +4,7 @@
 local ADDON, ns = ...
 local L = ns.L
 local addon = ns.addon
+local function LookClose(b) return addon.Look and addon.Look.SkinClose(b) or b end
 local Print = addon.Print
 
 local function DB() return addon.GetDB() end
@@ -40,7 +41,7 @@ local function MakeFrame()
     f.title:SetText(L("Hunt (click to target)"))
     f.title:SetPoint("RIGHT", f, "RIGHT", -20, 0)
     f.title:SetJustifyH("LEFT")
-    local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
+    local close = LookClose(CreateFrame("Button", nil, f, "UIPanelCloseButton"))
     close:SetSize(18, 18)
     close:SetPoint("TOPRIGHT", 1, 1)
     close:SetScript("OnClick", function()

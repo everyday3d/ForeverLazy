@@ -8,6 +8,8 @@
 local ADDON, ns = ...
 local L = ns.L
 local addon = ns.addon
+local function LookSkin(b) return addon.Look and addon.Look.Skin(b) or b end
+local function LookClose(b) return addon.Look and addon.Look.SkinClose(b) or b end
 if addon.bagsQuiet then return end          -- LazyBags beside Forever Lazy: these bags stay out of the way
 local Print = addon.Print
 
@@ -277,11 +279,12 @@ local function BuildToss()
                     insets = { left = 3, right = 3, top = 3, bottom = 3 } })
     f:SetBackdropColor(0.04, 0.04, 0.06, 0.95)
     f:SetBackdropBorderColor(0.6, 0.6, 0.7, 1)
+    if addon.Look then addon.Look.Backdrop(f, 0.95) end
     if UISpecialFrames then table.insert(UISpecialFrames, "ForeverLazyTossFrame") end
     local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     title:SetPoint("TOPLEFT", 12, -10)
     title:SetText(L("Bags full? Toss this"))
-    local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
+    local close = LookClose(CreateFrame("Button", nil, f, "UIPanelCloseButton"))
     close:SetPoint("TOPRIGHT", 2, 2)
     f.rows = {}
     for i = 1, TOSS_ROWS do
@@ -294,7 +297,7 @@ local function BuildToss()
         row.name:SetPoint("LEFT", row.icon, "RIGHT", 6, 0); row.name:SetWidth(170); row.name:SetJustifyH("LEFT"); row.name:SetWordWrap(false)
         row.value = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
         row.value:SetPoint("RIGHT", row, "RIGHT", -86, 0)
-        row.go = CreateFrame("Button", nil, row, "UIPanelButtonTemplate")
+        row.go = LookSkin(CreateFrame("Button", nil, row, "UIPanelButtonTemplate"))
         row.go:SetSize(78, 20); row.go:SetPoint("RIGHT")
         row.go:SetScript("OnClick", function()
             local e = row.entry

@@ -2,6 +2,8 @@
 local ADDON, ns = ...
 local L = ns.L
 local addon = ns.addon
+local function LookSkin(b) return addon.Look and addon.Look.Skin(b) or b end
+local function LookPanel(f) if addon.Look then addon.Look.Panel(f) end end
 
 local TITLE = "Forever Lazy"
 local panel, standalone, category
@@ -25,6 +27,7 @@ local y
 local PAGES = {
     { "Start here", { "Start here", "Help", "Settings", "Buttons in the game windows" } },
     { "Arrow and plan", { "Arrows", "My quest arrow", "The plan", "Hide arrows", "Travel and zones", "Journey", "Lazy mode", "My waypoints", "Text" } },
+    { "Levelling Route", { "Levelling Route" } },
     { "Compass", { "Compass", "Compass size and place", "Hide the compass" } },
     { "Quests and map", { "Quest map", "Services on the map", "Map pins", "Quest tracker", "Finding quests", "Quest hints", "Dungeons and class quests", "Quest sounds", "Library books" } },
     { "Combat", { "Nameplates", "Which plates", "Plates v2", "Plates v1", "Damage meter", "Gear" } },
@@ -302,7 +305,7 @@ local function Slider(parent, text, minV, maxV, step, fmt, get, set)
 end
 
 local function Button(parent, text, x, w, onClick, advance)
-    local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
+    local b = LookSkin(CreateFrame("Button", nil, parent, "UIPanelButtonTemplate"))
     b:SetPoint("TOPLEFT", x, y)
     -- a button goes with the words or the buttons just above it
     local last = cur and cur.blocks[#cur.blocks]
@@ -393,7 +396,7 @@ local function BuildControls(parent)
     local t = content:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
     t:SetPoint("TOPLEFT", 16, y); t:SetText(TITLE)
     y = y - 30
-    local intro = Label(content, L("Never think about where to go next: arrows, a quest route planner, guides and collections."))
+    local intro = Label(content, L("Never think about where to go next: a compass, a quest route planner, guides and collections."))
     y = y - 24
 
     sections, cur, query = {}, nil, ""
@@ -401,7 +404,7 @@ local function BuildControls(parent)
     shared.tabs = {}
     local search
     for i, page in ipairs(PAGES) do
-        local tab = CreateFrame("Button", nil, content, "UIPanelButtonTemplate")
+        local tab = LookSkin(CreateFrame("Button", nil, content, "UIPanelButtonTemplate"))
         tab:SetSize(122, 24)
         tab:SetPoint("TOPLEFT", 16 + ((i - 1) % 4) * 125, y - math.floor((i - 1) / 4) * 27)
         tab:SetText(L(page[1]))
@@ -445,7 +448,7 @@ local function BuildControls(parent)
     Button(content, "Leveler", 146, 100, function() if addon.ApplyPreset then addon.ApplyPreset("leveler") end end, false)
     Button(content, "Duo", 256, 80, function() if addon.ApplyPreset then addon.ApplyPreset("duo") end end, false)
     Button(content, "Everything", 346, 110, function() if addon.ApplyPreset then addon.ApplyPreset("full") end end, true)
-    Label(content, L("Just point me = the arrow, the route plan and services. Leveler = the usual levelling helpers. Duo = Leveler plus group features."))
+    Label(content, L("Just point me = the compass, the route plan and services. Leveler = the usual levelling helpers. Duo = Leveler plus group features."))
     y = y - 34
 
     ---------------------------------------------------------------- Modules
@@ -532,7 +535,7 @@ local function BuildControls(parent)
         function(v) DB().questMapLowLevel = v or nil; if addon.QuestMapRefresh then addon.QuestMapRefresh() end end)
 
     Header(content, "Services on the map")
-    Label(content, L("Markers for the people and things you go looking for, in your zone and the one on the map, and on the minimap. Click one to point the arrow there."))
+    Label(content, L("Markers for the people and things you go looking for, in your zone and the one on the map, and on the minimap. Click one to point the compass there."))
     y = y - 22
     for _, kind in ipairs(addon.MapServiceKinds or {}) do
         Check(content, L(kind.label), 16,
@@ -567,6 +570,8 @@ local function BuildControls(parent)
     Check(content, L("When my bags are full, show the cheapest things I could throw away (/lazy toss shows them any time)"), 16,
         function() return DB().tossPrompt == true end, function(v) DB().tossPrompt = v or nil end)
     Header(content, "Item help")
+    Check(content, L("Tell me in town about quest items I can only buy at the auction house"), 16,
+        function() return DB().shopPrompt == true end, function(v) DB().shopPrompt = v or nil end)
     Check(content, L("Warn me before I destroy an item that starts a quest or that my quest needs"), 16,
         function() return DB().questItemWarn == true end, function(v) DB().questItemWarn = v or nil end)
     Check(content, L("Remember what locked chests and doors ask for, and show it in their tooltip"), 16,
@@ -1077,9 +1082,9 @@ local function BuildControls(parent)
     Check(content, L("Autopilot: visit the vendor or trainer between quests, and move on to the next zone when this one is done"), 16,
         function() return DB().autopilot == true end, function(v) DB().autopilot = v end)
     Header(content, "My quest arrow")
-    Check(content, L("For kills and items, point the arrow at the nearest spot and move on when it is cleared"), 16,
+    Check(content, L("For kills and items, point the compass at the nearest spot and move on when it is cleared"), 16,
         function() return DB().arrowSpots ~= false end, function(v) DB().arrowSpots = v end)
-    Check(content, L("Closest first: the arrow goes to the nearest of my next stops, not strictly plan order"), 16,
+    Check(content, L("Closest first: the compass goes to the nearest of my next stops, not strictly plan order"), 16,
         function() return DB().arrowNearest ~= false end, function(v) DB().arrowNearest = OffFlag(v) end)
     Header(content, "The plan")
     Check(content, L("Plan for quests I have not taken yet that are right here (about 600 yards)"), 16,
@@ -1352,6 +1357,24 @@ local function BuildControls(parent)
     Header(content, "Travel and zones")
     Check(content, L("Tell me when my hearthstone would save a long walk"), 16,
         function() return DB().hearthNudge ~= false end, function(v) DB().hearthNudge = v end)
+    Header(content, "Levelling Route")
+    Label(content, L("A set route from level 1 to 60, zone by zone, taken from the Polestar guides. The compass goes to each step in turn: pick up, do, hand in, then the next quest."))
+    y = y - 22
+    Check(content, L("Levelling Route: follow it instead of the plan's own order"), 16,
+        function() return DB().routeHints == true end,
+        function(v) addon:HandleExtraCommand("route", v and "on" or "off") end)
+    Check(content, L("Show the Levelling Route panel"), 16,
+        function() return DB().routePanel ~= false end,
+        function(v) DB().routePanel = OffFlag(v); if addon.RouteRefresh then pcall(addon.RouteRefresh) end end)
+    Slider(content, L("Levelling Route panel size"), 0.7, 2.6, 0.1, "%.1f",
+        function() return tonumber(DB().routeScale) or 1 end,
+        function(v) DB().routeScale = (v ~= 1) and v or nil; if addon.RouteRefresh then pcall(addon.RouteRefresh) end end)
+    Button(content, L("Start the route over"), 16, 150, function()
+        local db = DB()
+        if db.routeFromBy then db.routeFromBy[(UnitName("player") or "?") .. "-" .. (GetRealmName and GetRealmName() or "")] = nil end
+        if addon.RouteRefresh then pcall(addon.RouteRefresh) end
+    end, false)
+    Button(content, L("Put the panel back at the top"), 176, 190, function() addon:HandleExtraCommand("route", "reset") end, true)
     Header(content, "Compass")
     if addon.compassHost then
         Label(content, L("ForeverLazy Compass is installed, so the compass is its bar and its settings are used. Forever Lazy adds your next stop to it."))
@@ -1458,11 +1481,11 @@ local function BuildControls(parent)
     Check(content, L("Also show them on the minimap"), 16,
         function() return DB().nodeMini ~= false end, function(v) DB().nodeMini = v; if addon.RefreshNodePins then addon.RefreshNodePins() end end)
     Radio(content, L("Show and farm:"), "nodeFilter", { { "all", "Ore and herbs" }, { "ore", "Ore only" }, { "herb", "Herbs only" } })
-    Button(content, L("Farm them with the arrow"), 16, 190, function() addon:HandleExtraCommand("nodes", "farm " .. (DB().nodeFilter or "all")) end, false)
+    Button(content, L("Farm them with the compass"), 16, 190, function() addon:HandleExtraCommand("nodes", "farm " .. (DB().nodeFilter or "all")) end, false)
     Button(content, L("What do I have?"), 216, 130, function() addon:HandleExtraCommand("nodes", "") end, true)
 
     Header(content, "Quest tracker")
-    Label(content, L("Forever Lazy's own tracker: your quests in plan order with XP, live objectives and who to turn in to. Click a quest to do it next (the arrow goes to it) and open it in your quest log, ctrl-click to share it, right-click for more. Questie has its own tracker: turn it off in Questie's options."))
+    Label(content, L("Forever Lazy's own tracker: your quests in plan order with XP, live objectives and who to turn in to. Click a quest to do it next (the compass goes to it) and open it in your quest log, ctrl-click to share it, right-click for more. Questie has its own tracker: turn it off in Questie's options."))
     y = y - 50
     Check(content, L("Use Forever Lazy's quest tracker"), 16,
         function() return DB().trackerOn == true end, function(v) if addon.TrackerSet then addon.TrackerSet(v) else DB().trackerOn = v end end)
@@ -1502,7 +1525,7 @@ local function BuildControls(parent)
     Check(content, L("Read the steps aloud as they change"), 16,
         function() return DB().couchSpeak == true end, function(v) DB().couchSpeak = v end)
     Slider(content, L("Voice speed"), -5, 5, 1, "%d", function() return DB().couchRate or 0 end, function(v) DB().couchRate = v end)
-    Check(content, L("Inside a dungeon, point the arrow at what my quests need there"), 16,
+    Check(content, L("Inside a dungeon, point the compass at what my quests need there"), 16,
         function() return DB().dungeonArrow ~= false end, function(v) DB().dungeonArrow = v end)
 
     Header(content, "Damage meter")
@@ -1701,6 +1724,16 @@ function addon:OpenOptions()
         standalone:SetScript("OnDragStart", standalone.StartMoving)
         standalone:SetScript("OnDragStop", standalone.StopMovingOrSizing)
         if standalone.TitleText then standalone.TitleText:SetText(TITLE) end
+        if addon.Look then
+            -- the game's frame pieces give way to the navy ground
+            for _, k in ipairs({ "NineSlice", "Bg", "InsetBg", "Inset", "TopTileStreaks" }) do
+                local piece = standalone[k]
+                if piece and piece.Hide then piece:Hide() end
+            end
+            addon.Look.Panel(standalone)
+            if standalone.TitleText then addon.Look.Font(standalone.TitleText, 14, addon.Look.gold) end
+            if standalone.CloseButton then addon.Look.SkinClose(standalone.CloseButton) end
+        end
         panel:SetParent(standalone)
         panel:ClearAllPoints()
         panel:SetPoint("TOPLEFT", 4, -24)
@@ -1790,8 +1823,7 @@ local function ShowWelcome()
         f:SetClampedToScreen(true)
         f:SetMovable(true); f:EnableMouse(true); f:RegisterForDrag("LeftButton")
         f:SetScript("OnDragStart", f.StartMoving); f:SetScript("OnDragStop", f.StopMovingOrSizing)
-        local bg = f:CreateTexture(nil, "BACKGROUND")
-        bg:SetAllPoints(); bg:SetColorTexture(0.05, 0.05, 0.08, 0.97)
+        LookPanel(f)
 
         local pic = f:CreateTexture(nil, "ARTWORK")
         pic:SetSize(135, 215)
@@ -1820,7 +1852,7 @@ local function ShowWelcome()
         credit:SetPoint("BOTTOM", 0, 46)
         credit:SetText(L("Photo: The World Famous Comedy Store, CC BY-SA 2.0 (via Wikimedia Commons)"))
 
-        local ok = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        local ok = LookSkin(CreateFrame("Button", nil, f, "UIPanelButtonTemplate"))
         ok:SetSize(110, 24); ok:SetPoint("BOTTOM", 0, 14); ok:SetText(OKAY or "OK")
         ok:SetScript("OnClick", function()
             f:Hide()

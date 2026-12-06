@@ -11,6 +11,8 @@
 local ADDON, ns = ...
 local L = ns.L
 local addon = ns.addon
+local function LookSkin(b) return addon.Look and addon.Look.Skin(b) or b end
+local function LookClose(b) return addon.Look and addon.Look.SkinClose(b) or b end
 if addon.bagsQuiet then return end          -- LazyBags beside Forever Lazy: these bags stay out of the way
 local Print = addon.Print
 
@@ -103,6 +105,7 @@ local function AskName(itemID)
         f:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 14,
                         insets = { left = 3, right = 3, top = 3, bottom = 3 } })
         f:SetBackdropColor(0.04, 0.04, 0.06, 0.97)
+        if addon.Look then addon.Look.Backdrop(f, 0.97) end
         local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
         title:SetPoint("TOP", 0, -10)
         title:SetText(L("Name your new category, then press Enter"))
@@ -218,7 +221,7 @@ local function SavePos()
 end
 
 local function Button(text, w, onClick, tip)
-    local b = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
+    local b = LookSkin(CreateFrame("Button", nil, frame, "UIPanelButtonTemplate"))
     b:SetSize(w, 20)
     b:SetText(text)
     b:SetScript("OnClick", onClick)
@@ -265,6 +268,7 @@ local function BuildNow()
                         insets = { left = 3, right = 3, top = 3, bottom = 3 } })
     frame:SetBackdropColor(0.04, 0.04, 0.06, (DB() and DB().bagsAlpha) or 0.92)
     frame:SetBackdropBorderColor(0.6, 0.6, 0.7, 1)
+    if addon.Look then addon.Look.Backdrop(frame, (DB() and DB().bagsAlpha) or 0.92) end
     local pos = DB() and DB().bagsPos
     if isBank then
         frame:SetPoint("BOTTOMRIGHT", UIParent, "BOTTOMRIGHT", -80, 110)      -- placed beside the bag window each time the bank opens
@@ -278,7 +282,7 @@ local function BuildNow()
     frame.title = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     frame.title:SetPoint("TOPLEFT", 10, -9)
 
-    local close = CreateFrame("Button", nil, frame, "UIPanelCloseButton")
+    local close = LookClose(CreateFrame("Button", nil, frame, "UIPanelCloseButton"))
     close:SetPoint("TOPRIGHT", 2, 2)
 
     -- who and where
@@ -324,6 +328,7 @@ local function BuildNow()
                         insets = { left = 3, right = 3, top = 3, bottom = 3 } })
     panel:SetBackdropColor(0.04, 0.04, 0.06, 0.95)
     panel:SetBackdropBorderColor(0.6, 0.6, 0.7, 1)
+    if addon.Look then addon.Look.Backdrop(panel, 0.95) end
     panel:Hide()
     frame.panel = panel
     -- the settings panel always goes away with the bag window (and is its own top layer so it never hides behind it)
@@ -331,7 +336,7 @@ local function BuildNow()
     frame:HookScript("OnHide", function() panel:Hide() end)
     local rows = {}
     local function Row(i, get, click)
-        local b = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
+        local b = LookSkin(CreateFrame("Button", nil, panel, "UIPanelButtonTemplate"))
         b:SetSize(192, 22)
         b:SetPoint("TOP", 0, -8 - (i - 1) * 26)
         b:SetScript("OnClick", function() click(); for _, r in ipairs(rows) do r.update() end; layoutNeeded = true; Refresh() end)
@@ -553,6 +558,28 @@ local function NewItemButton(parent)
     b.flCool:SetAllPoints()
     return b
 end
+
+-- ARM BEGIN
+-- Right-click uses the item in this exact bag slot (a secure action, so it works for sleeping bags, food, recipes, scrolls...). It is
+-- set whenever the window is drawn AND again just before every right-click, so nothing that clears it can leave a slot dead. The
+-- game does not allow changing it in a fight; it was set before the fight and is set again after.
+local function ArmUse(b, bag, slot)
+    if not (b and b.SetAttribute and b.GetAttribute) or (InCombatLockdown and InCombatLockdown()) then return end
+    local want = bag .. " " .. slot
+    if b:GetAttribute("type2") ~= "item" or b:GetAttribute("item2") ~= want then
+        pcall(b.RegisterForClicks, b, "AnyUp")
+        b:SetAttribute("type2", "item")
+        b:SetAttribute("item2", want)
+    end
+end
+local function GuardUse(b)
+    if b.flGuard or not b.HookScript then return end
+    b.flGuard = true
+    b:HookScript("PreClick", function(self, button)
+        if button == "RightButton" and self.flBag then ArmUse(self, self.flBag, self.flSlot) end
+    end)
+end
+-- ARM END
 
 local function BagFrame(bag, parent)
     local bf = bagFrames[bag]
@@ -984,13 +1011,12 @@ Refresh = function(contentOnly)
                     b = NewItemButton(bf)
                     if b then
                         b:SetID(slot); buttons[bag][slot] = b
-                        -- right-click uses the item in this exact bag slot (a secure action, so it works for sleeping bags, food, scrolls...)
-                        if b.SetAttribute then
-                            pcall(b.RegisterForClicks, b, "AnyUp")
-                            b:SetAttribute("type2", "item")
-                            b:SetAttribute("item2", bag .. " " .. slot)
-                        end
                     end
+                end
+                if b then
+                    b.flBag, b.flSlot = bag, slot
+                    GuardUse(b)
+                    ArmUse(b, bag, slot)
                 end
                 local info = SlotInfo(bag, slot)
                 if b then

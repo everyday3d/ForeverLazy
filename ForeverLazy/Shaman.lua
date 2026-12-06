@@ -15,6 +15,7 @@
 local ADDON, ns = ...
 local L = ns.L
 local addon = ns.addon
+local function LookSkin(b) return addon.Look and addon.Look.Skin(b) or b end
 local Print = addon.Print
 -- LazyShaman (the standalone addon) uses this file too: it stays out of the way when Forever Lazy is installed, and its frames
 -- and key binding carry its own name
@@ -418,7 +419,7 @@ local function Build()
     end
     WireMenus()
 
-    setButton = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+    setButton = LookSkin(CreateFrame("Button", nil, f, "UIPanelButtonTemplate"))
     setButton:SetSize(66, 22)
     setButton:SetScript("OnClick", function()
         if InCombatLockdown() then Print(L("the totem set can be changed after the fight")); return end

@@ -77,6 +77,13 @@ local function MakeFrame()
     f.title:SetPoint("TOP", 0, -6)
     f.time = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
     f.time:SetPoint("BOTTOM", 0, 6)
+    local look = addon.Look
+    if look then
+        bg:Hide()
+        look.Panel(f)
+        look.Font(f.title, 12, look.gold)
+        look.Font(f.time, 15, look.text)
+    end
     f:Hide()
     return f
 end
@@ -94,15 +101,20 @@ local function Finish()
     ride = nil
     if frame then frame:Hide() end
     if not (r and r.origin and r.dest) then return end
-    local dur = GetTime() - r.start
+    -- the ride ended when the game stopped saying I was on the taxi, not when this check noticed a few seconds later
+    local dur = (r.lostAt or GetTime()) - r.start
     if dur < 8 then return end
     local t = Times()
     local key = Key(r.origin, r.dest)
     local rec = t[key]
     if rec then
         if dur < rec.avg * 0.8 then return end        -- cut short, do not learn from it
-        rec.avg = (rec.avg * rec.n + dur) / (rec.n + 1)
-        rec.n = math.min(rec.n + 1, 5)
+        if dur < rec.avg then
+            rec.avg = dur                              -- landing early is the one thing the timer must not do: take the shorter ride
+        else
+            rec.avg = (rec.avg * rec.n + dur) / (rec.n + 1)
+            rec.n = math.min(rec.n + 1, 5)
+        end
     else
         t[key] = { avg = dur, n = 1 }
         Print(string.format(L("learned the flight time %s to %s: %s"), Short(r.origin), Short(r.dest), Fmt(dur)))

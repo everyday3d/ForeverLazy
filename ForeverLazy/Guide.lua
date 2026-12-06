@@ -6,6 +6,9 @@
 local ADDON, ns = ...
 local L = ns.L
 local addon = ns.addon
+local function LookSkin(b) return addon.Look and addon.Look.Skin(b) or b end
+local function LookClose(b) return addon.Look and addon.Look.SkinClose(b) or b end
+local function LookPanel(f) if addon.Look then addon.Look.Panel(f) end end
 local api = ns.api
 local Print = addon.Print
 
@@ -93,9 +96,9 @@ local function Row(i)
     r.header:SetJustifyH("LEFT")
     r.detail = win.content:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     r.detail:SetJustifyH("LEFT"); r.detail:SetJustifyV("TOP")
-    r.go = CreateFrame("Button", nil, win.content, "UIPanelButtonTemplate")
+    r.go = LookSkin(CreateFrame("Button", nil, win.content, "UIPanelButtonTemplate"))
     r.go:SetSize(130, 22); r.go:SetText(L("Take me there"))
-    r.plan = CreateFrame("Button", nil, win.content, "UIPanelButtonTemplate")
+    r.plan = LookSkin(CreateFrame("Button", nil, win.content, "UIPanelButtonTemplate"))
     r.plan:SetSize(130, 22); r.plan:SetText(L("Plan this zone"))
     rows[i] = r
     return r
@@ -209,8 +212,7 @@ local function Build()
     f:SetClampedToScreen(true)
     f:SetMovable(true); f:EnableMouse(true); f:RegisterForDrag("LeftButton")
     f:SetScript("OnDragStart", f.StartMoving); f:SetScript("OnDragStop", f.StopMovingOrSizing)
-    local bg = f:CreateTexture(nil, "BACKGROUND")
-    bg:SetAllPoints(); bg:SetColorTexture(0.05, 0.05, 0.08, 0.96)
+    LookPanel(f)
 
     f.title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
     f.title:SetPoint("TOPLEFT", 16, -14)
@@ -220,13 +222,13 @@ local function Build()
     f.head:SetWidth(W - 32); f.head:SetJustifyH("LEFT")
 
     -- text size: the whole window scales, so it works on a TV across the room
-    local smaller = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+    local smaller = LookSkin(CreateFrame("Button", nil, f, "UIPanelButtonTemplate"))
     smaller:SetSize(34, 22); smaller:SetText("A-"); smaller:SetPoint("TOPRIGHT", -70, -14)
     smaller:SetScript("OnClick", function() SetScaleTo(GetScale() - 0.2) end)
-    local bigger = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+    local bigger = LookSkin(CreateFrame("Button", nil, f, "UIPanelButtonTemplate"))
     bigger:SetSize(34, 22); bigger:SetText("A+"); bigger:SetPoint("LEFT", smaller, "RIGHT", 2, 0)
     bigger:SetScript("OnClick", function() SetScaleTo(GetScale() + 0.2) end)
-    local tv = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+    local tv = LookSkin(CreateFrame("Button", nil, f, "UIPanelButtonTemplate"))
     tv:SetSize(40, 22); tv:SetText("TV"); tv:SetPoint("RIGHT", smaller, "LEFT", -2, 0)
     tv:SetScript("OnClick", function() SetScaleTo(SCALE_TV) end)
     tv:SetScript("OnEnter", function(self)
@@ -238,7 +240,7 @@ local function Build()
     f.scaleText = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     f.scaleText:SetPoint("TOPRIGHT", smaller, "BOTTOMRIGHT", 40, -2)
 
-    local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
+    local close = LookClose(CreateFrame("Button", nil, f, "UIPanelCloseButton"))
     close:SetPoint("TOPRIGHT", 2, 2)
 
     local scroll = CreateFrame("ScrollFrame", "ForeverLazy_GuideScroll", f, "UIPanelScrollFrameTemplate")
@@ -251,13 +253,13 @@ local function Build()
     f.empty:SetPoint("TOPLEFT", 0, 0); f.empty:SetWidth(W - 70); f.empty:SetJustifyH("LEFT")
     f.empty:SetText(L("There is no journey yet. Click Rebuild to make one from your level, or wait until the game has loaded the zone data."))
 
-    local now = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+    local now = LookSkin(CreateFrame("Button", nil, f, "UIPanelButtonTemplate"))
     now:SetSize(150, 26); now:SetText(L("Do the next thing")); now:SetPoint("BOTTOMLEFT", 16, 16)
     now:SetScript("OnClick", function() Run("now") end)
-    local rebuild = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+    local rebuild = LookSkin(CreateFrame("Button", nil, f, "UIPanelButtonTemplate"))
     rebuild:SetSize(100, 26); rebuild:SetText(L("Rebuild")); rebuild:SetPoint("LEFT", now, "RIGHT", 6, 0)
     rebuild:SetScript("OnClick", function() Run("journey", "regenerate"); Refresh() end)
-    local heat = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+    local heat = LookSkin(CreateFrame("Button", nil, f, "UIPanelButtonTemplate"))
     heat:SetSize(120, 26); heat:SetText(L("XP hot spots")); heat:SetPoint("LEFT", rebuild, "RIGHT", 6, 0)
     heat:SetScript("OnClick", function() Run("xpmap") end)
 

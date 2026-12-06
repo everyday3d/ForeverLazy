@@ -11,6 +11,7 @@
 local ADDON, ns = ...
 local L = ns.L
 local addon = ns.addon
+local function LookPanel(f) if addon.Look then addon.Look.Panel(f) end end
 local api = ns.api
 local Print = addon.Print
 
@@ -386,8 +387,7 @@ local function LiveFrame()
     f:SetPoint("TOPLEFT", frame, "TOPLEFT", -2, 4)
     f:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 2, -4)
     f:EnableMouse(false)
-    local bg = f:CreateTexture(nil, "BACKGROUND")
-    bg:SetAllPoints(); bg:SetColorTexture(0.04, 0.04, 0.06, 0.94)
+    LookPanel(f)
     f.head = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     f.head:SetPoint("TOPLEFT", 6, -3)
     f.bars = {}

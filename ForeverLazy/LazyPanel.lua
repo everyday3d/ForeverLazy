@@ -7,6 +7,7 @@
 local ADDON, ns = ...
 local L = ns.L
 local addon = ns.addon
+local function LookClose(b) return addon.Look and addon.Look.SkinClose(b) or b end
 local Print = addon.Print
 
 local function DB() return addon.GetDB() end
@@ -577,6 +578,7 @@ function ShowChooser()
         chooser:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
             edgeSize = 16, insets = { left = 4, right = 4, top = 4, bottom = 4 } })
         chooser:SetBackdropColor(0.05, 0.06, 0.09, 0.97)
+        if addon.Look then addon.Look.Backdrop(chooser, 0.97) end
         chooser:EnableMouse(true)
         local title = chooser:CreateFontString(nil, "OVERLAY", "GameFontNormal")
         title:SetPoint("TOPLEFT", 14, -12)
@@ -584,7 +586,7 @@ function ShowChooser()
         local hint = chooser:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
         hint:SetPoint("TOPLEFT", 14, -30)
         hint:SetText(L("Click: on or off. Right-click: side. Wheel: order."))
-        local close = CreateFrame("Button", nil, chooser, "UIPanelCloseButton")
+        local close = LookClose(CreateFrame("Button", nil, chooser, "UIPanelCloseButton"))
         close:SetPoint("TOPRIGHT", -2, -2)
         chooser.rows = {}
         chooser:Hide()

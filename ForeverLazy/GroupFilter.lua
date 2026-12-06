@@ -6,6 +6,9 @@
 local ADDON, ns = ...
 local L = ns.L
 local addon = ns.addon
+local function LookSkin(b) return addon.Look and addon.Look.Skin(b) or b end
+local function LookClose(b) return addon.Look and addon.Look.SkinClose(b) or b end
+local function LookPanel(f) if addon.Look then addon.Look.Panel(f) end end
 local Print = addon.Print
 
 local function DB() return addon.GetDB() end
@@ -290,13 +293,14 @@ local function Build()
     if w.SetBackdrop then
         w:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1 })
         w:SetBackdropColor(0.05, 0.05, 0.08, 0.96); w:SetBackdropBorderColor(0.4, 0.4, 0.45, 1)
+        if addon.Look then addon.Look.Backdrop(w, 0.96) end
     else
-        local bg = w:CreateTexture(nil, "BACKGROUND"); bg:SetAllPoints(); bg:SetColorTexture(0.05, 0.05, 0.08, 0.96)
+        LookPanel(w)
     end
     local title = w:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
     title:SetPoint("TOPLEFT", 12, -10)
     title:SetText(L("Group finder filter"))
-    local close = CreateFrame("Button", nil, w, "UIPanelCloseButton")
+    local close = LookClose(CreateFrame("Button", nil, w, "UIPanelCloseButton"))
     close:SetPoint("TOPRIGHT", 2, 2)
     table.insert(UISpecialFrames, "ForeverLazy_GroupFilter")
 
@@ -328,7 +332,7 @@ local function Build()
             end)
             dd.flRefresh = function() if dd.GenerateMenu then dd:GenerateMenu() end end
         else
-            dd = CreateFrame("Button", nil, w, "UIPanelButtonTemplate")
+            dd = LookSkin(CreateFrame("Button", nil, w, "UIPanelButtonTemplate"))
             dd:SetSize(width, 22)
             dd:SetScript("OnClick", function()
                 local cur = 1
@@ -357,10 +361,10 @@ local function Build()
     w.fit:SetScript("OnClick", function(self) Filt().fitLevel = self:GetChecked() and true or nil; offset = 0; Update() end)
     local fitText = w:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     fitText:SetPoint("LEFT", w.fit, "RIGHT", 2, 0); fitText:SetText(L("Right level for me"))
-    local reload = CreateFrame("Button", nil, w, "UIPanelButtonTemplate")
+    local reload = LookSkin(CreateFrame("Button", nil, w, "UIPanelButtonTemplate"))
     reload:SetSize(110, 22); reload:SetPoint("TOPRIGHT", -14, -68); reload:SetText(L("Update list"))
     reload:SetScript("OnClick", function() Update() end)
-    local clear = CreateFrame("Button", nil, w, "UIPanelButtonTemplate")
+    local clear = LookSkin(CreateFrame("Button", nil, w, "UIPanelButtonTemplate"))
     clear:SetSize(110, 22); clear:SetPoint("RIGHT", reload, "LEFT", -4, 0); clear:SetText(L("Clear filters"))
     clear:SetScript("OnClick", function()
         local d = DB(); if d then d.lfgFilter = {} end
@@ -453,7 +457,7 @@ local function AddButton()
     if not parent then return false end
     local d = DB()
     if d and d.lfgFilterButton == false then return true end
-    button = CreateFrame("Button", "ForeverLazy_GroupFilterButton", parent, "UIPanelButtonTemplate")
+    button = LookSkin(CreateFrame("Button", "ForeverLazy_GroupFilterButton", parent, "UIPanelButtonTemplate"))
     button:SetSize(120, 22)
     button:SetPoint("TOPRIGHT", parent, "BOTTOMRIGHT", 0, 2)
     button:SetText(L("Filter groups"))

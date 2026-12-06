@@ -3,6 +3,8 @@
 local ADDON, ns = ...
 local L = ns.L
 local addon = ns.addon
+local function LookClose(b) return addon.Look and addon.Look.SkinClose(b) or b end
+local function LookPanel(f) if addon.Look then addon.Look.Panel(f) end end
 
 local function DB() return addon.GetDB() end
 
@@ -34,14 +36,13 @@ local function Build()
     if f.SetResizable then f:SetResizable(true) end
     if f.SetResizeBounds then f:SetResizeBounds(360, 200, 1200, 900)
     elseif f.SetMinResize then f:SetMinResize(360, 200) end
-    local bg = f:CreateTexture(nil, "BACKGROUND")
-    bg:SetAllPoints(); bg:SetColorTexture(0.05, 0.05, 0.08, 0.96)
+    LookPanel(f)
     f.title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
     f.title:SetPoint("TOPLEFT", 14, -12)
     f.hint = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     f.hint:SetPoint("TOPLEFT", f.title, "BOTTOMLEFT", 0, -3)
     f.hint:SetText(L("Click in the text, then Ctrl+A and Ctrl+C to copy it. Drag the corner to resize."))
-    local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
+    local close = LookClose(CreateFrame("Button", nil, f, "UIPanelCloseButton"))
     close:SetPoint("TOPRIGHT", 2, 2)
     local scroll = CreateFrame("ScrollFrame", "ForeverLazy_ReportScroll", f, "UIPanelScrollFrameTemplate")
     scroll:SetPoint("TOPLEFT", 14, -52); scroll:SetPoint("BOTTOMRIGHT", -34, 14)

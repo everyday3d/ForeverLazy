@@ -5,6 +5,10 @@ local L = ns.L
 local addon = ns.addon
 
 local TIPS = {
+    -- levelling route
+    ["Levelling Route: follow it instead of the plan's own order"] = "Off: the plan decides the order. On: the compass follows a set levelling route for your faction and race, one quest step at a time. Turning it off puts the plan back.",
+    ["Show the Levelling Route panel"] = "The panel with the current step, the next pick-ups and how far along the zone guide you are. The route still guides the compass when it is hidden.",
+    ["Levelling Route panel size"] = "How big the Levelling Route panel and its text are.",
     -- fishing
     ["Double right-click casts while your pole is on"] = "Two quick right-clicks on the water cast your line. Only with the pole on, out of combat, and not on a player or creature.",
     ["Louder bobber splash while you fish"] = "Sound effects go up and music and background noise go down while your line is out. Your own settings come back a few seconds after.",
@@ -41,8 +45,8 @@ local TIPS = {
     ["Show an arrow for my own quest log (turn-ins and objectives)"] = "An arrow to the objectives and hand-ins of the quests you have.",
     ["Skip grey quests, and red ones unless they are just a turn-in"] = "The quest arrow ignores quests far below you, and ones too hard unless you only need to hand them in.",
     ["Follow the quest I have selected or tracked (otherwise the nearest of all)"] = "The quest arrow sticks to the quest you picked.",
-    ["For kills and items, point the arrow at the nearest spot and move on when it is cleared"] = "Sends you spot to spot while you kill or collect.",
-    ["Closest first: the arrow goes to the nearest of my next stops, not strictly plan order"] = "The arrow may take a nearby stop before the plan's next one.",
+    ["For kills and items, point the compass at the nearest spot and move on when it is cleared"] = "Sends you spot to spot while you kill or collect.",
+    ["Closest first: the compass goes to the nearest of my next stops, not strictly plan order"] = "The compass may take a nearby stop before the plan's next one.",
     ["Show the name under the arrow"] = "The name of what the arrow points at.",
     ["Show distance"] = "How far away the arrow's spot is.",
     ["In combat"] = "Ticked: arrows hide while you fight.",
@@ -258,6 +262,7 @@ local TIPS = {
     ["Warn me below this much ammo"] = "The ammo warning starts under this number.",
 
     -- bags, selling, items, crafting, gathering
+    ["Tell me in town about quest items I can only buy at the auction house"] = "When you are in a town and a quest of yours needs an item that no vendor sells and no creature drops, a card says so and can point you to the auctioneer. /lazy shop shows it any time.",
     ["Wear my mount trinket while mounted, and put my other trinket back when I get off"] = "When you mount, the trinket you chose (Carrot on a Stick to start with) goes into your second trinket slot, and your own comes back when you get off. The game does not allow it in combat, so it waits until the fight is over.",
     ["Our bag window instead of the game's bags"] = "All your bags in one window with search and sections.",
     ["Warn me before I destroy an item that starts a quest or that my quest needs"] = "A red warning shows over the game's question, and the item's tooltip names the quest.",
@@ -308,7 +313,7 @@ local TIPS = {
     ["Couch mode (big text, auto accept and hand in, steps read aloud)"] = "For playing from the couch: turns the three together.",
     ["Accept and hand in quests by myself (not dungeon, skipped or grey ones, and never choosing a reward)"] = "Quests are accepted and handed in for you. Hold Shift to do it by hand.",
     ["Read the steps aloud as they change"] = "A voice reads your next step.",
-    ["Inside a dungeon, point the arrow at what my quests need there"] = "The arrow helps with quests inside dungeons.",
+    ["Inside a dungeon, point the compass at what my quests need there"] = "The compass helps with quests inside dungeons.",
     ["Voice speed"] = "How fast steps are read aloud.",
     ["Sound when I arrive at the quest spot"] = "A sound when you get there.",
     ["Remind me about unspent talent points and new skills at my trainer (/lazy talents)"] = "A reminder about talents and new skills.",

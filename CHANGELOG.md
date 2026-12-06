@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.52.8
+
+Fully restart the game after updating (this version adds new files).
+
+### Fixed
+- **Right-click in our bag window:** any usable item (food, recipes, potions) can always be right-clicked to use it. The click is re-armed every time the bags are drawn and again just before each click.
+- **Flight timer landing early:** the timer counted a few seconds too many, so you landed with time left. It now measures the ride to the moment you land, and a shorter ride replaces the saved time at once.
+- **Closing the route panel:** it now says how to bring it back (`/lazy route`) instead of just disappearing.
+
+### New
+- **Levelling Route:** a set route from level 1 to 60, zone by zone, adapted from the Polestar guides. The compass follows it step by step (pick up, do, hand in, next quest), and a small panel shows where you are in the zone guide. When you have outlevelled a guide it offers to jump ahead, and when one is finished it offers the next. Off until you tick it: Options, Levelling Route (or `/lazy route`).
+- **A new look:** the pop-ups (new zone, class quests, dungeons, talents, stuck) are now cards in the same navy and gold style, and the plan window, bag window, bank slots, group filter, level-up card, flight timer, Options and the rest of our windows match it.
+- **Quest items from the auction house:** in a town with an auctioneer, a card tells you when a quest needs an item that no vendor sells and no creature drops, and shows you the way to the auctioneer. Off until you tick it: Options, Bags and items, Item help (or `/lazy shop`).
+
+### Changed
+- Map tooltips, menus and messages that said "arrow" now say "compass" where they mean the compass.
+
 ## 0.52.7
 
 Fully restart the game after updating (this version adds a new file).

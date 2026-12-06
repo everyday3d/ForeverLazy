@@ -3,6 +3,8 @@
 local ADDON, ns = ...
 local L = ns.L
 local addon = ns.addon
+local function LookClose(b) return addon.Look and addon.Look.SkinClose(b) or b end
+local function LookPanel(f) if addon.Look then addon.Look.Panel(f) end end
 local api = ns.api
 local hbd = api.hbd
 local state = addon.state
@@ -164,13 +166,12 @@ function addon.ZonePlanWindow()
         f:SetClampedToScreen(true)
         f:SetMovable(true); f:EnableMouse(true); f:RegisterForDrag("LeftButton")
         f:SetScript("OnDragStart", f.StartMoving); f:SetScript("OnDragStop", f.StopMovingOrSizing)
-        local bg = f:CreateTexture(nil, "BACKGROUND")
-        bg:SetAllPoints(); bg:SetColorTexture(0.05, 0.05, 0.08, 0.96)
+        LookPanel(f)
         f.title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
         f.title:SetPoint("TOPLEFT", 16, -14)
         f.sub = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
         f.sub:SetPoint("TOPLEFT", 16, -46); f.sub:SetWidth(500); f.sub:SetJustifyH("LEFT")
-        local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
+        local close = LookClose(CreateFrame("Button", nil, f, "UIPanelCloseButton"))
         close:SetPoint("TOPRIGHT", 2, 2)
         local scroll = CreateFrame("ScrollFrame", "ForeverLazy_ZonePlanScroll", f, "UIPanelScrollFrameTemplate")
         scroll:SetPoint("TOPLEFT", 16, -84); scroll:SetPoint("BOTTOMRIGHT", -34, 16)
@@ -185,7 +186,7 @@ function addon.ZonePlanWindow()
     zpWin:SetScale(scale)
     local zone = GetRealZoneText and GetRealZoneText() or "this zone"
     zpWin.title:SetText("Level " .. zone)
-    zpWin.sub:SetText(L("In order. Get the quests, do their objectives together, and the plan hands them in in one go, unless a hand-in opens the next quest of a chain. Stop 1 is where the arrow points now."))
+    zpWin.sub:SetText(L("In order. Get the quests, do their objectives together, and the plan hands them in in one go, unless a hand-in opens the next quest of a chain. Stop 1 is where the compass points now."))
     for _, r in ipairs(zpRows) do r.head:Hide(); r.body:Hide() end
     local steps = addon.ZonePlanLines(25)
     local y = 0

@@ -6,6 +6,8 @@
 local ADDON, ns = ...
 local L = ns.L
 local addon = ns.addon
+local function LookSkin(b) return addon.Look and addon.Look.Skin(b) or b end
+local function LookClose(b) return addon.Look and addon.Look.SkinClose(b) or b end
 local Print = addon.Print
 
 local function DB() return addon.GetDB() end
@@ -110,6 +112,7 @@ local function Make()
     f:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Gold-Border", edgeSize = 20,
                     insets = { left = 5, right = 5, top = 5, bottom = 5 } })
     f:SetBackdropColor(0.05, 0.04, 0.08, 0.94)
+    if addon.Look then addon.Look.Backdrop(f, 0.94) end
     f:SetScript("OnDragStart", function(self) self:StartMoving() end)
     f:SetScript("OnDragStop", function(self)
         self:StopMovingOrSizing()
@@ -129,10 +132,10 @@ local function Make()
         b:SetPoint("TOPRIGHT", -24, -42 - i * 18)
         f.rows[i] = { a, b }
     end
-    local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
+    local close = LookClose(CreateFrame("Button", nil, f, "UIPanelCloseButton"))
     close:SetPoint("TOPRIGHT", -2, -2)
     -- it only fills in the chat box: sending it is up to me
-    local share = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+    local share = LookSkin(CreateFrame("Button", nil, f, "UIPanelButtonTemplate"))
     share:SetSize(150, 22)
     share:SetPoint("BOTTOM", 0, 14)
     share:SetText(L("Put it in chat"))

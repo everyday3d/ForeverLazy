@@ -3,6 +3,8 @@
 local ADDON, ns = ...
 local L = ns.L
 local addon = ns.addon
+local function LookSkin(b) return addon.Look and addon.Look.Skin(b) or b end
+local function LookClose(b) return addon.Look and addon.Look.SkinClose(b) or b end
 local api = ns.api
 local hbd = api.hbd
 local state = addon.state
@@ -167,12 +169,12 @@ local function BuildStepWindow()
     bg:SetAllPoints(); bg:SetColorTexture(0.04, 0.04, 0.07, 0.85)
     f.title = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     f.title:SetPoint("TOPLEFT", 8, -8)
-    local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
+    local close = LookClose(CreateFrame("Button", nil, f, "UIPanelCloseButton"))
     close:SetSize(20, 20); close:SetPoint("TOPRIGHT", 0, 0)
     close:SetScript("OnClick", function() DB().stepsHidden = true; f:Hide() end)
     -- text size, like the guide window: A- smaller, A+ bigger
     local function SizeButton(text, anchor, delta)
-        local b = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        local b = LookSkin(CreateFrame("Button", nil, f, "UIPanelButtonTemplate"))
         b:SetSize(24, 18); b:SetText(text); b:SetPoint("RIGHT", anchor, "LEFT", -2, 0)
         b:SetScript("OnClick", function()
             local db = DB()

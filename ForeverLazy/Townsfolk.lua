@@ -124,7 +124,7 @@ local function Frame(pool, i)
         GameTooltip:AddLine(L(info[m.key].label), 1, 0.82, 0)
         for n = 1, math.min(6, #m.lines) do GameTooltip:AddLine(m.lines[n], 1, 1, 1) end
         if #m.lines > 6 then GameTooltip:AddLine("+" .. (#m.lines - 6) .. " more", 0.7, 0.7, 0.7) end
-        GameTooltip:AddLine(L("Click: point the arrow here"), 0.5, 1, 0.5)
+        GameTooltip:AddLine(L("Click: point the compass here"), 0.5, 1, 0.5)
         GameTooltip:AddLine(L("Forever Lazy"), 0.5, 0.5, 0.5)
         GameTooltip:Show()
     end)

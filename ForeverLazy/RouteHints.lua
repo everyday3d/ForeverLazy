@@ -34,7 +34,7 @@ function addon.RouteSteps(route, faction, raceToken, raceName)
             for token in tostring(g.steps or ""):gmatch("%S+") do
                 local kind, id = token:match("^(%a)(%d+)")
                 if kind == "a" or kind == "t" then
-                    out[#out + 1] = { kind = kind, id = tonumber(id), class = (token:match("!(%a+)") or ""):lower(), optional = token:find("?", 1, true) ~= nil }
+                    out[#out + 1] = { kind = kind, id = tonumber(id), class = (token:match("!(%a+)") or ""):lower(), optional = token:find("?", 1, true) ~= nil, guide = g.name }
                 end
             end
         end
@@ -92,6 +92,53 @@ function addon.RouteSkips(steps, logIds)
     return out
 end
 
+-- The guides of the route, in order: { name, zone, lo, hi, first, last, count } (first and last are step numbers)
+function addon.RouteGuides(steps)
+    local list, byName = {}, {}
+    for i, s in ipairs(steps) do
+        local name = s.guide or "?"
+        local g = byName[name]
+        if not g then
+            local lo, hi, zone = name:match("^(%d+)%-(%d+)%s+(.+)$")
+            g = { name = name, zone = zone or name, lo = tonumber(lo), hi = tonumber(hi), first = i, last = i, count = 0 }
+            byName[name] = g
+            list[#list + 1] = g
+        end
+        g.last = i
+        g.count = g.count + 1
+    end
+    return list
+end
+
+-- Where I am in the guides: { guides, cur = the guide I am in, done, total, complete, outlevelled, next }.
+-- at: the step number I am at. ctx as for RouteCurrentStep, with level.
+function addon.RouteGuideState(steps, ctx, at)
+    local guides = addon.RouteGuides(steps)
+    if #guides == 0 then return nil end
+    local cur = 1
+    for i, g in ipairs(guides) do if at and at >= g.first and at <= g.last then cur = i end end
+    local g = guides[cur]
+    local done, total, remaining = 0, 0, 0
+    for i = g.first, g.last do
+        local s = steps[i]
+        if (s.class == "" or s.class == ctx.class) and not s.optional then
+            total = total + 1
+            if s.kind == "a" then
+                if ctx.done(s.id) or ctx.inLog(s.id) then done = done + 1
+                elseif ctx.available(s.id) then remaining = remaining + 1 end
+            elseif ctx.done(s.id) then
+                done = done + 1
+            elseif ctx.inLog(s.id) then
+                remaining = remaining + 1
+            end
+        end
+    end
+    local nextGuide = guides[cur + 1]
+    local level = ctx.level or 0
+    local complete = total > 0 and remaining == 0 and done > 0 and (done * 10 >= total * 6 or (g.hi ~= nil and level > g.hi))
+    return { guides = guides, cur = cur, guide = g, done = done, total = total, complete = complete,
+             outlevelled = nextGuide ~= nil and g.hi ~= nil and level > g.hi, next = nextGuide }
+end
 --------------------------------------------------------------------------------
 -- Reading my character and my quests
 --------------------------------------------------------------------------------
@@ -137,9 +184,20 @@ end
 local steps, stepsFor
 local function MySteps(ctx)
     local key = tostring(ctx.faction) .. "|" .. tostring(ctx.raceToken)
+    local from = addon.RouteFrom and addon.RouteFrom()
+    key = key .. "|" .. tostring(from)
     if stepsFor ~= key then
         stepsFor = key
         steps = addon.RouteSteps(ns.dataset and ns.dataset.route, ctx.faction, ctx.raceToken, ctx.raceName)
+        if from then
+            local first
+            for i, s in ipairs(steps) do if s.guide == from then first = i; break end end
+            if first and first > 1 then
+                local rest = {}
+                for i = first, #steps do rest[#rest + 1] = steps[i] end
+                steps = rest
+            end
+        end
     end
     return steps
 end
@@ -165,7 +223,8 @@ function addon.RouteNow()
     -- the next pick-ups after the one being done now
     local later = {}
     for _, id in ipairs(ids) do if not (step and step.act == "pickup" and step.id == id) and #later < SHOW - 1 then later[#later + 1] = id end end
-    return { step = step, ids = later, progress = progress, total = #st, skips = addon.RouteSkips(st, LogIds()) }
+    local state = addon.RouteGuideState(st, ctx, step and step.index or progress)
+    return { step = step, ids = later, progress = progress, total = #st, skips = addon.RouteSkips(st, LogIds()), state = state, level = ctx.level }
 end
 
 --------------------------------------------------------------------------------
@@ -193,19 +252,37 @@ local function ZoneOf(id)
     if z > 0 and addon.AreaLabel then return addon.AreaLabel(z) end
 end
 
+-- A jump to a later guide is remembered for each character: the guides before it are left out of the route
+local function Who() return (UnitName("player") or "?") .. "-" .. (GetRealmName and GetRealmName() or "") end
+function addon.RouteFrom()
+    local db = DB()
+    return db and db.routeFromBy and db.routeFromBy[Who()] or nil
+end
+local function JumpTo(name)
+    local db = DB()
+    if not db then return end
+    db.routeFromBy = db.routeFromBy or {}
+    db.routeFromBy[Who()] = name
+end
+addon.RouteJump = JumpTo
+
+local HEAD, ROW = 30, 20
+local function Cmd(word, rest) addon:HandleExtraCommand(word, rest) end
+
 local function Build()
+    local Look = addon.Look
     local f = CreateFrame("Frame", "ForeverLazy_Route", UIParent)
     local size = SavedSize()
-    f:SetSize(size and size.w or 250, 22)
+    f:SetSize(math.max(260, size and size.w or 340), 80)
     f:SetResizable(true)
-    pcall(f.SetResizeBounds, f, 200, 40, 800, 500)
+    pcall(f.SetResizeBounds, f, 260, 60, 800, 600)
     f:SetFrameStrata("MEDIUM")
     f:SetClampedToScreen(true)
     f:SetMovable(true)
-    local bg = f:CreateTexture(nil, "BACKGROUND")
-    bg:SetAllPoints(); bg:SetColorTexture(0, 0, 0, 0.5)
+    Look.Panel(f)
+    -- the top strip: the guide I am in as a tab, how far along I am, a menu and a close button
     local head = CreateFrame("Button", nil, f)
-    head:SetPoint("TOPLEFT"); head:SetPoint("TOPRIGHT"); head:SetHeight(16)
+    head:SetPoint("TOPLEFT"); head:SetPoint("TOPRIGHT"); head:SetHeight(HEAD)
     head:RegisterForDrag("LeftButton")
     head:SetScript("OnDragStart", function() if not DB().locked then f:StartMoving() end end)
     head:SetScript("OnDragStop", function()
@@ -214,22 +291,134 @@ local function Build()
         DB().pos = DB().pos or {}
         DB().pos.route = { point = point, x = x, y = y }
     end)
-    -- text size (the whole panel scales, like the quest tracker): A- smaller, A+ bigger
-    local function SizeButton(text, anchor, delta)
-        local b = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-        b:SetSize(24, 14); b:SetText(text)
-        b:SetPoint("RIGHT", anchor, "LEFT", -2, 0)
-        b:SetFrameLevel(f:GetFrameLevel() + 6)
-        b:SetScript("OnClick", function()
-            DB().routeScale = math.min(2.6, math.max(0.7, Scale() + delta))
-            f:SetScale(Scale())
+    f.title = Look.Font(head:CreateFontString(nil, "OVERLAY"), 13, Look.gold)
+    f.title:SetPoint("LEFT", 12, 0)
+    f.tabLine = head:CreateTexture(nil, "ARTWORK")
+    f.tabLine:SetColorTexture(Look.gold[1], Look.gold[2], Look.gold[3], 1)
+    f.tabLine:SetHeight(2)
+    f.tabLine:SetPoint("BOTTOMLEFT", f.title, "BOTTOMLEFT", -4, -7)
+    f.tabLine:SetPoint("BOTTOMRIGHT", f.title, "BOTTOMRIGHT", 4, -7)
+    local close = CreateFrame("Button", nil, f)
+    close:SetSize(22, 22); close:SetPoint("TOPRIGHT", -6, -4)
+    close:SetFrameLevel(f:GetFrameLevel() + 6)
+    close.x = Look.Font(close:CreateFontString(nil, "OVERLAY"), 15, Look.muted)
+    close.x:SetPoint("CENTER"); close.x:SetText("x")
+    close:SetScript("OnEnter", function() Look.Font(close.x, 15, Look.gold) end)
+    close:SetScript("OnLeave", function() Look.Font(close.x, 15, Look.muted) end)
+    close:SetScript("OnClick", function()
+        DB().routePanel = false; f:Hide()
+        Print(L("route: panel closed. /lazy route brings it back."))
+    end)
+    local menu = CreateFrame("Button", nil, f)
+    menu:SetSize(24, 22); menu:SetPoint("RIGHT", close, "LEFT", -2, 0)
+    menu:SetFrameLevel(f:GetFrameLevel() + 6)
+    menu.x = Look.Font(menu:CreateFontString(nil, "OVERLAY"), 15, Look.muted)
+    menu.x:SetPoint("CENTER", 0, 3); menu.x:SetText("...")
+    menu:SetScript("OnEnter", function() Look.Font(menu.x, 15, Look.gold) end)
+    menu:SetScript("OnLeave", function() Look.Font(menu.x, 15, Look.muted) end)
+    menu:SetScript("OnClick", function()
+        if not addon.ShowMenu then return end
+        addon.ShowMenu({
+            { text = L("Bigger text"), fn = function() DB().routeScale = math.min(2.6, Scale() + 0.15); f:SetScale(Scale()) end },
+            { text = L("Smaller text"), fn = function() DB().routeScale = math.max(0.7, Scale() - 0.15); f:SetScale(Scale()) end },
+            { text = L("Put the panel back at the top"), fn = function() Cmd("route", "reset") end },
+            { text = L("Start the route over from the first guide"), fn = function()
+                local db = DB()
+                if db.routeFromBy then db.routeFromBy[Who()] = nil end
+                if addon.RouteRefresh then addon.RouteRefresh() end
+            end },
+            { text = L("Turn the route off"), fn = function() Cmd("route", "off") end },
+        }, L("Levelling route"))
+    end)
+    f.counter = Look.Font(f:CreateFontString(nil, "OVERLAY"), 12, Look.muted)
+    f.counter:SetPoint("RIGHT", menu, "LEFT", -6, 0)
+    f.rule = f:CreateTexture(nil, "ARTWORK")
+    f.rule:SetColorTexture(Look.edge[1], Look.edge[2], Look.edge[3], 1)
+    f.rule:SetHeight(1)
+    f.rule:SetPoint("TOPLEFT", 0, -HEAD); f.rule:SetPoint("TOPRIGHT", 0, -HEAD)
+    -- a banner: I am past this guide
+    f.banner = CreateFrame("Frame", nil, f)
+    f.banner:SetHeight(34)
+    f.banner.bg = f.banner:CreateTexture(nil, "BACKGROUND")
+    f.banner.bg:SetAllPoints(); f.banner.bg:SetColorTexture(Look.raised[1], Look.raised[2], Look.raised[3], 1)
+    f.banner.text = Look.Font(f.banner:CreateFontString(nil, "OVERLAY"), 12, Look.text)
+    f.banner.text:SetPoint("TOPLEFT", 12, -5)
+    f.banner.text:SetText(L("You have outlevelled this guide."))
+    f.banner.jump = Look.Button(f.banner, "", "quiet", nil, function() if f.banner.target then JumpTo(f.banner.target); if addon.RouteRefresh then addon.RouteRefresh() end end end)
+    f.banner.jump:SetPoint("BOTTOMLEFT", 2, 1)
+    f.banner.jump.label:ClearAllPoints(); f.banner.jump.label:SetPoint("LEFT", 10, 0)
+    Look.Font(f.banner.jump.label, 12, Look.gold)
+    -- the steps: now, then the next pick-ups
+    f.rows = {}
+    for i = 1, SHOW do
+        local r = CreateFrame("Button", nil, f)
+        r:SetHeight(ROW)
+        r:RegisterForClicks("LeftButtonUp")
+        local hl = r:CreateTexture(nil, "HIGHLIGHT"); hl:SetAllPoints(); hl:SetColorTexture(1, 1, 1, 0.07)
+        r.text = Look.Font(r:CreateFontString(nil, "OVERLAY"), 12, Look.text)
+        r.text:SetPoint("LEFT", 12, 0); r.text:SetPoint("RIGHT", -8, 0); r.text:SetJustifyH("LEFT"); r.text:SetWordWrap(false)
+        r:SetScript("OnClick", function(self)
+            if not self.id then return end
+            if self.act == "objectives" and addon.FocusQuest then addon:FocusQuest(self.id, self.qname)
+            elseif addon.QuestPointAt then addon.QuestPointAt(self.id, self.qname) end
         end)
-        return b
+        r:SetScript("OnEnter", function(self)
+            if not self.id then return end
+            GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+            GameTooltip:AddLine(self.qname or "?", 1, 0.82, 0)
+            local giver, zone = Giver(self.id), ZoneOf(self.id)
+            if giver then GameTooltip:AddLine(L("From: ") .. giver, 1, 1, 1) end
+            if zone then GameTooltip:AddLine(zone, 0.7, 0.7, 0.7) end
+            GameTooltip:AddLine(self.act == "pickup" and L("Click: point the compass at where to pick it up.") or L("Click: point the compass here."), 0.6, 0.6, 0.6)
+            GameTooltip:Show()
+        end)
+        r:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        f.rows[i] = r
     end
-    local anchor = CreateFrame("Frame", nil, f)
-    anchor:SetSize(1, 1); anchor:SetPoint("TOPRIGHT", -4, -1)
-    local bigger = SizeButton("A+", anchor, 0.15)
-    SizeButton("A-", bigger, -0.15)
+    -- the guide is finished: what is next
+    local d = CreateFrame("Frame", nil, f)
+    f.done = d
+    d.check = d:CreateTexture(nil, "ARTWORK")
+    d.check:SetSize(34, 34); d.check:SetPoint("TOP", 0, -10)
+    d.check:SetTexture("Interface\\Buttons\\UI-CheckBox-Check")
+    d.check:SetVertexColor(0.35, 0.85, 0.5)
+    d.title = Look.Font(d:CreateFontString(nil, "OVERLAY"), 16, Look.text)
+    d.title:SetPoint("TOP", d.check, "BOTTOM", 0, -4)
+    d.title:SetText(L("Guide complete"))
+    d.sub = Look.Font(d:CreateFontString(nil, "OVERLAY"), 12, Look.muted)
+    d.sub:SetPoint("TOP", d.title, "BOTTOM", 0, -4)
+    d.skips = Look.Font(d:CreateFontString(nil, "OVERLAY"), 12, Look.gold)
+    d.skips:SetPoint("TOP", d.sub, "BOTTOM", 0, -6)
+    d.tile = CreateFrame("Frame", nil, d)
+    d.tile:SetHeight(86)
+    d.tile.bg = d.tile:CreateTexture(nil, "BACKGROUND")
+    d.tile.bg:SetAllPoints(); d.tile.bg:SetColorTexture(Look.raised[1], Look.raised[2], Look.raised[3], 1)
+    d.tile.label = Look.Font(d.tile:CreateFontString(nil, "OVERLAY"), 12, Look.gold)
+    d.tile.label:SetPoint("TOPLEFT", 14, -10); d.tile.label:SetText(L("Play next"))
+    d.tile.name = Look.Font(d.tile:CreateFontString(nil, "OVERLAY"), 14, Look.text)
+    d.tile.name:SetPoint("TOPLEFT", d.tile.label, "BOTTOMLEFT", 0, -4)
+    d.tile.info = Look.Font(d.tile:CreateFontString(nil, "OVERLAY"), 12, Look.muted)
+    d.tile.info:SetPoint("TOPLEFT", d.tile.name, "BOTTOMLEFT", 0, -4)
+    d.tile.start = Look.Button(d.tile, L("Start"), "primary", 90, function()
+        if d.target then JumpTo(d.target); if addon.RouteRefresh then addon.RouteRefresh() end end
+    end)
+    d.tile.start:SetPoint("BOTTOMRIGHT", -12, 10)
+    f.foot = CreateFrame("Button", nil, f)
+    f.foot:SetHeight(16)
+    f.foot.text = Look.Font(f.foot:CreateFontString(nil, "OVERLAY"), 11, Look.muted)
+    f.foot.text:SetPoint("LEFT", 12, 0)
+    f.foot:SetScript("OnEnter", function(self)
+        if not self.skips or #self.skips == 0 then return end
+        GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+        GameTooltip:AddLine(L("In your log, but not on the route:"), 1, 0.82, 0)
+        for i = 1, math.min(12, #self.skips) do
+            GameTooltip:AddLine(tostring(Field("quests", self.skips[i], "name") or ("quest " .. self.skips[i])), 0.8, 0.8, 0.8)
+        end
+        if #self.skips > 12 then GameTooltip:AddLine(string.format(L("... and %d more"), #self.skips - 12), 0.5, 0.5, 0.5) end
+        GameTooltip:AddLine(L("The route may leave them out because they are slow or optional: your call."), 0.6, 0.6, 0.6, true)
+        GameTooltip:Show()
+    end)
+    f.foot:SetScript("OnLeave", function() GameTooltip:Hide() end)
     -- resize from the corner
     local grip = CreateFrame("Button", nil, f)
     grip:SetSize(16, 16)
@@ -244,53 +433,6 @@ local function Build()
         DB().pos = DB().pos or {}
         DB().pos.routeSize = { w = f:GetWidth(), h = f:GetHeight() }
     end)
-    f.title = head:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    f.title:SetPoint("LEFT", 6, 0)
-    f.title:SetText(L("Route: pick up next"))
-    f.rows = {}
-    for i = 1, SHOW do
-        local r = CreateFrame("Button", nil, f)
-        r:SetHeight(16)
-        r:SetPoint("TOPLEFT", f, "TOPLEFT", 4, -17 - (i - 1) * 17)
-        r:SetPoint("RIGHT", f, "RIGHT", -4, 0)
-        r:RegisterForClicks("LeftButtonUp")
-        local hl = r:CreateTexture(nil, "HIGHLIGHT"); hl:SetAllPoints(); hl:SetColorTexture(1, 1, 1, 0.1)
-        r.text = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-        r.text:SetPoint("LEFT", 2, 0); r.text:SetPoint("RIGHT", -2, 0); r.text:SetJustifyH("LEFT"); r.text:SetWordWrap(false)
-        r:SetScript("OnClick", function(self)
-            if not self.id then return end
-            if self.act == "objectives" and addon.FocusQuest then addon:FocusQuest(self.id, self.qname)
-            elseif addon.QuestPointAt then addon.QuestPointAt(self.id, self.qname) end
-        end)
-        r:SetScript("OnEnter", function(self)
-            if not self.id then return end
-            GameTooltip:SetOwner(self, "ANCHOR_LEFT")
-            GameTooltip:AddLine(self.qname or "?", 1, 0.82, 0)
-            local giver, zone = Giver(self.id), ZoneOf(self.id)
-            if giver then GameTooltip:AddLine(L("From: ") .. giver, 1, 1, 1) end
-            if zone then GameTooltip:AddLine(zone, 0.7, 0.7, 0.7) end
-            GameTooltip:AddLine(self.act == "pickup" and L("Click: point the arrow at where to pick it up.") or L("Click: point the arrow here."), 0.6, 0.6, 0.6)
-            GameTooltip:Show()
-        end)
-        r:SetScript("OnLeave", function() GameTooltip:Hide() end)
-        f.rows[i] = r
-    end
-    f.foot = CreateFrame("Button", nil, f)
-    f.foot:SetHeight(14)
-    f.foot.text = f.foot:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-    f.foot.text:SetPoint("LEFT", 2, 0)
-    f.foot:SetScript("OnEnter", function(self)
-        if not self.skips or #self.skips == 0 then return end
-        GameTooltip:SetOwner(self, "ANCHOR_LEFT")
-        GameTooltip:AddLine(L("In your log, but not on the route:"), 1, 0.82, 0)
-        for i = 1, math.min(12, #self.skips) do
-            GameTooltip:AddLine(tostring(Field("quests", self.skips[i], "name") or ("quest " .. self.skips[i])), 0.8, 0.8, 0.8)
-        end
-        if #self.skips > 12 then GameTooltip:AddLine(string.format(L("... and %d more"), #self.skips - 12), 0.5, 0.5, 0.5) end
-        GameTooltip:AddLine(L("The route may leave them out because they are slow or optional: your call."), 0.6, 0.6, 0.6, true)
-        GameTooltip:Show()
-    end)
-    f.foot:SetScript("OnLeave", function() GameTooltip:Hide() end)
     local pos = DB() and DB().pos and DB().pos.route or { point = "TOP", x = 0, y = -100 }          -- top centre: clear of the tracker and the minimap
     f:SetPoint(pos.point, UIParent, pos.point, pos.x, pos.y)
     f:Hide()
@@ -307,20 +449,43 @@ local function Refresh()
     local now = addon.RouteNow()
     Follow(now.step)
     if db.routePanel == false then frame:Hide(); return end
+    local st = now.state
+    -- the strip: the guide I am in, and how far along it I am
+    if st then
+        frame.title:SetText(string.format("%s  |cff9aa3b8(%s-%s)|r", st.guide.zone, tostring(st.guide.lo or "?"), tostring(st.guide.hi or "?")))
+        frame.counter:SetText(string.format("%d / %d", st.done, st.total))
+    else
+        frame.title:SetText(L("Levelling route"))
+        frame.counter:SetText("")
+    end
+    local y = HEAD + 1
+    -- the banner: outlevelled
+    local jumpTo = st and st.outlevelled and not st.complete and st.next or nil
+    frame.banner:SetShown(jumpTo ~= nil)
+    if jumpTo then
+        frame.banner.target = jumpTo.name
+        frame.banner.jump:SetLabel(string.format(L("Jump to %s"), jumpTo.zone) .. "  >")
+        frame.banner:ClearAllPoints()
+        frame.banner:SetPoint("TOPLEFT", frame, "TOPLEFT", 1, -y); frame.banner:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -1, -y)
+        y = y + 34
+    end
     -- the step being done now first, then the next pick-ups
     local entries = {}
     if now.step then entries[1] = { id = now.step.id, act = now.step.act, now = true } end
     for _, id in ipairs(now.ids) do entries[#entries + 1] = { id = id, act = "pickup" } end
     local VERB = { pickup = L("Pick up"), objectives = L("Do"), turnin = L("Hand in") }
+    local finished = st and st.complete and #entries == 0 and st.next ~= nil
     local shown = 0
     for i = 1, SHOW do
         local r, e = frame.rows[i], entries[i]
-        if e then
+        if e and not finished then
             local name = Field("quests", e.id, "name") or ("quest " .. e.id)
             local lvl = tonumber(Field("quests", e.id, "questLevel")) or 0
             local zone = ZoneOf(e.id)
             r.id, r.qname, r.act = e.id, name, e.act
-            r.text:SetText(string.format("%s%s|r |cffcccccc[%d]|r %s%s", e.now and "|cff55ff55" or "|cff999999", VERB[e.act] or "", lvl, name, zone and ("  |cff888888" .. zone .. "|r") or ""))
+            r.text:SetText(string.format("%s%s|r |cffcccccc[%d]|r %s%s", e.now and "|cff6fd98a" or "|cff8a93a8", VERB[e.act] or "", lvl, name, zone and ("  |cff6c7590" .. zone .. "|r") or ""))
+            r:ClearAllPoints()
+            r:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, -(y + 6 + shown * ROW)); r:SetPoint("RIGHT", frame, "RIGHT", 0, 0)
             r:Show(); shown = shown + 1
         else
             r.id = nil; r:Hide()
@@ -328,26 +493,51 @@ local function Refresh()
     end
     local footer = ""
     if #now.skips > 0 then footer = string.format(L("%d in your log are not on the route"), #now.skips) end
-    if shown == 0 then
-        frame.rows[1].id = nil; frame.rows[1]:Show()
-        frame.rows[1].text:SetText("|cff888888" .. ((now.total == 0) and L("no route for your faction") or L("nothing to do on the route right now")) .. "|r")
-        shown = 1
+    local bottom
+    if finished then
+        -- the guide is done: say so and offer the next one
+        local d = frame.done
+        d:ClearAllPoints()
+        d:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, -y); d:SetPoint("RIGHT", frame, "RIGHT", 0, 0)
+        d.sub:SetText(string.format(L("%s (%s-%s) is done."), st.guide.zone, tostring(st.guide.lo or "?"), tostring(st.guide.hi or "?")))
+        d.skips:SetText(#now.skips > 0 and string.format(L("%d quests aren't part of your route"), #now.skips) or "")
+        d.tile:ClearAllPoints()
+        d.tile:SetPoint("TOPLEFT", d, "TOPLEFT", 12, -(#now.skips > 0 and 104 or 88)); d.tile:SetPoint("RIGHT", d, "RIGHT", -12, 0)
+        d.target = st.next.name
+        d.tile.name:SetText(string.format("%s  |cff9aa3b8(%s-%s)|r", st.next.zone, tostring(st.next.lo or "?"), tostring(st.next.hi or "?")))
+        d.tile.info:SetText(string.format(L("Next in your route  -  your level %d  -  %d steps"), now.level or 0, st.next.count))
+        local h = (#now.skips > 0 and 104 or 88) + 86 + 12
+        d:SetHeight(h)
+        d:Show()
+        bottom = y + h
+        footer = ""
+    else
+        frame.done:Hide()
+        if shown == 0 then
+            local r = frame.rows[1]
+            r.id = nil
+            r.text:SetText("|cff8a93a8" .. ((now.total == 0) and L("no route for your faction") or L("nothing to do on the route right now")) .. "|r")
+            r:ClearAllPoints()
+            r:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, -(y + 6)); r:SetPoint("RIGHT", frame, "RIGHT", 0, 0)
+            r:Show()
+            shown = 1
+        end
+        bottom = y + 6 + shown * ROW + 8
     end
     frame.foot:ClearAllPoints()
-    frame.foot:SetPoint("TOPLEFT", frame, "TOPLEFT", 4, -17 - shown * 17)
-    frame.foot:SetPoint("RIGHT", frame, "RIGHT", -4, 0)
-    frame.foot.text:SetText("|cff777777" .. footer .. "|r")
+    frame.foot:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, -bottom)
+    frame.foot:SetPoint("RIGHT", frame, "RIGHT", -20, 0)
+    frame.foot.text:SetText(footer)
     frame.foot.skips = now.skips
     frame.foot:SetShown(footer ~= "")
+    if footer ~= "" then bottom = bottom + 18 end
     frame:SetScale(Scale())
     if not frame.sizing then
-        local content = 20 + shown * 17 + (footer ~= "" and 14 or 0)
         local size = SavedSize()
-        frame:SetHeight(math.max(content, size and size.h or 0))
+        frame:SetHeight(math.max(bottom + 6, size and size.h or 0))
     end
     frame:Show()
-end
--- With the route on, the arrow goes where the route's current step says. It moves only when the step changes.
+end-- With the route on, the arrow goes where the route's current step says. It moves only when the step changes.
 local lastStep, lastAt = nil, 0
 function Follow(step)
     if not On() then return end
@@ -430,7 +620,7 @@ function addon:HandleExtraCommand(cmd, rest)
         -- my saved waypoint routes use this word too: save, load and delete are theirs, and so is list while the route is off
         local word = a:match("^%S*")
         if prev and (word == "save" or word == "load" or word == "delete" or (a == "list" and not On())) then return prev(self, cmd, rest) end
-        if a == "on" then db.routeHints = true; db.routePanel = nil; Print(L("route: on. The arrow now follows the levelling route (pick up, do, hand in, next quest) instead of the plan's own order. /lazy route off switches it off."))
+        if a == "on" then db.routeHints = true; db.routePanel = nil; Print(L("route: on. The compass now follows the levelling route (pick up, do, hand in, next quest) instead of the plan's own order. /lazy route off switches it off."))
         elseif a == "off" then db.routeHints = nil; ToPlan()
         elseif a == "list" or a == "skips" then
             if not On() then Print(L("the route is off: /lazy route on")); return true end
@@ -451,12 +641,12 @@ function addon:HandleExtraCommand(cmd, rest)
             if db.pos then db.pos.route = nil; db.pos.routeSize = nil end
             db.routeScale = nil
             db.routeHints = true; db.routePanel = nil
-            if frame then frame:SetSize(250, 22); frame:SetScale(1) end
+            if frame then frame:SetWidth(340); frame:SetScale(1) end
             if frame then frame:ClearAllPoints(); frame:SetPoint("TOP", UIParent, "TOP", 0, -100) end
             Print(L("route: panel put back at the top centre of the screen"))
         else
             -- plain /lazy route: show or hide the panel (turns the feature on first time)
-            if not On() then db.routeHints = true; db.routePanel = nil; Print(L("route: on. The arrow now follows the levelling route (pick up, do, hand in, next quest) instead of the plan's own order. /lazy route off switches it off."))
+            if not On() then db.routeHints = true; db.routePanel = nil; Print(L("route: on. The compass now follows the levelling route (pick up, do, hand in, next quest) instead of the plan's own order. /lazy route off switches it off."))
             else db.routePanel = (db.routePanel == false) and nil or false end
         end
         if addon.RefreshOptions then addon.RefreshOptions() end

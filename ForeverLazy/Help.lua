@@ -6,6 +6,8 @@
 local ADDON, ns = ...
 local L = ns.L
 local addon = ns.addon
+local function LookSkin(b) return addon.Look and addon.Look.Skin(b) or b end
+local function LookPanel(f) if addon.Look then addon.Look.Panel(f) end end
 local api = ns.api
 local Print = addon.Print
 
@@ -26,9 +28,9 @@ local STEPS = {
       target = function() return _G.ForeverLazy_MinimapButton end },
     { text = "|cffffd100The menu.|r This is what the right-click opens: go somewhere, plan your route, boats, journey, crafting, group, settings. Pick anything to try it.",
       target = nil, onShow = function() if addon.OpenMenu then addon:OpenMenu() end end, onHide = function() if _G.ForeverLazy_Menu then _G.ForeverLazy_Menu:Hide() end end },
-    { text = "|cffffd100The compass and the arrow.|r The compass at the top shows your next stop. The old big arrow is deprecated in favor of the compass. The compass goes to a finished quest you can hand in close by first, then to the closest stop, and it only points at stops in the zone you are in. Right-click a quest in the tracker or quest log to skip it or put it off.",
+    { text = "|cffffd100The compass and the arrow.|r The compass at the top shows your next stop. The old big arrow is deprecated in favor of the compass. The compass goes to a finished quest you can hand in close by first, then to the closest stop, and it only points at stops in the zone you are in. Right-click a quest in the tracker or quest log to skip it or put it off. Want a set route from level 1 to 60 instead? Tick Levelling Route in the options (/lazy route): a small panel shows the step you are on and the compass follows it.",
       target = function() local a = _G.ForeverLazy_WaypointArrow; return a and a:IsShown() and a or nil end },
-    { text = "|cffffd100The world map.|r Press M. In the top right there is a search box (\"Go to...\") and a Lazy button. Type a place, a city, a dungeon or a flight point, and press Enter: the arrow plans the whole trip. Your route shows on the map with numbered stops.",
+    { text = "|cffffd100The world map.|r Press M. In the top right there is a search box (\"Go to...\") and a Lazy button. Type a place, a city, a dungeon or a flight point, and press Enter: the plan covers the whole trip. Your route shows on the map with numbered stops.",
       target = function() local w = _G.WorldMapFrame; return w and w:IsShown() and w or nil end },
     { text = "|cffffd100The quest log.|r Press L. Under it: Plan my route, Do this next, Skip this. A skipped quest still gets its hand-in when it is close.",
       target = function() local q = _G.QuestLogFrame; return q and q:IsShown() and q or nil end },
@@ -114,24 +116,23 @@ local function BuildTour()
     f:SetFrameStrata("TOOLTIP")
     f:SetClampedToScreen(true)
     f:EnableMouse(true)
-    local bg = f:CreateTexture(nil, "BACKGROUND")
-    bg:SetAllPoints(); bg:SetColorTexture(0.05, 0.05, 0.08, 0.97)
+    LookPanel(f)
     f.title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
     f.title:SetPoint("TOPLEFT", 12, -10); f.title:SetText(L("Forever Lazy tour"))
     f.counter = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     f.counter:SetPoint("TOPRIGHT", -12, -14)
     f.text = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     f.text:SetPoint("TOPLEFT", 12, -36); f.text:SetWidth(336); f.text:SetJustifyH("LEFT"); f.text:SetJustifyV("TOP")
-    f.back = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+    f.back = LookSkin(CreateFrame("Button", nil, f, "UIPanelButtonTemplate"))
     f.back:SetSize(70, 22); f.back:SetPoint("BOTTOMLEFT", 12, 10); f.back:SetText(L("Back"))
     f.back:SetScript("OnClick", function() Leave(STEPS[idx]); idx = math.max(1, idx - 1); ShowStep() end)
-    f.next = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+    f.next = LookSkin(CreateFrame("Button", nil, f, "UIPanelButtonTemplate"))
     f.next:SetSize(80, 22); f.next:SetPoint("LEFT", f.back, "RIGHT", 6, 0)
     f.next:SetScript("OnClick", function()
         Leave(STEPS[idx])
         if idx >= #STEPS then Finish() else idx = idx + 1; ShowStep() end
     end)
-    local skip = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+    local skip = LookSkin(CreateFrame("Button", nil, f, "UIPanelButtonTemplate"))
     skip:SetSize(70, 22); skip:SetPoint("BOTTOMRIGHT", -12, 10); skip:SetText(L("Skip"))
     skip:SetScript("OnClick", Finish)
     f:Hide()
@@ -222,8 +223,7 @@ local function BuildBox()
     f:SetFrameStrata("DIALOG")
     f:SetMovable(true); f:EnableMouse(true); f:RegisterForDrag("LeftButton")
     f:SetScript("OnDragStart", f.StartMoving); f:SetScript("OnDragStop", f.StopMovingOrSizing)
-    local bg = f:CreateTexture(nil, "BACKGROUND")
-    bg:SetAllPoints(); bg:SetColorTexture(0.05, 0.05, 0.08, 0.96)
+    LookPanel(f)
     f.title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
     f.title:SetPoint("TOPLEFT", 14, -24)
     f.hint = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
@@ -235,9 +235,9 @@ local function BuildBox()
     eb:SetSize(384, 116); eb:SetPoint("TOPLEFT", 18, -66); eb:SetAutoFocus(false); eb:SetMaxLetters(12000)
     eb:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
     f.edit = eb
-    f.action = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+    f.action = LookSkin(CreateFrame("Button", nil, f, "UIPanelButtonTemplate"))
     f.action:SetSize(110, 24); f.action:SetPoint("BOTTOMLEFT", 14, 12)
-    local close = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+    local close = LookSkin(CreateFrame("Button", nil, f, "UIPanelButtonTemplate"))
     close:SetSize(90, 24); close:SetPoint("BOTTOMRIGHT", -14, 12); close:SetText(L("Close"))
     close:SetScript("OnClick", function() f:Hide() end)
     f:Hide()
@@ -280,6 +280,13 @@ end
 -- What is new
 --------------------------------------------------------------------------------
 local NEW = {
+    { "0.52.8", {
+        "NEW: the LEVELLING ROUTE, a set route from level 1 to 60 that the compass follows step by step, with a small panel. Off until you tick it: Options, Levelling Route.",
+        "NEW: a new look. Pop-ups are cards and our windows are navy and gold.",
+        "NEW: a card in town when a quest needs an item only the auction house sells. Off until you tick it: Options, Bags and items, Item help.",
+        "FIXED: right-clicking any usable item in our bag window always uses it.",
+        "FIXED: the flight timer no longer has time left when you land.",
+    } },
     { "0.52.7", {
         "NEW: your chosen mount trinket (Carrot on a Stick to start with) is put on when you mount, and your own comes back after. Options, Bags and items, Riding.",
     } },
@@ -399,7 +406,7 @@ local NEW = {
     } },
     { "0.35.0", {
         "A LESS CLUTTERED MAP: where your quest mobs are is now a blue area with a bright edge, on the map and minimap, in place of the circles. No pins on mobs, and your ! and ? stay on top. A /reload is enough.",
-        "Hover the edge of an area for the quest, and click it to point the arrow there. If it looks wrong, please send us a screenshot.",
+        "Hover the edge of an area for the quest, and click it to point the compass there. If it looks wrong, please send us a screenshot.",
     } },
     { "0.34.0", {
         "RESTART THE GAME after updating (not just /reload): there are new files.",
@@ -409,7 +416,7 @@ local NEW = {
     } },
     { "0.33.1", {
         "FRESH QUEST DATA from QuestieDB 1.1.7: updated quests, creatures, objects and drops, and goals for the mount quests.",
-        "QuestieDB thinned out many creature spawn points, so some kill areas may look different. Please tell us if the arrow or map sends you to a wrong spot.",
+        "QuestieDB thinned out many creature spawn points, so some kill areas may look different. Please tell us if the compass or map sends you to a wrong spot.",
     } },
     { "0.33.0", {
         "RESTART THE GAME after updating (not just /reload): there is a new file.",
@@ -777,8 +784,7 @@ local function ShowNew(current, newer, who, autoFade)
         f:SetFrameStrata("DIALOG")
         f:SetMovable(true); f:EnableMouse(true); f:RegisterForDrag("LeftButton")
         f:SetScript("OnDragStart", f.StartMoving); f:SetScript("OnDragStop", f.StopMovingOrSizing)
-        local bg = f:CreateTexture(nil, "BACKGROUND")
-        bg:SetAllPoints(); bg:SetColorTexture(0.05, 0.05, 0.08, 0.96)
+        LookPanel(f)
         f.title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
         f.title:SetPoint("TOPLEFT", 14, -24)
         f.title:SetWidth(320); f.title:SetJustifyH("LEFT")
@@ -815,10 +821,10 @@ local function ShowNew(current, newer, who, autoFade)
         f.url:SetScript("OnEscapePressed", function(s) s:ClearFocus() end)
         f.url:SetScript("OnTextChanged", function(s, user) if user then s:SetText("https://github.com/everyday3d/ForeverLazy/releases") end end)
         f.url:Hide()
-        local tourBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        local tourBtn = LookSkin(CreateFrame("Button", nil, f, "UIPanelButtonTemplate"))
         tourBtn:SetSize(120, 24); tourBtn:SetPoint("BOTTOMLEFT", 14, 12); tourBtn:SetText(L("Take the tour"))
         tourBtn:SetScript("OnClick", function() f:Hide(); addon.StartTour() end)
-        local close = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        local close = LookSkin(CreateFrame("Button", nil, f, "UIPanelButtonTemplate"))
         close:SetSize(90, 24); close:SetPoint("BOTTOMRIGHT", -14, 12); close:SetText(L("Close"))
         close:SetScript("OnClick", function() f:Hide() end)
         f:SetScript("OnUpdate", function(self, dt)

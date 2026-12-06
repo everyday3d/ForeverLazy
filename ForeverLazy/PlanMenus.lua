@@ -3,6 +3,7 @@
 local ADDON, ns = ...
 local L = ns.L
 local addon = ns.addon
+local function LookPanel(f) if addon.Look then addon.Look.Panel(f) end end
 local api = ns.api
 local hbd = api.hbd
 local state = addon.state
@@ -226,8 +227,7 @@ local function BuildSkipMenu()
     f:SetFrameStrata("FULLSCREEN_DIALOG")
     f:SetClampedToScreen(true)
     f:EnableMouse(true)
-    local bg = f:CreateTexture(nil, "BACKGROUND")
-    bg:SetAllPoints(); bg:SetColorTexture(0.05, 0.05, 0.08, 0.96)
+    LookPanel(f)
     f.title = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     f.title:SetPoint("TOPLEFT", 10, -8)
     f.title:SetWidth(300); f.title:SetJustifyH("LEFT")
@@ -535,7 +535,7 @@ function addon:HandleExtraCommand(cmd, rest)
                 n = n + 1
                 Print(L("  skipped: ") .. tostring(title))
             end
-            Print(n == 0 and "no quests skipped. Right-click the plan arrow to skip one" or "/lazy skip clear brings them back")
+            Print(n == 0 and "no quests skipped. Right-click a quest in the tracker to skip one" or "/lazy skip clear brings them back")
         end
         return true
 
@@ -562,7 +562,7 @@ function addon:HandleExtraCommand(cmd, rest)
                 for _, q in ipairs(w.quests) do list[#list + 1] = q end
                 for _, q in ipairs(list) do addon.PlanLater(q.id, q.label) end
             else
-                Print(L("nothing to put off: the arrow is not on a quest stop"))
+                Print(L("nothing to put off: the compass is not on a quest stop"))
             end
         end
         return true

@@ -5,6 +5,7 @@
 local ADDON, ns = ...
 local L = ns.L
 local addon = ns.addon
+local function LookSkin(b) return addon.Look and addon.Look.Skin(b) or b end
 local Print = addon.Print
 
 local function DB() return addon.GetDB() end
@@ -77,7 +78,7 @@ end
 local button
 local function AskByButton(name)
     if not button then
-        button = CreateFrame("Button", "ForeverLazyThankButton", UIParent, "UIPanelButtonTemplate")
+        button = LookSkin(CreateFrame("Button", "ForeverLazyThankButton", UIParent, "UIPanelButtonTemplate"))
         button:SetSize(200, 28)
         button:SetPoint("CENTER", 0, -160)
         button:RegisterForClicks("AnyUp")

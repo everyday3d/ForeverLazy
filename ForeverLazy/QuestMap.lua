@@ -12,6 +12,8 @@
 local ADDON, ns = ...
 local L = ns.L
 local addon = ns.addon
+local function LookSkin(b) return addon.Look and addon.Look.Skin(b) or b end
+local function LookClose(b) return addon.Look and addon.Look.SkinClose(b) or b end
 local api = ns.api
 local data = ns.data
 local DS = ns.dataset
@@ -146,7 +148,7 @@ local function OnEnterPin(self)
     end
     local area = self.cell and self.cell.area
     if area and not (DB() and DB().showAreas == false) then GameTooltip:AddLine(area, 0.7, 0.85, 1) end
-    GameTooltip:AddLine(L("Click: point the arrow here"), 0.5, 1, 0.5)
+    GameTooltip:AddLine(L("Click: point the compass here"), 0.5, 1, 0.5)
     GameTooltip:AddLine(L("Forever Lazy"), 0.5, 0.5, 0.5)
     GameTooltip:Show()
 end
@@ -1786,7 +1788,7 @@ local function BuildMarkButton()
     local wm = _G.WorldMapFrame
     if markButton or not wm then return end
     local host = wm.ScrollContainer or wm
-    local b = CreateFrame("Button", nil, wm, "UIPanelButtonTemplate")
+    local b = LookSkin(CreateFrame("Button", nil, wm, "UIPanelButtonTemplate"))
     b:SetSize(96, 22)
     b:SetPoint("TOPRIGHT", host, "TOPRIGHT", -294, -7)             -- left of the XP button and the search box (UI.lua)
     b:SetFrameStrata("HIGH")
@@ -1912,9 +1914,10 @@ function addon.ShowTextPopup(title, text)
                         insets = { left = 3, right = 3, top = 3, bottom = 3 } })
         f:SetBackdropColor(0.04, 0.04, 0.06, 0.97)
         f:SetBackdropBorderColor(0.6, 0.6, 0.7, 1)
+        if addon.Look then addon.Look.Backdrop(f, 0.97) end
         f.title = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
         f.title:SetPoint("TOPLEFT", 12, -10)
-        local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
+        local close = LookClose(CreateFrame("Button", nil, f, "UIPanelCloseButton"))
         close:SetPoint("TOPRIGHT", 2, 2)
         local sf = CreateFrame("ScrollFrame", "ForeverLazyTextPopupScroll", f, "UIPanelScrollFrameTemplate")
         sf:SetPoint("TOPLEFT", 12, -32)

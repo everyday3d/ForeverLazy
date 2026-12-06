@@ -174,6 +174,7 @@ local function Build()
         f:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 12,
                         insets = { left = 3, right = 3, top = 3, bottom = 3 } })
         f:SetBackdropColor(0.04, 0.04, 0.06, 0.95); f:SetBackdropBorderColor(0.6, 0.6, 0.7, 1)
+        if addon.Look then addon.Look.Backdrop(f, 0.95) end
     end
     f.title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     f.title:SetPoint("TOPLEFT", 8, -5)

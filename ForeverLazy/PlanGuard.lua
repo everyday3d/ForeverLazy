@@ -9,6 +9,8 @@
 local ADDON, ns = ...
 local L = ns.L
 local addon = ns.addon
+local function LookClose(b) return addon.Look and addon.Look.SkinClose(b) or b end
+local function LookPanel(f) if addon.Look then addon.Look.Panel(f) end end
 local api = ns.api
 local Print = addon.Print
 local hbd = api.hbd
@@ -61,14 +63,13 @@ function addon.ShowPlanLog()
         f:SetClampedToScreen(true)
         f:SetMovable(true); f:EnableMouse(true); f:RegisterForDrag("LeftButton")
         f:SetScript("OnDragStart", f.StartMoving); f:SetScript("OnDragStop", f.StopMovingOrSizing)
-        local bg = f:CreateTexture(nil, "BACKGROUND")
-        bg:SetAllPoints(); bg:SetColorTexture(0.05, 0.05, 0.08, 0.96)
+        LookPanel(f)
         local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
         title:SetPoint("TOPLEFT", 16, -14); title:SetText(L("Plan log"))
         local sub = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
         sub:SetPoint("TOPLEFT", 16, -44); sub:SetWidth(580); sub:SetJustifyH("LEFT")
         sub:SetText(L("Newest first. Every change to the plan and why. Send this when a stop looks wrong."))
-        local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
+        local close = LookClose(CreateFrame("Button", nil, f, "UIPanelCloseButton"))
         close:SetPoint("TOPRIGHT", 2, 2)
         local scroll = CreateFrame("ScrollFrame", "ForeverLazy_PlanLogScroll", f, "UIPanelScrollFrameTemplate")
         scroll:SetPoint("TOPLEFT", 16, -66); scroll:SetPoint("BOTTOMRIGHT", -34, 16)
@@ -291,42 +292,20 @@ local function Signature(w)
 end
 
 local function ShowStuck(w)
-    if not toast then
-        local f = CreateFrame("Frame", "ForeverLazy_StuckToast", UIParent)
-        f:SetSize(420, 96)
-        f:SetPoint("TOP", 0, -330)
-        f:SetFrameStrata("DIALOG")
-        f:SetClampedToScreen(true)
-        f:SetMovable(true); f:EnableMouse(true); f:RegisterForDrag("LeftButton")
-        f:SetScript("OnDragStart", f.StartMoving); f:SetScript("OnDragStop", f.StopMovingOrSizing)
-        local bg = f:CreateTexture(nil, "BACKGROUND")
-        bg:SetAllPoints(); bg:SetColorTexture(0.05, 0.05, 0.08, 0.94)
-        f.text = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-        f.text:SetPoint("TOP", 0, -12); f.text:SetWidth(396)
-        f.sub = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-        f.sub:SetPoint("TOP", f.text, "BOTTOM", 0, -4); f.sub:SetWidth(396)
-        f.skip = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-        f.skip:SetSize(150, 22); f.skip:SetPoint("BOTTOMLEFT", 20, 10); f.skip:SetText(L("Skip this quest"))
-        f.keep = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-        f.keep:SetSize(130, 22); f.keep:SetPoint("LEFT", f.skip, "RIGHT", 8, 0); f.keep:SetText(L("Keep trying"))
-        f:Hide()
-        toast = f
-    end
     local q = w.quests and w.quests[1]
-    toast.text:SetText(L("Stuck here?"))
-    toast.sub:SetText(string.format("You have been at \"%s\" for a few minutes and nothing has moved. Skip it and carry on?", tostring((w.label or "this stop"):gsub("^Turn in: ", ""))))
-    toast.skip:SetScript("OnClick", function()
-        toast:Hide()
-        if q and q.id and addon.SkipQuest then
-            addon.PlanLog("stuck", "you chose to skip " .. tostring(q.label) .. " after being stuck")
-            addon.SkipQuest(q.id, q.label)
-        end
-    end)
-    toast.keep:SetScript("OnClick", function() toast:Hide(); snooze[w] = GetTime() + 600 end)
-    toast:Show()
+    addon.Card({
+        key = "stuck", icon = "Interface\\Icons\\INV_Misc_QuestionMark", title = L("Stuck here?"), sub = L("THE PLAN"),
+        text = string.format("You have been at \"%s\" for a few minutes and nothing has moved. Skip it and carry on?", tostring((w.label or "this stop"):gsub("^Turn in: ", ""))),
+        primary = { L("Skip this quest"), function()
+            if q and q.id and addon.SkipQuest then
+                addon.PlanLog("stuck", "you chose to skip " .. tostring(q.label) .. " after being stuck")
+                addon.SkipQuest(q.id, q.label)
+            end
+        end },
+        quiet = { { L("Keep trying"), function() snooze[w] = GetTime() + 600 end } },
+    })
     addon.PlanLog("stuck", "asked about skipping " .. tostring(w.label) .. " (no progress for " .. STUCK_SECS .. " seconds at the stop)")
 end
-
 local function StuckCheck()
     local db = DB()
     local w = db and not db.planPaused and db.waypoints and db.waypoints[1]
@@ -341,7 +320,7 @@ local function StuckCheck()
         stuck.stop, stuck.since, stuck.sig = w, GetTime(), sig        -- a new stop, moved away, or something progressed
         return
     end
-    if GetTime() - stuck.since > STUCK_SECS and not (snooze[w] and snooze[w] > GetTime()) and not (toast and toast:IsShown()) then
+    if GetTime() - stuck.since > STUCK_SECS and not (snooze[w] and snooze[w] > GetTime()) and not addon.CardShowing("stuck") then
         ShowStuck(w)
         stuck.since = GetTime()
     end

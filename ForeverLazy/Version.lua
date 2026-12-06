@@ -3,6 +3,7 @@
 local ADDON, ns = ...
 local L = ns.L
 local addon = ns.addon
+local function LookSkin(b) return addon.Look and addon.Look.Skin(b) or b end
 local Print = addon.Print
 
 local PREFIX = "FLVER"
@@ -29,7 +30,7 @@ end
 local banner
 local function ShowBanner()
     if not banner then
-        banner = CreateFrame("Button", "ForeverLazy_UpdateBanner", UIParent, "UIPanelButtonTemplate")
+        banner = LookSkin(CreateFrame("Button", "ForeverLazy_UpdateBanner", UIParent, "UIPanelButtonTemplate"))
         banner:SetSize(230, 24)
         banner:SetPoint("TOP", UIParent, "TOP", 0, -70)
         banner:SetFrameStrata("HIGH")

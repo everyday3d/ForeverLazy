@@ -8,6 +8,9 @@
 local ADDON, ns = ...
 local L = ns.L
 local addon = ns.addon
+local function LookSkin(b) return addon.Look and addon.Look.Skin(b) or b end
+local function LookClose(b) return addon.Look and addon.Look.SkinClose(b) or b end
+local function LookPanel(f) if addon.Look then addon.Look.Panel(f) end end
 local api = ns.api
 local Print = addon.Print
 local hbd = api.hbd
@@ -65,7 +68,7 @@ function addon.CoachOptions()
             act = function()
                 if zx and zoneId then
                     addon:AddWaypointZone(zoneId, zx, zy, "Grind: " .. g.name)
-                    Print(L("arrow set on where you killed ") .. g.name .. L(" most"))
+                    Print(L("compass set on where you killed ") .. g.name .. L(" most"))
                 else
                     Print(L("I have not seen where you killed ") .. g.name .. L(" yet; look for it around here"))
                 end
@@ -154,7 +157,7 @@ local function Refresh()
             r.title:SetJustifyH("LEFT")
             r.detail = win.content:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
             r.detail:SetJustifyH("LEFT")
-            r.btn = CreateFrame("Button", nil, win.content, "UIPanelButtonTemplate")
+            r.btn = LookSkin(CreateFrame("Button", nil, win.content, "UIPanelButtonTemplate"))
             r.btn:SetSize(130, 22)
             rows[i] = r
         end
@@ -195,14 +198,13 @@ local function Build()
     f:SetClampedToScreen(true)
     f:SetMovable(true); f:EnableMouse(true); f:RegisterForDrag("LeftButton")
     f:SetScript("OnDragStart", f.StartMoving); f:SetScript("OnDragStop", f.StopMovingOrSizing)
-    local bg = f:CreateTexture(nil, "BACKGROUND")
-    bg:SetAllPoints(); bg:SetColorTexture(0.05, 0.05, 0.08, 0.96)
+    LookPanel(f)
     f.title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
     f.title:SetPoint("TOPLEFT", 16, -14)
     f.title:SetText(L("The Coach"))
     f.head = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     f.head:SetPoint("TOPLEFT", 16, -46); f.head:SetWidth(468); f.head:SetJustifyH("LEFT")
-    local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
+    local close = LookClose(CreateFrame("Button", nil, f, "UIPanelCloseButton"))
     close:SetPoint("TOPRIGHT", 2, 2)
     local scroll = CreateFrame("ScrollFrame", "ForeverLazy_CoachScroll", f, "UIPanelScrollFrameTemplate")
     scroll:SetPoint("TOPLEFT", 16, -96); scroll:SetPoint("BOTTOMRIGHT", -34, 52)
@@ -212,7 +214,7 @@ local function Build()
     f.empty = f.content:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     f.empty:SetPoint("TOPLEFT", 0, 0); f.empty:SetWidth(430); f.empty:SetJustifyH("LEFT")
     f.empty:SetText(L("I have nothing to compare yet. Turn the Hive on (Options > The Hive), play for a while, and come back: I need your pace, your kills and your quest times."))
-    local refresh = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+    local refresh = LookSkin(CreateFrame("Button", nil, f, "UIPanelButtonTemplate"))
     refresh:SetSize(100, 24); refresh:SetText(L("Refresh")); refresh:SetPoint("BOTTOMLEFT", 16, 14)
     refresh:SetScript("OnClick", Refresh)
     local note = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")

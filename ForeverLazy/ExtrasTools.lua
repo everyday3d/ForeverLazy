@@ -3,6 +3,8 @@
 local ADDON, ns = ...
 local L = ns.L
 local addon = ns.addon
+local function LookSkin(b) return addon.Look and addon.Look.Skin(b) or b end
+local function LookPanel(f) if addon.Look then addon.Look.Panel(f) end end
 local api = ns.api
 local hbd = api.hbd
 local state = addon.state
@@ -52,8 +54,7 @@ local function MakeIO()
     f:RegisterForDrag("LeftButton")
     f:SetScript("OnDragStart", f.StartMoving)
     f:SetScript("OnDragStop", f.StopMovingOrSizing)
-    local bg = f:CreateTexture(nil, "BACKGROUND")
-    bg:SetAllPoints(); bg:SetColorTexture(0.05, 0.05, 0.08, 0.95)
+    LookPanel(f)
     f.title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
     f.title:SetPoint("TOPLEFT", 14, -12)
     f.hint = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
@@ -69,9 +70,9 @@ local function MakeIO()
     eb:SetMaxLetters(8000)
     eb:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
     f.edit = eb
-    f.action = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+    f.action = LookSkin(CreateFrame("Button", nil, f, "UIPanelButtonTemplate"))
     f.action:SetSize(110, 24); f.action:SetPoint("BOTTOMLEFT", 14, 12)
-    local close = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+    local close = LookSkin(CreateFrame("Button", nil, f, "UIPanelButtonTemplate"))
     close:SetSize(90, 24); close:SetPoint("BOTTOMRIGHT", -14, 12); close:SetText(L("Close"))
     close:SetScript("OnClick", function() f:Hide() end)
     f:Hide()
@@ -131,8 +132,7 @@ local function MakeMenu()
     local f = CreateFrame("Frame", "ForeverLazy_Menu", UIParent)
     f:SetFrameStrata("DIALOG")
     f:SetClampedToScreen(true)
-    local bg = f:CreateTexture(nil, "BACKGROUND")
-    bg:SetAllPoints(); bg:SetColorTexture(0.05, 0.05, 0.08, 0.95)
+    LookPanel(f)
     f.buttons = {}
     local items = {
         { function() return "Options" end, function() addon:OpenOptions() end },
