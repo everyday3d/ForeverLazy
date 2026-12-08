@@ -280,6 +280,14 @@ end
 -- What is new
 --------------------------------------------------------------------------------
 local NEW = {
+    { "0.52.13", {
+        "NEW: a riding set for every slot. Your mount-speed gear goes on when you mount. Options, Bags and items, Riding.",
+        "NEW: accept and hand in quests by themselves. Off until you tick them: Options, Quests and map.",
+        "NEW: LazyChat keeps your chat, alerts you to whispers and your name, fades when quiet, and gives each whisper its own tab.",
+        "CHANGED: LazyBars buttons are built on the game's own action button, and Masque can skin them.",
+        "FIXED: your equipped bags show along the bottom of the bag window, and your bags open beside the bank.",
+        "KNOWN PROBLEM: cooldown and action bar errors can still show up with LazyBars turned on.",
+    } },
     { "0.52.12", {
         "CHANGED: with two mount trinkets on, the second one goes in your second trinket slot and the first in your first slot.",
         "FIXED: the cooldown and action bar errors that came back in combat and went away on a reload. Our action bars, bags and windows no longer touch the game's own code.",

@@ -145,6 +145,8 @@ local function Round(b, on)
 end
 
 local function Button(b, s)
+    -- a button Masque styles (its group switched on there) is left to Masque
+    if b.lazyMasque and not (b.lazyMasque.db and b.lazyMasque.db.Disabled) then return end
     if s.key == "classic" and not b.lazyArt then return end          -- never touched: leave the game's art alone
     b.lazyArt = b.lazyArt or {}
     local art = b.lazyArt

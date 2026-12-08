@@ -101,9 +101,14 @@ test("with Forever Lazy installed the compass leaves it to Forever Lazy", functi
     assert(worn[14] == CARROT)
 end)
 
-local OTHER = 777
-GetItemInfoInstant = function(id) return id, nil, nil, (id == TRINKET or id == OTHER) and "INVTYPE_TRINKET" or "INVTYPE_HEAD" end
-GetItemInfo = function(id) return ({ [CARROT] = "Carrot on a Stick", [TRINKET] = "Old Charm", [OTHER] = "Riding Charm" })[id] end
+local OTHER, DESERT, zone = 777, 888, "Elwynn Forest"
+GetRealZoneText = function() return zone end
+GetSubZoneText = function() return "" end
+local TIPS = { [CARROT] = "Equip: Increases your mounted speed by 3%.", [OTHER] = "Equip: Increases mount speed by 10%.",
+    [DESERT] = "|cff1eff00Equip: Increases mount speed by 7% in Desert areas.|r", [TRINKET] = "Equip: Increases your Stamina by 5." }
+C_TooltipInfo = { GetItemByID = function(id) return TIPS[id] and { lines = { { leftText = "Trinket" }, { leftText = TIPS[id] } } } or nil end }
+GetItemInfoInstant = function(id) return id, nil, nil, (id == TRINKET or id == OTHER or id == DESERT) and "INVTYPE_TRINKET" or "INVTYPE_HEAD" end
+GetItemInfo = function(id) return ({ [CARROT] = "Carrot on a Stick", [TRINKET] = "Old Charm", [OTHER] = "Riding Charm", [DESERT] = "The Desert Rose" })[id] end
 C_Container.GetContainerNumSlots = function(bag) return bag == 0 and 3 or 0 end
 C_Container.GetContainerItemInfo = function(_, slot) local ids = {} for id in pairs(bags) do ids[#ids + 1] = id end table.sort(ids) return ids[slot] and { itemID = ids[slot] } or nil end
 
@@ -113,9 +118,9 @@ test("another trinket can be chosen from the ones I have, and it is the one worn
     local shown
     a.ShowMenu = function(items) shown = items end
     a.MountTrinketMenu()
-    assert(#shown == 3, "carrot, my own and the other, not the hat: " .. #shown)
+    assert(#shown == 2, "the carrot and the other mount trinket, not my charm or the hat: " .. #shown)
     assert(shown[1].text:find("Carrot") and shown[1].text:find("chosen"))
-    shown[3].fn()
+    shown[2].fn()
     assert(db.mountTrinket == OTHER and a.MountTrinketName() == "Riding Charm")
     mounted = true; a.CarrotStep()
     assert(worn[14] == OTHER)
@@ -168,6 +173,25 @@ test("the second one can be picked from a menu, and untick puts my trinket back"
     assert(worn[14] == OTHER and worn[13] == CARROT)
     db.mountTrinketTwo = nil; ticks(a, 4)
     assert(worn[14] == TRINKET and worn[13] == CARROT, "the second goes back at once, the first stays for the ride")
+end)
+
+
+test("a trinket for deserts is only worn in a desert, and my own comes back outside one", function()
+    local a = Fresh()
+    bags[DESERT] = true
+    db.mountTrinket = DESERT
+    local shown
+    a.ShowMenu = function(items) shown = items end
+    a.MountTrinketMenu()
+    local found
+    for _, it in ipairs(shown) do if it.text:find("Desert Rose") and it.text:find("only in desert areas") then found = true end end
+    assert(found, "listed, with where it works")
+    mounted = true; zone = "Elwynn Forest"; ticks(a, 3)
+    assert(worn[14] == TRINKET, "not in a desert")
+    zone = "Tanaris"; ticks(a, 3)
+    assert(worn[14] == DESERT, "in a desert")
+    zone = "Elwynn Forest"; ticks(a, 3)
+    assert(worn[14] == TRINKET, "left the desert while riding")
 end)
 
 print(passed .. " passed, " .. failed .. " failed")

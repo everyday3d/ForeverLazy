@@ -5,7 +5,7 @@
 <p align="center">
   <img alt="Game" src="https://img.shields.io/badge/WoW-Forever-4db8ff?style=for-the-badge">
   <img alt="Interface" src="https://img.shields.io/badge/interface-16001-ffd94d?style=for-the-badge">
-  <img alt="Version" src="https://img.shields.io/badge/version-0.52.12-6bd16b?style=for-the-badge">
+  <img alt="Version" src="https://img.shields.io/badge/version-0.52.13-6bd16b?style=for-the-badge">
   <img alt="License" src="https://img.shields.io/badge/license-GPL--3.0-ff9ad5?style=for-the-badge">
 </p>
 
@@ -25,6 +25,15 @@ It knows your quests, your bags, your professions and the MAP, and its COMPASS p
 <p align="center">Get it on <a href="https://www.curseforge.com/wow/addons/foreverlazy">CurseForge</a>, or grab the zip from the <a href="https://github.com/everyday3d/ForeverLazy/releases/latest">latest release</a>.</p>
 
 ---
+
+## What's new in 0.52.13
+
+- **Riding set for every slot:** your mount-speed gear and enchants go on when you mount, and your own comes back after. Options, Bags and items, Riding.
+- **Quests by themselves:** accept and hand in quests without clicking. Off until you tick them: Options, Quests and map.
+- **LazyChat:** keeps your chat, alerts you to whispers and your name, fades when quiet, and gives each whisper its own tab.
+- **Masque** can skin LazyBars, whose buttons are now built on the game's own action button.
+- **Fixed:** your equipped bags show in the bag window, and your bags open beside the bank.
+- **Known problem:** cooldown and action bar errors can still show up with LazyBars turned on.
 
 ## What's new in 0.52.12
 

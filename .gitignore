@@ -6,3 +6,51 @@ WTF/
 Thumbs.db
 .DS_Store
 ForeverLazy/media/custom/
+
+# ForeverLazyCompass: copies of shared files, made by tools/sync_compass.ps1
+ForeverLazyCompass/CompassExtras.lua
+ForeverLazyCompass/CompassBar.lua
+ForeverLazyCompass/Data.lua
+ForeverLazyCompass/Carrot.lua
+ForeverLazyCompass/data/
+ForeverLazyCompass/media/tombstone.tga
+ForeverLazyCompass/libs/LibStub/
+ForeverLazyCompass/libs/CallbackHandler-1.0/
+ForeverLazyCompass/libs/HereBeDragons/
+ForeverLazyCompass/LICENSE
+
+# ForeverLazy Blessings: copies of shared files, made by tools/sync_blessings.ps1
+ForeverLazyBlessings/Look.lua
+ForeverLazyBlessings/UpdateCheck.lua
+ForeverLazyBlessings/Blessings.lua
+ForeverLazyBlessings/Report.lua
+ForeverLazyBlessings/libs/LibStub/
+ForeverLazyBlessings/libs/CallbackHandler-1.0/
+ForeverLazyBlessings/libs/AceComm-3.0/
+ForeverLazyBlessings/LICENSE
+
+# LazyBags: copies of shared files, made by tools/sync_bags.ps1
+LazyBags/Look.lua
+LazyBags/UpdateCheck.lua
+LazyBags/Report.lua
+LazyBags/Inventory.lua
+LazyBags/Protect.lua
+LazyBags/LootTools.lua
+LazyBags/BagWindow.lua
+LazyBags/BankSlots.lua
+LazyBags/LICENSE
+
+# LazyShaman: copies of shared files, made by tools/sync_shaman.ps1
+LazyShaman/Look.lua
+LazyShaman/UpdateCheck.lua
+LazyShaman/Shaman.lua
+LazyShaman/libs/LibStub/
+LazyShaman/libs/CallbackHandler-1.0/
+LazyShaman/libs/HereBeDragons/
+LazyShaman/LICENSE
+ForeverLazyCompass/UpdateCheck.lua
+
+# LazyRider: copies of shared files, made by tools/sync_rider.ps1
+LazyRider/Carrot.lua
+LazyRider/UpdateCheck.lua
+LazyRider/LICENSE

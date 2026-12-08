@@ -264,7 +264,7 @@ local TIPS = {
     -- bags, selling, items, crafting, gathering
     ["Tell me in town about quest items I can only buy at the auction house"] = "When you are in a town and a quest of yours needs an item that no vendor sells and no creature drops, a card says so and can point you to the auctioneer. /lazy shop shows it any time.",
     ["Wear two mount trinkets while mounted (the second goes in my second trinket slot)"] = "Off to start with. When you mount, a second mount trinket goes into your second trinket slot (your first slot gets the first mount trinket), and your own come back when you get off. Pick which one below; \"The same again\" needs two of them and a trinket that is not unique. The game does not allow it in combat, so it waits until the fight is over.",
-    ["Wear my mount trinket while mounted, and put my other trinket back when I get off"] = "When you mount, the trinket you chose (Carrot on a Stick to start with) goes into your second trinket slot, and your own comes back when you get off. The game does not allow it in combat, so it waits until the fight is over.",
+    ["Change into my riding set while mounted, and back when I get off"] = "When you mount, the trinket you chose (Carrot on a Stick to start with) goes into your second trinket slot, and anything else you have that adds mount speed goes on too (choose with Riding set below). Your own gear comes back when you get off. The game does not allow it in combat, so it waits until the fight is over.",
     ["Our bag window instead of the game's bags"] = "All your bags in one window with search and sections.",
     ["Warn me before I destroy an item that starts a quest or that my quest needs"] = "A red warning shows over the game's question, and the item's tooltip names the quest.",
     ["Remember what locked chests and doors ask for, and show it in their tooltip"] = "Try a locked one once and it is remembered. /lazy locks lists them.",
@@ -311,6 +311,11 @@ local TIPS = {
     ["Share which zone I am in (as a count, never who)"] = "Adds you to a zone's player count. Your name is not sent.",
 
     -- extras
+    ["Keep my chat after a reload or logout"] = "The last 200 lines come back, for each character. They are saved in the addon's settings file on this computer, whispers included. Unticking forgets them.",
+    ["Sound and flash for whispers and my name"] = "A sound and a flashing tab when someone whispers you or says your name.",
+    ["Fade the chat window when it is quiet"] = "After 15 seconds with nothing new the window goes see-through. A new line, the mouse over it or typing brings it back.",
+    ["Accept quests by myself"] = "Takes a quest when someone offers it, so there is less to click. Not dungeon quests, ones you skipped, or grey ones. Hold Shift to do it by hand.",
+    ["Hand in finished quests by myself (not ones with a reward to choose)"] = "Hands in a finished quest when you talk to the person. If the quest offers a choice of rewards it is left for you to pick. Hold Shift to do it by hand.",
     ["Couch mode (big text, auto accept and hand in, steps read aloud)"] = "For playing from the couch: turns the three together.",
     ["Accept and hand in quests by myself (not dungeon, skipped or grey ones, and never choosing a reward)"] = "Quests are accepted and handed in for you. Hold Shift to do it by hand.",
     ["Read the steps aloud as they change"] = "A voice reads your next step.",

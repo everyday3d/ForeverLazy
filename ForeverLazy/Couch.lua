@@ -39,9 +39,16 @@ local function LogFull()
     return false
 end
 
-local function AutoOn()
+-- Taking quests and handing them in are two options of their own (Quests and map); couch mode switches both on. Shift held
+-- while talking to someone does it by hand.
+local function ByHand() return IsShiftKeyDown and IsShiftKeyDown() end
+local function AcceptOn()
     local db = DB()
-    return db and db.couchAuto == true and not (IsShiftKeyDown and IsShiftKeyDown())
+    return db and (db.autoAccept == true or db.couchAuto == true) and not ByHand()
+end
+local function TurnInOn()
+    local db = DB()
+    return db and (db.autoTurnIn == true or db.couchAuto == true) and not ByHand()
 end
 
 local function Later(fn)
@@ -49,16 +56,18 @@ local function Later(fn)
 end
 
 -- talking to someone who has quests (the newer gossip window)
-local function GossipQuests()
+local function GossipQuests(turnIn, accept)
     if not (C_GossipInfo and C_GossipInfo.GetActiveQuests) then return false end
     -- hand in what is finished first
-    for _, q in ipairs(C_GossipInfo.GetActiveQuests() or {}) do
-        if q.isComplete and q.questID then
-            C_GossipInfo.SelectActiveQuest(q.questID)
-            return true
+    if turnIn then
+        for _, q in ipairs(C_GossipInfo.GetActiveQuests() or {}) do
+            if q.isComplete and q.questID then
+                C_GossipInfo.SelectActiveQuest(q.questID)
+                return true
+            end
         end
     end
-    if LogFull() then return false end
+    if not accept or LogFull() then return false end
     for _, q in ipairs(C_GossipInfo.GetAvailableQuests() or {}) do
         if q.questID and Worth(q.questID, q.isTrivial) then
             C_GossipInfo.SelectAvailableQuest(q.questID)
@@ -69,14 +78,14 @@ local function GossipQuests()
 end
 
 -- the older greeting window (a list of quests, no gossip)
-local function GreetingQuests()
-    if GetNumActiveQuests then
+local function GreetingQuests(turnIn, accept)
+    if turnIn and GetNumActiveQuests then
         for i = 1, GetNumActiveQuests() do
             local _, isComplete = GetActiveTitle(i)
             if isComplete then SelectActiveQuest(i); return true end
         end
     end
-    if LogFull() then return false end
+    if not accept or LogFull() then return false end
     if GetNumAvailableQuests then
         for i = 1, GetNumAvailableQuests() do
             local isTrivial, _, _, _, questId = GetAvailableQuestInfo(i)
@@ -155,28 +164,29 @@ ev:SetScript("OnEvent", function(_, event)
     if event == "QUEST_COMPLETE" then
         local n = GetNumQuestChoices and GetNumQuestChoices() or 0
         if n > 1 then
-            -- a choice: never picked for me. The star and the chat line come from the reward chooser; here it is read out too.
+            -- a choice of rewards: never picked for me, and never handed in by itself. The star and the chat line come from
+            -- the reward chooser; here it is read out too.
             if db.couchSpeak then Later(function() Speak("Choose your reward. The best one for you has a star.") end) end
             return
         end
-        if AutoOn() and GetQuestReward then
+        if TurnInOn() and GetQuestReward then
             Later(function() GetQuestReward(n == 1 and 1 or nil) end)
         end
         return
     end
-    if not AutoOn() then return end
+    local accept, turnIn = AcceptOn(), TurnInOn()
+    if not (accept or turnIn) then return end
     if event == "QUEST_DETAIL" then
         local id = GetQuestID and GetQuestID()
-        if not LogFull() and Worth(id, false) then Later(AcceptQuest) end
+        if accept and not LogFull() and Worth(id, false) then Later(AcceptQuest) end
     elseif event == "QUEST_PROGRESS" then
-        if IsQuestCompletable and IsQuestCompletable() then Later(CompleteQuest) end
+        if turnIn and IsQuestCompletable and IsQuestCompletable() then Later(CompleteQuest) end
     elseif event == "GOSSIP_SHOW" then
-        Later(GossipQuests)
+        Later(function() GossipQuests(turnIn, accept) end)
     elseif event == "QUEST_GREETING" then
-        Later(GreetingQuests)
+        Later(function() GreetingQuests(turnIn, accept) end)
     end
 end)
-
 --------------------------------------------------------------------------------
 -- Couch mode as a whole
 --------------------------------------------------------------------------------

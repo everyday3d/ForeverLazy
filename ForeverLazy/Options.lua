@@ -26,10 +26,10 @@ local y
 -- setting and what belongs to it), so the search box can show just the settings that match.
 local PAGES = {
     { "Start here", { "Start here", "Help", "Settings", "Buttons in the game windows" } },
-    { "Arrow and plan", { "Arrows", "My quest arrow", "The plan", "Hide arrows", "Travel and zones", "Journey", "Lazy mode", "My waypoints", "Text" } },
+    { "My plan", { "Arrows", "My quest arrow", "The plan", "Hide arrows", "Travel and zones", "Journey", "Lazy mode", "My waypoints", "Text" } },
     { "Levelling Route", { "Levelling Route" } },
     { "Compass", { "Compass", "Compass size and place", "Hide the compass" } },
-    { "Quests and map", { "Quest map", "Services on the map", "Map pins", "Quest tracker", "Finding quests", "Quest hints", "Dungeons and class quests", "Quest sounds", "Library books" } },
+    { "Quests and map", { "Quest map", "Services on the map", "Map pins", "Quest tracker", "Finding quests", "Accepting and handing in", "Quest hints", "Dungeons and class quests", "Quest sounds", "Library books" } },
     { "Combat", { "Nameplates", "Which plates", "Plates v2", "Plates v1", "Damage meter", "Gear" } },
     { "My class", { "Class options", "Paladin blessings", "Paladin helpers", "Paladin panel", "Hunter pet", "Shaman panel", "Totems", "Shaman buffs", "Shaman helpers" } },
     { "Bags and items", { "Bags", "Riding", "Item help", "Selling and looting", "Item tooltips", "Crafting", "Ore and herb nodes" } },
@@ -324,7 +324,7 @@ local function Radio(parent, labelText, key, choices, current, pick)
     NewBlock("radio")
     holding = true
     radioLabel = labelText
-    Label(parent, labelText)
+    local label = Label(parent, labelText)
     y = y - 22
     local boxes = {}
     local col = 0
@@ -341,6 +341,7 @@ local function Radio(parent, labelText, key, choices, current, pick)
     if col ~= 0 then y = y - 26 end
     noConfirm = wasNo
     holding = false
+    return label, boxes
 end
 
 local function OpenPicker(get, set)
@@ -382,6 +383,18 @@ local function ColorRow(parent, text, key)
     fs:SetText(text)
     refreshers[#refreshers + 1] = b.Refresh
     y = y - 30
+end
+
+-- a setting that does nothing while the main arrow is off is greyed out, and wakes with it
+local function ArrowOnly(...)
+    local controls = { ... }
+    refreshers[#refreshers + 1] = function()
+        local on = DB().waypointArrowOff == false
+        for _, c in ipairs(controls) do
+            if c.SetEnabled then c:SetEnabled(on) end
+            if c.SetAlpha then c:SetAlpha(on and 1 or 0.4) end
+        end
+    end
 end
 
 local function BuildControls(parent)
@@ -564,7 +577,7 @@ local function BuildControls(parent)
     Check(content, L("... the old, square look for the blessing panel"), 40,
         function() return DB().blessPlain == true end, function(v) DB().blessPlain = v and true or nil; if addon.BlessingsRefresh then addon.BlessingsRefresh() end end)
     Header(content, "Riding")
-    Check(content, L("Wear my mount trinket while mounted, and put my other trinket back when I get off"), 16,
+    Check(content, L("Change into my riding set while mounted, and back when I get off"), 16,
         function() return DB().autoCarrot ~= false end, function(v) if v then DB().autoCarrot = nil else DB().autoCarrot = false end end)
     do
         local pick
@@ -580,6 +593,7 @@ local function BuildControls(parent)
         pick = Button(content, L("Second mount trinket"), 40, 300, function() if addon.MountTrinketMenuTwo then addon.MountTrinketMenuTwo(Words) end end, true)
         refreshers[#refreshers + 1] = Words
     end
+    Button(content, L("Riding set: every slot"), 40, 300, function() if addon.RideWindow then addon.RideWindow() end end, true)
     Header(content, "Bags")
     Check(content, L("Our bag window instead of the game's bags"), 16,
         function() return DB().bagsReplace == true end, function(v) DB().bagsReplace = v or nil; if addon.BagSyncWrappers then addon.BagSyncWrappers(true) end end)
@@ -624,6 +638,14 @@ local function BuildControls(parent)
         function() return DB().handInPing ~= false end, function(v) DB().handInPing = OffFlag(v) end)
     Button(content, L("Search"), 16, 120, function() if addon.QuestSearchOpen then addon.QuestSearchOpen() end end, false)
     Button(content, L("Quest history"), 146, 120, function() if addon.QuestHistoryOpen then addon.QuestHistoryOpen() end end, true)
+
+    Header(content, "Accepting and handing in")
+    Label(content, L("Both are off until you tick them. Hold Shift while talking to someone to do it by hand. Dungeon, skipped and grey quests are never taken, and a quest with a choice of rewards is never handed in for you."))
+    y = y - 36
+    Check(content, L("Accept quests by myself"), 16,
+        function() return DB().autoAccept == true end, function(v) DB().autoAccept = v and true or nil end)
+    Check(content, L("Hand in finished quests by myself (not ones with a reward to choose)"), 16,
+        function() return DB().autoTurnIn == true end, function(v) DB().autoTurnIn = v and true or nil end)
 
     Header(content, "Gear")
     local gearNow = Label(content, "")
@@ -825,6 +847,12 @@ local function BuildControls(parent)
         function() return DB().chatLock == true end, function(v) DB().chatLock = v or nil; ChatChanged() end)
     Check(content, L("Show the time on each chat line"), 16,
         function() return DB().chatTimes ~= false end, function(v) DB().chatTimes = OffFlag(v) end)
+    Check(content, L("Keep my chat after a reload or logout"), 16,
+        function() return DB().chatKeep ~= false end, function(v) DB().chatKeep = OffFlag(v); if not v then DB().chatKept = nil end end)
+    Check(content, L("Sound and flash for whispers and my name"), 16,
+        function() return DB().chatAlerts ~= false end, function(v) DB().chatAlerts = OffFlag(v) end)
+    Check(content, L("Fade the chat window when it is quiet"), 16,
+        function() return DB().chatFade ~= false end, function(v) DB().chatFade = OffFlag(v) end)
     Slider(content, L("Chat window scale"), 60, 180, 5, "%d%%",
         function() return math.floor((DB().chatScale or 1) * 100 + 0.5) end,
         function(v) if addon.ChatScale then addon.ChatScale(v / 100) else DB().chatScale = v / 100 end end)
@@ -1008,17 +1036,18 @@ local function BuildControls(parent)
 
     Header(content, "Arrows")
     Check(content, L("Show the main arrow (deprecated: use the compass)"), 16,
-        function() return DB().waypointArrowOff == false end, function(v) DB().waypointArrowOff = not v end)
-    Check(content, L("Simple arrows: one main arrow, plus the ghost and follow arrows. The rest show on the compass."), 16,
-        function() return DB().simpleArrows ~= false end, function(v) DB().simpleArrows = v; Changed() end)
-    Radio(content, L("Arrow style:"), "style", {
+        function() return DB().waypointArrowOff == false end, function(v) DB().waypointArrowOff = not v; Refresh() end)
+    ArrowOnly(Check(content, L("Simple arrows: one main arrow, plus the ghost and follow arrows. The rest show on the compass."), 16,
+        function() return DB().simpleArrows ~= false end, function(v) DB().simpleArrows = v; Changed() end))
+    local styleLabel, styleBoxes = Radio(content, L("Arrow style:"), "style", {
         { "minimap", "Classic" }, { "chevron", "Chevron" }, { "thick", "Thick" } })
+    ArrowOnly(styleLabel, unpack(styleBoxes))
     ColorRow(content, L("Route plan arrow color"), "colorWaypoint")
     ColorRow(content, L("My quests arrow color"), "colorMine")
-    Slider(content, L("Arrow size"), 0.5, 3, 0.1, "%.1f", function() return DB().scale end,
-        function(v) DB().scale = v; Changed() end)
-    Slider(content, L("Arrow opacity"), 0.2, 1, 0.05, "%.2f", function() return DB().alpha end,
-        function(v) DB().alpha = v; Changed() end)
+    ArrowOnly(Slider(content, L("Arrow size"), 0.5, 3, 0.1, "%.1f", function() return DB().scale end,
+        function(v) DB().scale = v; Changed() end))
+    ArrowOnly(Slider(content, L("Arrow opacity"), 0.2, 1, 0.05, "%.2f", function() return DB().alpha end,
+        function(v) DB().alpha = v; Changed() end))
     Slider(content, L("Count as arrived within (yards)"), 3, 40, 1, "%d", function() return DB().arrival end,
         function(v) DB().arrival = v end)
     Check(content, L("Lock positions (untick to drag the arrows and panels)"), 16,
@@ -1026,9 +1055,9 @@ local function BuildControls(parent)
 
     ---------------------------------------------------------------- Display
     Header(content, "Text")
-    Check(content, L("Show the name under the arrow"), 16,
-        function() return DB().showText end, function(v) DB().showText = v end)
-    Check(content, L("Show distance"), 16, function() return DB().showDistance end, function(v) DB().showDistance = v end)
+    ArrowOnly(Check(content, L("Show the name under the arrow"), 16,
+        function() return DB().showText end, function(v) DB().showText = v end))
+    ArrowOnly(Check(content, L("Show distance"), 16, function() return DB().showDistance end, function(v) DB().showDistance = v end))
     Radio(content, L("Distance units:"), "units", { { "yd", "Yards" }, { "m", "Meters" }, { "steps", "Steps" } })
 
     Header(content, "Player tooltips")
@@ -1047,12 +1076,12 @@ local function BuildControls(parent)
 
     ------------------------------------------------------------- Visibility
     Header(content, "Hide arrows")
-    Check(content, L("In combat"), 16, function() return DB().hideCombat end, function(v) DB().hideCombat = v end)
-    Check(content, L("In cities and inns (resting)"), 16,
-        function() return DB().hideResting end, function(v) DB().hideResting = v end)
-    Check(content, L("On a flight path"), 16, function() return DB().hideTaxi end, function(v) DB().hideTaxi = v end)
-    Check(content, L("Inside a dungeon or raid (the ghost arrow to your corpse still shows)"), 16,
-        function() return DB().hideInstance ~= false end, function(v) DB().hideInstance = v end)
+    ArrowOnly(Check(content, L("In combat"), 16, function() return DB().hideCombat end, function(v) DB().hideCombat = v end))
+    ArrowOnly(Check(content, L("In cities and inns (resting)"), 16,
+        function() return DB().hideResting end, function(v) DB().hideResting = v end))
+    ArrowOnly(Check(content, L("On a flight path"), 16, function() return DB().hideTaxi end, function(v) DB().hideTaxi = v end))
+    ArrowOnly(Check(content, L("Inside a dungeon or raid (the ghost arrow to your corpse still shows)"), 16,
+        function() return DB().hideInstance ~= false end, function(v) DB().hideInstance = v end))
 
     ------------------------------------------------------------- Following
     Check(content, L("When I am a ghost, point the arrow at my corpse (other arrows hide)"), 16,
@@ -1424,7 +1453,7 @@ local function BuildControls(parent)
     Radio(content, L("Compass skin (Usual is the classic or pill look):"), "compassSkin", skins,
         function() return DB().compassSkin or "usual" end, function(v) DB().compassSkin = v ~= "usual" and v or nil end)
     Check(content, L("Also show the big arrow (deprecated: the compass replaces it)"), 16,
-        function() return DB().waypointArrowOff == false end, function(v) DB().waypointArrowOff = not v end)
+        function() return DB().waypointArrowOff == false end, function(v) DB().waypointArrowOff = not v; Refresh() end)
     end
     Check(content, L("In duo mode, show my partner on the compass (even when the arrows are off)"), 16,
         function() return DB().duoCompass ~= false end, function(v) DB().duoCompass = v end)

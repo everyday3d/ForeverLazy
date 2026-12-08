@@ -1,7 +1,8 @@
--- My mount trinket (Carrot on a Stick unless I choose another): worn while I am mounted, and my own trinket back when I
--- get off. On unless unticked (autoCarrot = false); the choice is mountTrinket. Shared with ForeverLazy Compass; with both
--- installed, Forever Lazy does it and the compass leaves it alone. The game does not let trinkets be changed in combat, so
--- then it waits until the fight is over.
+-- My riding set: worn while I am mounted, and my own things back when I get off. The trinket slots hold my mount trinket
+-- (Carrot on a Stick unless I choose another; mountTrinket). Every other slot wears whatever of mine adds mount speed (an item
+-- or an enchant on it), or the item I choose for it (rideSet). On unless unticked (autoCarrot = false).
+-- Shared with ForeverLazy Compass and LazyRider: Forever Lazy does it when installed, then LazyRider, then the compass.
+-- The game does not let gear be changed in combat, so then it waits until the fight is over.
 local ADDON, ns = ...
 local addon = ns.addon
 
@@ -43,8 +44,11 @@ end
 local function OtherDoesIt()
     if ADDON == "ForeverLazy" then return false end
     local loaded = (C_AddOns and C_AddOns.IsAddOnLoaded) or IsAddOnLoaded
-    return loaded ~= nil and loaded("ForeverLazy") and true or false
+    if not loaded then return false end
+    if loaded("ForeverLazy") then return true end
+    return ADDON ~= "LazyRider" and loaded("LazyRider") and true or false
 end
+addon.RideElsewhere = OtherDoesIt
 
 -- may gear be changed at this moment?
 local function CanChange()
@@ -74,13 +78,75 @@ local function IsTrinket(id)
     return where == "INVTYPE_TRINKET"
 end
 
+-- What a trinket really does, read from its own tooltip: a mount trinket says "mount speed" or "mounted speed", and some only
+-- work in some places ("Increases mount speed by 7% in Desert areas"). Items the game has not told me about yet are asked
+-- again next time; the two I know are filled in so they work even before their tooltip is loaded.
+local KNOWN = { [11122] = { mount = true }, [274648] = { mount = true, area = "desert areas" } }
+-- The game's own area numbers for the desert places the Desert Rose works in; the game gives their names, which are matched
+-- against where I stand (the same numbers RidingGear uses). The desert biome per the WoW Forever biomes guide is the fallback
+local DESERT_AREAS = { 3, 4, 14, 17, 400, 405, 440, 1176, 1337, 1377, 1637, 3428, 3429, 3478, 16017, 16076, 16115 }
+local DESERT_NAMES = { "tanaris", "silithus", "thousand needles", "durotar", "the barrens", "desolace", "uldaman", "zul'farrak", "ruins of ahn'qiraj" }
+local desertSet
+local function Deserts()
+    if desertSet then return desertSet end
+    local set, n = {}, 0
+    if C_Map and C_Map.GetAreaInfo then
+        for _, id in ipairs(DESERT_AREAS) do
+            local ok, name = pcall(C_Map.GetAreaInfo, id)
+            if ok and type(name) == "string" and name ~= "" then set[name:lower()] = true; n = n + 1 end
+        end
+    end
+    if n == 0 then for _, name in ipairs(DESERT_NAMES) do set[name] = true end end
+    if n > 0 then desertSet = set end
+    return set
+end
+local seen = {}
+local function Plain(text)
+    return (tostring(text):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""))
+end
+local function Info(id)
+    if seen[id] then return seen[id] end
+    local lines = C_TooltipInfo and C_TooltipInfo.GetItemByID and C_TooltipInfo.GetItemByID(id)
+    lines = lines and lines.lines
+    if not lines or #lines == 0 then return KNOWN[id] end        -- not loaded yet: ask again later
+    local info = { mount = false }
+    for _, line in ipairs(lines) do
+        local text = line.leftText
+        if type(text) == "string" and not (issecretvalue and issecretvalue(text)) then
+            local low = Plain(text):lower()
+            if low:find("mount") and low:find("speed") then
+                info.mount = true
+                info.area = low:match("speed by [%d%.]+%%%s+in%s+(.-)%.?%s*$")
+            end
+        end
+    end
+    if KNOWN[id] then info = KNOWN[id] end
+    seen[id] = info
+    return info
+end
+local function IsMountTrinket(id) local i = Info(id); return i ~= nil and i.mount == true end
+
+-- may it be worn right here? Some things only work in certain places
+local function AreaOk(area)
+    if not area then return true end
+    local zone = ((GetRealZoneText and GetRealZoneText()) or (GetZoneText and GetZoneText()) or ""):lower()
+    local sub = ((GetSubZoneText and GetSubZoneText()) or ""):lower()
+    if area:find("desert") then
+        local set = Deserts()
+        local here = ((GetZoneText and GetZoneText()) or ""):lower()
+        return (zone ~= "" and set[zone]) or (here ~= "" and set[here]) or (sub ~= "" and set[sub]) or false
+    end
+    return (zone ~= "" and area:find(zone, 1, true) ~= nil) or (sub ~= "" and area:find(sub, 1, true) ~= nil)
+end
+local function Usable(id) local i = Info(id); return AreaOk(i and i.area) end
 -- the trinkets I wear or carry, by name; the carrot is always offered, so I can go back to it
 function addon.MountTrinkets()
-    local seen, list = {}, {}
+    local got, list = {}, {}
     local function Add(id)
-        if id and not seen[id] and (id == CARROT or IsTrinket(id)) then
-            seen[id] = true
-            list[#list + 1] = { id = id, name = Name(id) }
+        if id and not got[id] and (id == CARROT or (IsTrinket(id) and IsMountTrinket(id))) then
+            got[id] = true
+            local i = Info(id)
+            list[#list + 1] = { id = id, name = Name(id), area = i and i.area }
         end
     end
     Add(CARROT)
@@ -106,7 +172,7 @@ function addon.MountTrinketMenu(after)
     local db = addon.GetDB()
     local items = {}
     for _, t in ipairs(addon.MountTrinkets()) do
-        items[#items + 1] = { text = t.name .. (t.id == Wanted(db) and "  |cff6bd16b(chosen)|r" or ""), fn = function()
+        items[#items + 1] = { text = t.name .. (t.area and ("  |cffb0b0b0(only in " .. t.area .. ")|r") or "") .. (t.id == Wanted(db) and "  |cff6bd16b(chosen)|r" or ""), fn = function()
             db.mountTrinket = t.id ~= CARROT and t.id or nil
             handled[1], handled[2] = false, false
             if after then after() end
@@ -129,7 +195,7 @@ function addon.MountTrinketMenuTwo(after)
         if after then after() end
     end } }
     for _, t in ipairs(addon.MountTrinkets()) do
-        items[#items + 1] = { text = t.name .. (t.id == tonumber(db.mountTrinket2) and "  |cff6bd16b(chosen)|r" or ""), fn = function()
+        items[#items + 1] = { text = t.name .. (t.area and ("  |cffb0b0b0(only in " .. t.area .. ")|r") or "") .. (t.id == tonumber(db.mountTrinket2) and "  |cff6bd16b(chosen)|r" or ""), fn = function()
             db.mountTrinket2 = t.id
             handled[2] = false
             if after then after() end
@@ -172,20 +238,341 @@ local function Step(db, i, store, slot, want, need, riding, on)
     return true
 end
 
-function addon.CarrotStep()
-    local db = addon.GetDB and addon.GetDB()
-    if not db or OtherDoesIt() then return end
-    local riding = IsMounted and IsMounted() and not (UnitOnTaxi and UnitOnTaxi("player")) and true or false
+local function TrinketStep(db, riding)
     if not riding then handled[1], handled[2], tried[1], tried[2] = false, false, 0, 0 end
     local on = db.autoCarrot ~= false
     local want = Wanted(db)
     -- one change at a time: the game holds an item while it moves
     -- with two on, the first mount trinket goes in the first slot and the second one (Desert Rose and the like) in the second slot
     local two = db.mountTrinketTwo == true
-    if Step(db, 1, "carrotWas", two and SLOT_A or SLOT, want, 1, riding, on) then return end
+    if Step(db, 1, "carrotWas", two and SLOT_A or SLOT, want, 1, riding, on and Usable(want)) then return end
     local want2 = WantedTwo(db)
-    Step(db, 2, "carrotWas2", SLOT, want2, want2 == want and 2 or 1, riding, on and two)
+    Step(db, 2, "carrotWas2", SLOT, want2, want2 == want and 2 or 1, riding, on and two and Usable(want2))
 end
+
+--------------------------------------------------------------------------------
+-- The rest of the riding set: head to feet, rings and weapons
+--------------------------------------------------------------------------------
+local ROWS = {
+    { 1, "Head" }, { 2, "Neck" }, { 3, "Shoulders" }, { 15, "Back" }, { 5, "Chest" }, { 9, "Wrists" }, { 10, "Hands" },
+    { 6, "Waist" }, { 7, "Legs" }, { 8, "Feet" }, { 11, "Ring" }, { 12, "Ring 2" }, { 13, "Trinket" }, { 14, "Trinket 2" },
+    { 16, "Main hand" }, { 17, "Off hand" }, { 18, "Ranged" },
+}
+local FITS = {
+    INVTYPE_HEAD = { 1 }, INVTYPE_NECK = { 2 }, INVTYPE_SHOULDER = { 3 }, INVTYPE_CLOAK = { 15 }, INVTYPE_CHEST = { 5 },
+    INVTYPE_ROBE = { 5 }, INVTYPE_WRIST = { 9 }, INVTYPE_HAND = { 10 }, INVTYPE_WAIST = { 6 }, INVTYPE_LEGS = { 7 },
+    INVTYPE_FEET = { 8 }, INVTYPE_FINGER = { 11, 12 }, INVTYPE_TRINKET = { 13, 14 }, INVTYPE_WEAPON = { 16, 17 },
+    INVTYPE_2HWEAPON = { 16 }, INVTYPE_WEAPONMAINHAND = { 16 }, INVTYPE_WEAPONOFFHAND = { 17 }, INVTYPE_SHIELD = { 17 },
+    INVTYPE_HOLDABLE = { 17 }, INVTYPE_RANGED = { 18 }, INVTYPE_RANGEDRIGHT = { 18 }, INVTYPE_THROWN = { 18 }, INVTYPE_RELIC = { 18 },
+}
+local function Where(id)
+    local f = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant
+    if not f then return nil end
+    local _, _, _, where = f(id)
+    return where
+end
+local function Fits(id, slot)
+    for _, s in ipairs(FITS[Where(id) or ""] or {}) do if s == slot then return true end end
+    return false
+end
+-- an item is known by its number, its enchant and its random suffix: boots with spurs are not the same as boots without
+local function ItemKey(link)
+    local payload = type(link) == "string" and link:match("item:([%-%d:]*)")
+    if not payload then return false end
+    local parts = {}
+    for part in (payload .. ":"):gmatch("([^:]*):") do parts[#parts + 1] = part ~= "0" and part or "" end
+    if (parts[1] or "") == "" then return false end
+    return parts[1] .. ":" .. (parts[2] or "") .. ":" .. (parts[7] or ""), tonumber(parts[1])
+end
+local function WornLink(slot) return GetInventoryItemLink and GetInventoryItemLink("player", slot) or nil end
+
+-- does this very item (with its enchant) help me ride, and by how much?
+local rides = {}
+local function Ride(key, link)
+    if rides[key] then return rides[key] end
+    local data = C_TooltipInfo and C_TooltipInfo.GetHyperlink and C_TooltipInfo.GetHyperlink(link)
+    local lines = data and data.lines
+    if not lines or #lines == 0 then return nil end          -- not loaded yet
+    local r = { speed = 0 }
+    for _, line in ipairs(lines) do
+        local text = line.leftText
+        if type(text) == "string" and not (issecretvalue and issecretvalue(text)) then
+            local low = Plain(text):lower()
+            if low:find("binds when equipped") then r.boe = true end
+            if not low:find("^requires") then
+                local mount = low:find("mount") and low:find("speed")
+                if mount or low:find("mithril spurs") or low:find("riding skill") or low:find("^riding %+") then
+                    r.speed = r.speed + (tonumber(low:match("(%d+)%%") or "") or 2)
+                    if mount then r.area = r.area or low:match("speed by [%d%.]+%%%s+in%s+(.-)%.?%s*$") end
+                end
+            end
+        end
+    end
+    rides[key] = r
+    return r
+end
+
+-- everything wearable in my bags
+local function Carried()
+    local list = {}
+    if not C_Container then return list end
+    for bag = 0, 4 do
+        for s = 1, C_Container.GetContainerNumSlots(bag) or 0 do
+            local info = C_Container.GetContainerItemInfo(bag, s)
+            local link = info and info.hyperlink
+            local key, id = ItemKey(link)
+            if key and FITS[Where(id) or ""] then
+                list[#list + 1] = { bag = bag, s = s, key = key, id = id, link = link, bound = info.isBound, locked = info.isLocked }
+            end
+        end
+    end
+    return list
+end
+
+local function Choices(db, make)
+    local me = Mine()
+    if make then db.rideSet = db.rideSet or {}; db.rideSet[me] = db.rideSet[me] or {} end
+    return db.rideSet and db.rideSet[me] or {}
+end
+
+-- the item this slot should have on now: its key, and where it is in the list (nil when it is already on). Nothing = my own
+local function Target(db, slot, carried)
+    local pick = Choices(db)[slot]
+    if pick == false then return nil end
+    local link = WornLink(slot)
+    local wornKey = ItemKey(link)
+    if pick then
+        if wornKey == pick.key then
+            local r = Ride(pick.key, link)
+            if r and not AreaOk(r.area) then return nil end
+            return pick.key
+        end
+        for i, c in ipairs(carried) do
+            if c.key == pick.key and not c.locked then
+                local r = Ride(c.key, c.link)
+                if r and not AreaOk(r.area) then return nil end
+                return c.key, i
+            end
+        end
+        return nil
+    end
+    if slot >= 16 then return nil end          -- weapons only change when I choose one
+    local best, bestAt, speed = nil, nil, 0
+    if wornKey then
+        local r = Ride(wornKey, link)
+        if r and r.speed > 0 and AreaOk(r.area) then best, speed = wornKey, r.speed end
+    end
+    for i, c in ipairs(carried) do
+        if not c.locked and Fits(c.id, slot) then
+            local r = Ride(c.key, c.link)
+            -- never put on something that would ask to bind
+            if r and r.speed > speed and AreaOk(r.area) and (c.bound or not r.boe) then best, bestAt, speed = c.key, i, r.speed end
+        end
+    end
+    return best, bestAt
+end
+
+-- the bag item and the worn item change places
+local function FromBag(c, slot)
+    C_Container.PickupContainerItem(c.bag, c.s)
+    PickupInventoryItem(slot)
+    if CursorHasItem and CursorHasItem() then C_Container.PickupContainerItem(c.bag, c.s) end
+end
+
+local done, goes = {}, {}          -- worn once this ride (taken off by hand, it stays off), and attempts this ride
+
+local function SetStep(db, riding)
+    local me, on = Mine(), db.autoCarrot ~= false
+    if not riding then done, goes = {}, {} end
+    local list
+    local function Bags() list = list or Carried(); return list end
+    for _, row in ipairs(ROWS) do
+        local slot = row[1]
+        if slot ~= 13 and slot ~= 14 then
+            local key, at
+            if on and riding then key, at = Target(db, slot, Bags()) end
+            local was = db.rideWas and db.rideWas[me] and db.rideWas[me][slot]
+            if not key then
+                -- put my own back (an off hand a two-hander pushed out waits until I get off)
+                if was and not (was.side and on and riding) then
+                    if ItemKey(WornLink(slot)) ~= was.put then
+                        db.rideWas[me][slot] = nil          -- back to normal, or I changed it myself
+                    elseif CanChange() then
+                        done[slot] = nil
+                        if was.had then
+                            local found
+                            for _, c in ipairs(Bags()) do
+                                if c.key == was.had then
+                                    found = true
+                                    if not c.locked then FromBag(c, slot); list = nil end
+                                    break
+                                end
+                            end
+                            if not found then db.rideWas[me][slot] = nil end          -- it is gone: leave things be
+                        else
+                            TakeOff(slot); list = nil
+                        end
+                    end
+                end
+            elseif not at then
+                done[slot] = key
+            elseif done[slot] ~= key and (goes[slot] or 0) < 4 and CanChange() then
+                goes[slot] = (goes[slot] or 0) + 1
+                db.rideWas = db.rideWas or {}; db.rideWas[me] = db.rideWas[me] or {}
+                local mine = db.rideWas[me]
+                if mine[slot] then mine[slot].put = key
+                else mine[slot] = { put = key, had = ItemKey(WornLink(slot)) } end
+                local c = Bags()[at]
+                if slot == 16 and Where(c.id) == "INVTYPE_2HWEAPON" and WornLink(17) then
+                    mine[17] = { put = false, had = ItemKey(WornLink(17)), side = true }
+                end
+                FromBag(c, slot)
+                list = nil
+            end
+        end
+    end
+end
+
+function addon.CarrotStep()
+    local db = addon.GetDB and addon.GetDB()
+    if not db or OtherDoesIt() then return end
+    local riding = IsMounted and IsMounted() and not (UnitOnTaxi and UnitOnTaxi("player")) and true or false
+    TrinketStep(db, riding)
+    SetStep(db, riding)
+end
+
+--------------------------------------------------------------------------------
+-- The riding set window: one line for each slot. Drop an item on a line to choose it; right-click to change back.
+--------------------------------------------------------------------------------
+local function LinkName(link) return type(link) == "string" and link:match("%[(.-)%]") or nil end
+
+function addon.RideDescribe(slot, carried)
+    local db = addon.GetDB()
+    if slot == 13 or slot == 14 then
+        local two = db.mountTrinketTwo == true
+        if slot == 13 and not two then return nil, "left alone" end
+        local id = (two and slot == 14) and WantedTwo(db) or Wanted(db)
+        return id, Name(id)
+    end
+    local pick = Choices(db)[slot]
+    if pick == false then return nil, "left alone" end
+    if pick then return pick.id, (LinkName(pick.link) or Name(pick.id)) .. "  |cff6bd16b(your pick)|r" end
+    if slot >= 16 then return nil, "-" end
+    carried = carried or Carried()
+    local key, at = Target(db, slot, carried)
+    if not key then return nil, "-" end
+    local link = at and carried[at].link or WornLink(slot)
+    local _, id = ItemKey(link)
+    return id, (LinkName(link) or Name(id)) .. "  |cffb0b0b0(found)|r"
+end
+
+local function Again(slot) handled[1], handled[2], done[slot], goes[slot] = false, false, nil, nil end
+
+-- an item dropped on a line becomes that slot's riding item
+function addon.RideChoose(slot, id, link)
+    local db = addon.GetDB()
+    if not (db and id and Fits(id, slot)) then return false end
+    if slot == 14 then
+        if db.mountTrinketTwo == true then db.mountTrinket2 = id else db.mountTrinket = id ~= CARROT and id or nil end
+    elseif slot == 13 then
+        if db.mountTrinketTwo ~= true then db.mountTrinket2 = Wanted(db); db.mountTrinketTwo = true end
+        db.mountTrinket = id ~= CARROT and id or nil
+    else
+        local key = ItemKey(link)
+        if not key then return false end
+        Choices(db, true)[slot] = { key = key, id = id, link = link }
+    end
+    Again(slot)
+    return true
+end
+
+-- right-click: my pick goes back to "found"; a found line is left alone, and back again
+function addon.RideClear(slot)
+    local db = addon.GetDB()
+    if not db then return end
+    if slot == 13 then
+        if db.mountTrinketTwo == true then db.mountTrinket, db.mountTrinket2, db.mountTrinketTwo = db.mountTrinket2 or db.mountTrinket, nil, nil end
+    elseif slot == 14 then
+        if db.mountTrinketTwo == true then db.mountTrinket2 = nil else db.mountTrinket = nil end
+    else
+        local c = Choices(db, true)
+        if c[slot] == nil then c[slot] = false else c[slot] = nil end
+    end
+    Again(slot)
+end
+
+local window
+local function Redraw()
+    if not (window and window:IsShown()) then return end
+    local db = addon.GetDB()
+    local carried = Carried()
+    for _, line in ipairs(window.lines) do
+        local id, words = addon.RideDescribe(line.slot, carried)
+        local icon = id and ((C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(id)) or (GetItemIcon and GetItemIcon(id)))
+        line.icon:SetTexture(icon or "Interface\\PaperDoll\\UI-Backpack-EmptySlot")
+        line.text:SetText(words)
+    end
+    window.on:SetChecked(db.autoCarrot ~= false)
+end
+
+function addon.RideWindow()
+    if not window then
+        local f = CreateFrame("Frame", ADDON .. "RideSet", UIParent, "BackdropTemplate")
+        f:SetSize(340, 62 + #ROWS * 22 + 34)
+        f:SetPoint("CENTER")
+        f:SetFrameStrata("DIALOG")
+        f:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 14,
+                        insets = { left = 3, right = 3, top = 3, bottom = 3 } })
+        f:SetBackdropColor(0.04, 0.04, 0.06, 0.95)
+        f:SetMovable(true); f:EnableMouse(true); f:SetClampedToScreen(true)
+        f:RegisterForDrag("LeftButton")
+        f:SetScript("OnDragStart", f.StartMoving)
+        f:SetScript("OnDragStop", f.StopMovingOrSizing)
+        local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+        title:SetPoint("TOPLEFT", 12, -10); title:SetText("Riding set")
+        local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
+        close:SetPoint("TOPRIGHT", 2, 2)
+        local on = CreateFrame("CheckButton", nil, f, "UICheckButtonTemplate")
+        on:SetSize(24, 24); on:SetPoint("TOPLEFT", 8, -30)
+        on:SetScript("OnClick", function(self) addon.GetDB().autoCarrot = self:GetChecked() and true or false; Redraw() end)
+        local words = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        words:SetPoint("LEFT", on, "RIGHT", 2, 0); words:SetText("Change into my riding set when I mount")
+        f.on, f.lines = on, {}
+        for i, row in ipairs(ROWS) do
+            local line = CreateFrame("Button", nil, f)
+            line:SetSize(320, 21); line:SetPoint("TOPLEFT", 10, -58 - (i - 1) * 22)
+            line:RegisterForClicks("AnyUp")
+            line.slot = row[1]
+            line:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
+            local label = line:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+            label:SetPoint("LEFT", 0, 0); label:SetText(row[2])
+            line.icon = line:CreateTexture(nil, "ARTWORK")
+            line.icon:SetSize(19, 19); line.icon:SetPoint("LEFT", 68, 0)
+            line.text = line:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+            line.text:SetPoint("LEFT", 92, 0); line.text:SetWidth(228); line.text:SetJustifyH("LEFT"); line.text:SetWordWrap(false)
+            local function Drop()
+                local kind, id, link = GetCursorInfo()
+                if kind ~= "item" then return false end
+                if addon.RideChoose(line.slot, id, link) then ClearCursor() end
+                Redraw()
+                return true
+            end
+            line:SetScript("OnReceiveDrag", Drop)
+            line:SetScript("OnClick", function(_, button)
+                if Drop() then return end
+                if button == "RightButton" then addon.RideClear(line.slot); Redraw() end
+            end)
+            f.lines[i] = line
+        end
+        local help = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+        help:SetPoint("BOTTOM", 0, 8); help:SetWidth(320)
+        help:SetText("Drop an item on a line to choose it. Right-click changes it back, or leaves that slot alone.")
+        window = f
+        f:Hide()
+    end
+    if window:IsShown() then window:Hide() else window:Show(); Redraw() end
+end
+
 local frame = CreateFrame("Frame")
 local acc = 0
 frame:SetScript("OnUpdate", function(_, dt)

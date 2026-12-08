@@ -34,6 +34,10 @@ local running = false
 local tabs = {}             -- key -> button, with .log, .unread
 local current = "all"
 local kindOf                -- chat type id -> tab key
+local Log                   -- makes a message list (below)
+local ToPerson, PaintPeople -- the tabs for each person under Whispers (below)
+local people = {}           -- key -> { name, log, unread, last, open }
+local who                   -- the person whose conversation is shown, or nil for all of them
 
 local function Secret(v) return issecretvalue and issecretvalue(v) end
 
@@ -141,6 +145,49 @@ local function Stamped(text)
     return ok and line or text
 end
 
+--------------------------------------------------------------------------------
+-- Kept after a reload or a logout: the last lines, for each character
+--------------------------------------------------------------------------------
+local HISTORY = 200
+
+local function Mine() return ((UnitName and UnitName("player")) or "?") .. "-" .. ((GetRealmName and GetRealmName()) or "") end
+
+local function Number(v) return type(v) == "number" and not Secret(v) end
+
+local function Keep(text, r, g, b, kind)
+    local db = DB()
+    if db.chatKeep == false then return end
+    -- hidden lines cannot be saved, and Battle.net names ("|K...") mean nothing after a relog
+    if Secret(text) or type(text) ~= "string" or text:find("|K", 1, true) then return end
+    -- ("chatKept", not "chatHistory": that name is the Long chat history tick box)
+    if type(db.chatKept) ~= "table" then db.chatKept = {} end
+    local list = db.chatKept[Mine()] or {}
+    db.chatKept[Mine()] = list
+    list[#list + 1] = { text, Number(r) and r or 1, Number(g) and g or 1, Number(b) and b or 1, kind }
+    while #list > HISTORY do table.remove(list, 1) end
+end
+
+local function BringBack()
+    local db = DB()
+    local list = db.chatKeep ~= false and type(db.chatKept) == "table" and db.chatKept[Mine()]
+    if not list or #list == 0 then return end
+    for _, line in ipairs(list) do
+        tabs.all.log:AddMessage(line[1], line[2], line[3], line[4])
+        local tab = line[5] and tabs[line[5]]
+        if tab then tab.log:AddMessage(line[1], line[2], line[3], line[4]) end
+        if line[5] == "whisper" then ToPerson(line[1], line[2], line[3], line[4], nil, true) end
+    end
+    tabs.all.log:AddMessage("|cff9a9a9a" .. L("--- earlier ---") .. "|r")
+end
+
+--------------------------------------------------------------------------------
+-- Fading when quiet
+--------------------------------------------------------------------------------
+local QUIET, DIM = 15, 0.2
+local quiet, shade = 0, 1
+
+local function Wake() quiet = 0 end
+
 local function TabText(tab)
     local name = L(tab.name)
     if tab.unread > 0 then name = name .. " |cffff7a6e" .. (tab.unread > 99 and "99+" or tab.unread) .. "|r" end
@@ -152,9 +199,11 @@ local function Receive(text, r, g, b, id, old)
     if not old then text = Stamped(text) end
     local kind = addon.ChatKind(id) or addon.ChatKindByColour(r, g, b)
     tabs.all.log:AddMessage(text, r, g, b)
+    if not old then Wake(); Keep(text, r, g, b, kind) end
     local tab = kind and tabs[kind]
     if not tab then return end
     tab.log:AddMessage(text, r, g, b)
+    if kind == "whisper" then ToPerson(text, r, g, b, id, old) end
     -- what I cannot see right now is counted: whispers always, the rest only while neither it nor General is open
     if not old and current ~= kind and kind ~= "loot" and (kind == "whisper" or current ~= "all") then
         tab.unread = tab.unread + 1
@@ -174,16 +223,268 @@ local function Paint()
         tab.log:SetShown(on)
         TabText(tab)
     end
+    PaintPeople()
 end
 
 function addon.ChatPick(key)
     if not (running and tabs[key]) then return end
+    if key == "whisper" and current == "whisper" then who = nil end
     current = key
     tabs[key].unread = 0
+    tabs[key].flash = nil
+    Wake()
     tabs[key].log:ScrollToBottom()
     Paint()
 end
 function addon.ChatCurrent() return current end
+
+--------------------------------------------------------------------------------
+-- A tab for each person under Whispers. Who a line belongs to is read from the name link the game puts in it.
+--------------------------------------------------------------------------------
+local PEOPLE, PILL = 20, 84
+local pills = {}
+local logs = #TABS          -- logs made so far, for their names
+
+local function WhoIs(text)
+    if Secret(text) or type(text) ~= "string" then return nil end
+    local bn, id = text:match("|HBNplayer:(.-):(%d+)")
+    if bn then return "bn:" .. id, bn, true end
+    local name = text:match("|Hplayer:([^:|]+)")
+    if name then return name, name:match("^[^%-]+") or name, false end
+end
+
+local function Outgoing(id)
+    if type(id) == "nil" or Secret(id) then return false end
+    local info = _G.ChatTypeInfo or {}
+    return (info.WHISPER_INFORM and info.WHISPER_INFORM.id == id) or (info.BN_WHISPER_INFORM and info.BN_WHISPER_INFORM.id == id) or false
+end
+
+local order = 0
+ToPerson = function(text, r, g, b, id, old)
+    local key, name, bnet = WhoIs(text)
+    if not key then return end
+    local p = people[key]
+    if not p then
+        -- room for twenty: the one quiet longest makes way, and its list is used again
+        local count, oldest = 0, nil
+        for k, q in pairs(people) do
+            count = count + 1
+            if not oldest or q.last < people[oldest].last then oldest = k end
+        end
+        local log
+        if count >= PEOPLE and oldest then
+            log = people[oldest].log
+            if log.Clear then log:Clear() end
+            if who == oldest then who = nil end
+            people[oldest] = nil
+        else
+            logs = logs + 1
+            log = Log(logs)
+            log:Hide()
+        end
+        order = order + 1
+        p = { key = key, log = log, unread = 0, born = order }
+        people[key] = p
+        local size = DB().chatTextSize or 13
+        if log.GetFont then
+            local path, _, flags = log:GetFont()
+            if path then log:SetFont(path, size, flags) end
+        end
+    end
+    order = order + 1
+    p.name, p.bnet, p.last, p.open = name, bnet, order, true
+    p.log:AddMessage(text, r, g, b)
+    if not old and not Outgoing(id) and not (current == "whisper" and who == key) then p.unread = p.unread + 1 end
+    if running and current == "whisper" then PaintPeople() end
+end
+
+-- type to them, as clicking their name in the chat does
+local function Reply(p)
+    local send
+    if p.bnet then
+        send = (ChatFrameUtil and ChatFrameUtil.SendBNetTell) or ChatFrame_SendBNetTell
+    else
+        send = (ChatFrameUtil and ChatFrameUtil.SendTell) or ChatFrame_SendTell
+    end
+    if not send then return end
+    local target = p.bnet and p.name or p.key
+    if securecallfunction then securecallfunction(send, target) else send(target) end
+end
+
+local function PillClick(self, button)
+    local key = self.who
+    if button == "RightButton" then
+        if key and people[key] then
+            people[key].open = false
+            if who == key then who = nil end
+            Paint()
+        end
+        return
+    end
+    if key and who == key then Reply(people[key]); return end     -- a second click on a name answers them
+    who = key
+    if key and people[key] then people[key].unread = 0 end
+    Paint()
+    local log = key and people[key].log or tabs.whisper.log
+    log:ScrollToBottom()
+    Wake()
+end
+
+local function Pill(i)
+    local pill = pills[i]
+    if pill then return pill end
+    pill = CreateFrame("Button", "ForeverLazyChatWho" .. i, box)
+    pill:SetSize(PILL - 4, 22)
+    pill:SetPoint("TOPLEFT", box, "TOPLEFT", 12 + (i - 1) * PILL, -8)
+    pill:SetFrameLevel(8)
+    pill.plate = Plate(pill, 11)
+    pill.label = pill:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    pill.label:SetPoint("CENTER")
+    pill:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    pill:SetScript("OnClick", PillClick)
+    pills[i] = pill
+    return pill
+end
+
+-- the newest conversations that fit across the window, kept in the order they started
+local function Showing()
+    local list = {}
+    for _, p in pairs(people) do if p.open then list[#list + 1] = p end end
+    table.sort(list, function(a, b) return a.last > b.last end)
+    local fit = math.max(1, math.floor(((box:GetWidth() or WIDTH) - 40) / PILL) - 1)
+    while #list > fit do table.remove(list) end
+    table.sort(list, function(a, b) return a.born < b.born end)
+    return list
+end
+
+local function ColourPill(pill, on, hot)
+    Colour(pill.plate.rim, hot and { 1, 0.85, 0.3 } or on and { 0.84, 0.9, 1 } or { 0.44, 0.56, 0.82 })
+    Colour(pill.plate.fill, hot and { 0.72, 0.52, 0.1 } or on and { 0.28, 0.47, 0.84 } or { 0.11, 0.15, 0.34 }, 0.96)
+end
+
+PaintPeople = function()
+    if not box then return end
+    local list = (current == "whisper") and Showing() or {}
+    local row = #list > 0
+    if who and not people[who] then who = nil end
+    local chosen = current == "whisper" and who and people[who] or nil
+    for _, p in pairs(people) do p.log:SetShown(p == chosen) end
+    local whisper = tabs.whisper.log
+    whisper:SetShown(current == "whisper" and not chosen)
+    local top = row and -36 or -12
+    whisper:SetPoint("TOPLEFT", box, "TOPLEFT", 14, top)
+    if chosen then chosen.log:SetPoint("TOPLEFT", box, "TOPLEFT", 14, -36) end
+    local used = 0
+    if row then
+        used = 1
+        local all = Pill(1)
+        all.who = nil
+        all.label:SetText(L("All"))
+        ColourPill(all, not chosen, false)
+        all:Show()
+        for _, p in ipairs(list) do
+            used = used + 1
+            local pill = Pill(used)
+            pill.who = p.key
+            local name = p.name
+            if p.unread > 0 then name = name .. " |cffff7a6e" .. p.unread .. "|r" end
+            pill.label:SetText(name)
+            ColourPill(pill, chosen == p, p.unread > 0)
+            pill:Show()
+        end
+    end
+    for i = used + 1, #pills do pills[i]:Hide() end
+end
+
+--------------------------------------------------------------------------------
+-- Alerts: a sound and a flashing tab for a whisper, or when someone says my name
+--------------------------------------------------------------------------------
+local HEARD = {
+    CHAT_MSG_WHISPER = "whisper", CHAT_MSG_BN_WHISPER = "whisper",
+    CHAT_MSG_SAY = "all", CHAT_MSG_YELL = "all", CHAT_MSG_CHANNEL = "all",
+    CHAT_MSG_GUILD = "guild", CHAT_MSG_OFFICER = "guild",
+    CHAT_MSG_PARTY = "party", CHAT_MSG_PARTY_LEADER = "party", CHAT_MSG_RAID = "party", CHAT_MSG_RAID_LEADER = "party",
+    CHAT_MSG_INSTANCE_CHAT = "party", CHAT_MSG_INSTANCE_CHAT_LEADER = "party",
+}
+
+-- is the word there on its own (not inside a longer one)?
+local function Said(text, word)
+    local from = 1
+    while true do
+        local a, b = text:find(word, from, true)
+        if not a then return false end
+        if not text:sub(a - 1, a - 1):match("^%a") and not text:sub(b + 1, b + 1):match("^%a") then return true end
+        from = b + 1
+    end
+end
+
+local function NamesMe(msg, sender)
+    if Secret(msg) or Secret(sender) or type(msg) ~= "string" then return false end
+    local me = UnitName and UnitName("player")
+    if type(me) ~= "string" or me == "" then return false end
+    me = me:lower()
+    if type(sender) == "string" and (sender:lower() == me or sender:lower():find(me .. "-", 1, true) == 1) then return false end
+    local text = msg:lower()
+    local first = me:match("^%S+")
+    return Said(text, me) or (first ~= me and #first >= 3 and Said(text, first))
+end
+
+local sounded = -10
+function addon.ChatHeard(event, msg, sender)
+    local key = HEARD[event]
+    if not (running and key) or DB().chatAlerts == false then return end
+    if key ~= "whisper" and not NamesMe(msg, sender) then return end
+    Wake()
+    local tab = tabs[key]
+    tab.flash = current == key and 3 or true        -- a tab I am not looking at flashes until I open it
+    local now = GetTime and GetTime() or 0
+    if PlaySound and now - sounded > 2 then
+        sounded = now
+        pcall(PlaySound, (SOUNDKIT and SOUNDKIT.TELL_MESSAGE) or 3081, "Master")
+    end
+end
+
+local blink = 0
+local function Over()
+    if box.IsMouseOver and box:IsMouseOver() then return true end
+    for _, tab in pairs(tabs) do if tab.IsMouseOver and tab:IsMouseOver() then return true end end
+    return false
+end
+
+local function Tick(_, elapsed)
+    elapsed = elapsed or 0
+    blink = blink + elapsed
+    local lit = blink % 0.8 < 0.4
+    local flashing, ended = false, false
+    for _, tab in pairs(tabs) do
+        if tab.flash then
+            if type(tab.flash) == "number" then
+                tab.flash = tab.flash - elapsed
+                if tab.flash <= 0 then tab.flash, ended = nil, true end
+            end
+            if tab.flash then
+                flashing = true
+                Colour(tab.plate.rim, { 1, 0.85, 0.3 })
+                Colour(tab.plate.fill, lit and { 0.72, 0.52, 0.1 } or { 0.11, 0.15, 0.34 }, 0.96)
+            end
+        end
+    end
+    if ended then Paint() end
+    -- a name with something unread blinks
+    for _, pill in ipairs(pills) do
+        local p = pill.who and people[pill.who]
+        if p and p.unread > 0 and pill:IsShown() then ColourPill(pill, false, lit) end
+    end
+    quiet = quiet + elapsed
+    local typing = editBox and editBox.HasFocus and editBox:HasFocus()
+    if typing or flashing or Over() then Wake() end
+    local want = (DB().chatFade ~= false and quiet > QUIET) and DIM or 1
+    if shade ~= want then
+        shade = shade + (want - shade) * math.min(1, elapsed * (want > shade and 14 or 3))
+        if math.abs(shade - want) < 0.02 then shade = want end
+        box:SetAlpha(shade)
+    end
+end
 
 local function Place()
     local db = DB()
@@ -207,6 +508,7 @@ local function Remember()
     db.chatPos = { math.floor(left + 0.5), math.floor(bottom + 0.5) }
     db.chatSize = { math.floor(box:GetWidth() + 0.5), math.floor(box:GetHeight() + 0.5) }
     Place()
+    PaintPeople()      -- a wider window fits more names
 end
 
 local function Grabbable(f)
@@ -215,7 +517,7 @@ local function Grabbable(f)
     f:SetScript("OnDragStop", Remember)
 end
 
-local function Log(index)
+Log = function(index)
     local f = CreateFrame("ScrollingMessageFrame", "ForeverLazyChatLog" .. index, box)
     f:SetPoint("TOPLEFT", box, "TOPLEFT", 14, -12)
     f:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", -14, 48)
@@ -307,6 +609,11 @@ local function Dress()
         local path, _, flags
         if tab.log.GetFont then path, _, flags = tab.log:GetFont() end
         if path then tab.log:SetFont(path, size, flags) end
+    end
+    for _, p in pairs(people) do
+        local path, _, flags
+        if p.log.GetFont then path, _, flags = p.log:GetFont() end
+        if path then p.log:SetFont(path, size, flags) end
     end
     if db.chatLock then box.grip:Hide() else box.grip:Show() end
 end
@@ -427,6 +734,8 @@ local function Start()
     Place()
     Dress()
     Paint()
+    pcall(BringBack)       -- whatever is in the saved lines, the window still has to finish starting
+    box:SetScript("OnUpdate", Tick)
     -- what is already on the screen comes along
     if chat.GetNumMessages then
         for i = 1, chat:GetNumMessages() do
@@ -458,7 +767,9 @@ function addon.ChatRunning() return running end
 
 local events = CreateFrame("Frame")
 events:RegisterEvent("PLAYER_LOGIN")
-events:SetScript("OnEvent", function()
+for event in pairs(HEARD) do pcall(events.RegisterEvent, events, event) end
+events:SetScript("OnEvent", function(_, event, msg, sender)
+    if event ~= "PLAYER_LOGIN" then pcall(addon.ChatHeard, event, msg, sender); return end
     -- a moment later, so the settings are in and the game's chat windows are set out
     if C_Timer and C_Timer.After then C_Timer.After(1, Start) else Start() end
 end)

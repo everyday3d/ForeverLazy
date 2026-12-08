@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.52.13
+
+### New
+- **Riding set for every slot:** your mount-speed gear and enchants go on when you mount, along with your mount trinket. Options, Bags and items, Riding, "Riding set: every slot" shows each slot: drop your own pick on one, or right-click a slot to leave it alone.
+- **Quests by themselves:** two tick boxes in Options, Quests and map: accept quests, and hand in finished ones. Both are off until you tick them, a quest with a choice of rewards is left for you, and holding Shift does it by hand.
+- **LazyChat:** your chat comes back after a reload or logout, whispers and your name make a sound and flash the tab, the window fades when it is quiet, and each person who whispers gets their own tab under Whispers.
+- **Masque:** if you use Masque, it can skin LazyBars.
+
+### Changed
+- **Mount trinkets:** only trinkets that really add mount speed are offered, and ones that work in certain places (The Desert Rose) are only worn there.
+- **LazyBars:** the buttons are now built on the game's own action button.
+- **My plan:** the "Arrow and plan" settings page has this new name, and the arrow settings are greyed out while the arrow is off.
+- **Quest data:** updated from QuestieDB 1.1.11.
+
+### Fixed
+- **Your equipped bags:** the row of bag icons along the bottom of the bag window now shows. Point at one to see the bag and its free slots, drop a new bag on it to swap, or drag it off to take it out.
+- **At the bank:** your bags open with the bank right beside them.
+
+### Known problem
+- **LazyBars errors:** 0.52.12 listed the cooldown and action bar errors as fixed. They can still show up with LazyBars turned on.
+
 ## 0.52.12
 
 ### Changed

@@ -94,6 +94,56 @@ local function CursorItem()
     if kind == "item" then return id end
 end
 
+-- BAGSLOTS BEGIN
+-- The bags I have on: where each one sits on my character (this game keeps that function in C_Container), and putting one on or off.
+local function BagSlotID(bag)
+    if not bag or bag < 1 then return nil end
+    local f = (C_Container and C_Container.ContainerIDToInventoryID) or ContainerIDToInventoryID
+    if not f then return nil end
+    local ok, v = pcall(f, bag)
+    return ok and v or nil
+end
+local function BagFits(bag)
+    local slots = (C_Container and C_Container.GetContainerNumSlots) or GetContainerNumSlots
+    local free = (C_Container and C_Container.GetContainerNumFreeSlots) or GetContainerNumFreeSlots
+    local ok, n = pcall(slots or error, bag)
+    local ok2, f = pcall(free or error, bag)
+    return ok and tonumber(n) or 0, ok2 and tonumber(f) or 0
+end
+-- what I am holding goes into this bag slot: a new bag is put on (swapping the old one out), anything else goes inside
+local function BagTake(bag)
+    if not CursorItem() then return false end
+    if bag == 0 then
+        if PutItemInBackpack then PutItemInBackpack() end
+    else
+        local inv = BagSlotID(bag)
+        if inv and PutItemInBag then PutItemInBag(inv) end
+    end
+    return true
+end
+local function BagLift(bag)
+    local inv = BagSlotID(bag)
+    if inv and PickupBagFromSlot and not CursorItem() then PickupBagFromSlot(inv) end
+end
+local function BagTip(self)
+    GameTooltip:SetOwner(self, "ANCHOR_TOP")
+    local inv = BagSlotID(self.bag)
+    local worn = inv and GetInventoryItemTexture and GetInventoryItemTexture("player", inv)
+    if worn then GameTooltip:SetInventoryItem("player", inv)
+    else GameTooltip:SetText(self.bag == 0 and L("Backpack") or L("Empty bag slot")) end
+    if self.bag == 0 or worn then
+        local n, free = BagFits(self.bag)
+        GameTooltip:AddLine(string.format(L("%d of %d slots free"), free, n), 1, 0.82, 0)
+        GameTooltip:AddLine(L("Click to show or hide what is in it"), 1, 1, 1)
+    end
+    if self.bag > 0 then
+        GameTooltip:AddLine(worn and L("Drop a new bag here to swap it") or L("Drop a bag here to put it on"), 0.5, 1, 0.5)
+        if worn then GameTooltip:AddLine(L("Drag it off to take it out (empty it first)"), 0.7, 0.7, 0.7) end
+    end
+    GameTooltip:Show()
+end
+-- BAGSLOTS END
+
 -- a small box to name a new category in; an item I was holding goes straight into it
 local nameBox
 local function AskName(itemID)
@@ -440,29 +490,33 @@ local function BuildNow()
     end
     PaintTabs()
 
-    -- one small button per bag: click to hide that bag's items (like Bagnon's bag toggle)
+    -- one button per bag slot: shows the bag I have on, click hides what is in it, drop a bag on it to swap
     frame.bagBtns = {}
     for i, bag in ipairs(BagList()) do
         local b = CreateFrame("Button", nil, frame)
-        b:SetSize(18, 18)
+        b:SetSize(20, 20)
         b.tex = b:CreateTexture(nil, "ARTWORK")
         b.tex:SetAllPoints()
-        b.tex:SetTexCoord(0.07, 0.93, 0.07, 0.93)
         b.bag = bag
-        b:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 100 + (i - 1) * 20, 6)
+        b:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 100 + (i - 1) * 22, 5)
+        b:RegisterForDrag("LeftButton")
         b:SetScript("OnClick", function(self)
             local h = DB().bagsHidden or {}
-            h[self.bag] = (not h[self.bag]) or nil
+            if BagTake(self.bag) then h[self.bag] = nil
+            else h[self.bag] = (not h[self.bag]) or nil end
             DB().bagsHidden = h
             layoutNeeded = true
             Refresh()
         end)
-        b:SetScript("OnEnter", function(self)
-            GameTooltip:SetOwner(self, "ANCHOR_TOP")
-            GameTooltip:SetText(self.bag == 0 and "Backpack" or ("Bag " .. self.bag))
-            GameTooltip:AddLine(L("Click to show or hide what is in it"), 1, 1, 1)
-            GameTooltip:Show()
+        b:SetScript("OnReceiveDrag", function(self)
+            if BagTake(self.bag) then
+                if DB().bagsHidden then DB().bagsHidden[self.bag] = nil end
+                layoutNeeded = true
+                Refresh()
+            end
         end)
+        b:SetScript("OnDragStart", function(self) BagLift(self.bag) end)
+        b:SetScript("OnEnter", BagTip)
         b:SetScript("OnLeave", function() GameTooltip:Hide() end)
         frame.bagBtns[#frame.bagBtns + 1] = b
     end
@@ -955,12 +1009,14 @@ Refresh = function(contentOnly)
     local mine = view.char == nil
     local hiddenBags = (DB() and DB().bagsHidden) or {}
     for _, bb in ipairs(frame.bagBtns) do
-        local inv = ContainerIDToInventoryID and bb.bag > 0 and ContainerIDToInventoryID(bb.bag)
-        local tex = inv and GetInventoryItemTexture("player", inv) or (bb.bag == 0 and "Interface\\Buttons\\Button-Backpack-Up") or nil
+        local inv = BagSlotID(bb.bag)
+        local worn = inv and GetInventoryItemTexture and GetInventoryItemTexture("player", inv)
+        local tex = worn or (bb.bag == 0 and "Interface\\Icons\\INV_Misc_Bag_08") or "Interface\\PaperDoll\\UI-PaperDoll-Slot-Bag"
         bb.tex:SetTexture(tex)
+        if worn or bb.bag == 0 then bb.tex:SetTexCoord(0.07, 0.93, 0.07, 0.93) else bb.tex:SetTexCoord(0, 1, 0, 1) end
         bb.tex:SetDesaturated(hiddenBags[bb.bag] and true or false)
         bb:SetAlpha(hiddenBags[bb.bag] and 0.5 or 1)
-        bb:SetShown(mine and view.place == "bags" and tex ~= nil)
+        bb:SetShown(mine and view.place == "bags")
     end
     local who = mine and (UnitName("player") or "?") or nil
     if not mine then
@@ -1294,6 +1350,24 @@ for _, e in ipairs({ "BAG_UPDATE", "BAG_UPDATE_DELAYED", "ITEM_LOCK_CHANGED", "B
                      "BANK_TAB_SETTINGS_UPDATED", "BANK_TABS_CHANGED", "PLAYERBANKBAGSLOTS_CHANGED", "PLAYER_ACCOUNT_BANK_TAB_SLOTS_CHANGED" }) do
     pcall(ev.RegisterEvent, ev, e)
 end
+-- BANKSIDE BEGIN
+-- At the bank my bags are open with the bank right beside them: on their left, or on their right when there is no room there.
+-- Run again a moment after the bank opens, because the game's own opening of the bags can end up putting ours away.
+local function BankBeside()
+    if not (atBank and Takeover()) then return end
+    if not main.Shown() then main.View().char = nil; main.Open("bags") end
+    local m, bf = main.Frame(), bankWin.Frame()
+    if not (m and bf) then return end
+    local left = m.GetLeft and m:GetLeft()
+    bf:ClearAllPoints()
+    if left and left < (bf:GetWidth() or 0) + 12 then
+        bf:SetPoint("BOTTOMLEFT", m, "BOTTOMRIGHT", 12, 0)
+    else
+        bf:SetPoint("BOTTOMRIGHT", m, "BOTTOMLEFT", -12, 0)
+    end
+end
+-- BANKSIDE END
+
 ev:SetScript("OnEvent", function(_, event)
     if event == "PLAYER_LOGIN" then
         SyncWrappers()
@@ -1311,6 +1385,8 @@ ev:SetScript("OnEvent", function(_, event)
             bf:ClearAllPoints()
             bf:SetPoint("BOTTOMRIGHT", main.Frame(), "BOTTOMLEFT", -12, 0)
             bankWin.Open("bank")
+            BankBeside()
+            if C_Timer and C_Timer.After then C_Timer.After(0, BankBeside); C_Timer.After(0.3, BankBeside) end
         end
     elseif event == "BANKFRAME_CLOSED" then
         atBank = false

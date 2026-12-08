@@ -1,5 +1,14 @@
 -- LazyBars (no game needed): lua tests/bars.lua
 local made, drivers, bound, loaded = {}, {}, {}, {}
+-- the bar's secure code gives each button its real action once it is drawn, and the game's attribute handlers run then
+function RefreshActions()
+    for _, b in pairs(made) do
+        if type(b) == "table" and b.attrs and b.attrs.slotinit and b.attrs.action == 0 then
+            b.attrs.action = b.attrs.slotinit
+            if b.scripts.hookOnAttributeChanged then b.scripts.hookOnAttributeChanged(b, "action") end
+        end
+    end
+end
 local inCombat, forms = false, 0
 local function Thing(name, parent)
     local t = { shown = true, attrs = {}, scripts = {}, name = name, parent = parent, w = 45, h = 45, alpha = 1 }
@@ -7,7 +16,9 @@ local function Thing(name, parent)
         CreateTexture = function() return Thing() end, CreateFontString = function() return Thing() end,
         CreateMaskTexture = function() return Thing() end,
         GetNormalTexture = function(self) self.normal = self.normal or Thing(); return self.normal end,
-        SetAttribute = function(self, a, v) self.attrs[a] = v end, GetAttribute = function(self, a) return self.attrs[a] end,
+        SetAttribute = function(self, a, v) self.attrs[a] = v end, SetAttributeNoHandler = function(self, a, v) self.attrs[a] = v end,
+        Execute = function() RefreshActions() end,
+        GetAttribute = function(self, a) return self.attrs[a] end,
         SetScript = function(self, a, v) self.scripts[a] = v end,
         HookScript = function(self, a, v) self.scripts["hook" .. a] = v end,
         SetPoint = function(self, ...) self.point = { ... } end,
@@ -36,9 +47,9 @@ end
 local events
 CreateFrame = function(_, name, parent, template)
     if name and parent and name:find("^%$parent") then name = parent.name .. name:sub(8) end
-    local f = Thing(name, parent)
+    local f = Thing(name, parent); f.template = template
     if template == "StanceButtonTemplate" or template == "ActionButtonTemplate, SecureActionButtonTemplate" then f.icon, f.IconMask = Thing(), Thing() end
-    if name then made[name] = f end
+    if name then made[name] = f; _G[name] = f end
     if not events and not name and template == nil and made.extrasEvents then events = f end
     if not name then made.extrasEvents = true end
     return f
@@ -57,9 +68,15 @@ GetBindingKey = function(c)
 end
 ClearOverrideBindings = function(f) bound[f] = nil end
 SetOverrideBindingClick = function(f, _, key, name) bound[f] = bound[f] or {}; bound[f][key] = name end
-RegisterStateDriver = function(f, state, rule) drivers[f] = drivers[f] or {}; drivers[f][state] = rule end
+RegisterStateDriver = function(f, state, rule) drivers[f] = drivers[f] or {}; drivers[f][state] = rule; RefreshActions() end
 UnregisterStateDriver = function(f, state) if drivers[f] then drivers[f][state] = nil end end
-SecureHandlerWrapScript = function() end
+local WRAPPED = { OnAttributeChanged = "OnAction", OnDragStart = "OnDrag", OnReceiveDrag = "OnDrop", PostClick = "OnPost", OnEnter = "OnOver", OnLeave = "OnOut" }
+-- a wrapped script calls back into the controller's method, as the secure CallMethod does
+SecureHandlerWrapScript = function(b, script, w)
+    local method = WRAPPED[script]
+    if method then b.scripts["hook" .. script] = function(self) w[method](w, self.name) end end
+end
+if not GetCursorInfo then GetCursorInfo = function() return nil end end
 hooksecurefunc = function() end
 C_AddOns = { IsAddOnLoaded = function(n) return loaded[n] end }
 GetNumShapeshiftForms = function() return forms end
@@ -140,23 +157,21 @@ test("switched on: bars made, game's bar put away, paging and keys set", functio
     assert(made.ForeverLazyStanceButton3)
 end)
 
-test("my buttons stay out of the game's own button list, and are drawn by me", function()
-    local one, two = made.ForeverLazyBarButton1, made.ForeverLazyBarButton62
+test("my buttons are the game's own, and the game draws them", function()
+    local one = made.ForeverLazyBarButton1
     assert(one.attrs.type == "action" and one.attrs.useOnKeyDown == false)
-    assert(one.icon.texture == "icon1", "the spell's picture")
-    local shade = {}
-    two.icon.SetVertexColor = function(_, r, g, b) shade[1], shade[2], shade[3] = r, g, b end
-    local checked
-    one.SetChecked = function(_, v) checked = v end
-    events.scripts.OnUpdate(events, 1)
-    assert(shade[1] == 0.4 and shade[3] == 1, "blue without the mana")
-    assert(checked == true, "lit while being cast")
-    one.scripts.hookOnDragStart(one)
-    assert(picked == 1, "can be dragged off")
-    inCombat, picked = true, nil
-    one.scripts.hookOnDragStart(one)
-    inCombat = false
-    assert(picked == nil)
+    assert(one.template == "ActionBarButtonTemplate", "the game's own button, as Dominos uses")
+    assert(one.scripts.OnUpdate == nil and one.scripts.PostClick == nil and one.scripts.OnReceiveDrag == nil, "nothing set on it")
+    assert(one.lazyCooldown, "a cooldown swipe of mine")
+end)
+
+test("cooldowns are drawn from the game's duration objects", function()
+    local one, given = made.ForeverLazyBarButton1, nil
+    C_ActionBar = { GetActionCooldownDuration = function(slot) return "time for " .. slot end }
+    one.lazyCooldown.SetCooldownFromDurationObject = function(_, d) given = d end
+    fire("ACTIONBAR_UPDATE_COOLDOWN")
+    assert(given == "time for 1", tostring(given))
+    C_ActionBar = nil
 end)
 
 test("a dragged spell shows the empty slots", function()
@@ -186,33 +201,7 @@ test("keys set on Dominos buttons carry over", function()
     assert(bound[made.ForeverLazyBarButton15Key].Q and not made.ForeverLazyBar9.shown, "a hidden bar still answers its keys")
 end)
 
-test("a spell on cooldown shows it", function()
-    local mine = made.ForeverLazyBarButton1.lazyCooldown
-    assert(mine, "its own swipe")
-    local got
-    mine.SetCooldownFromDurationObject = function(_, d) got = d end
-    mine.Clear = function() got = "cleared" end
-    C_ActionBar = { GetActionCooldownDuration = function(slot) return "duration " .. slot end }
-    fire("ACTIONBAR_UPDATE_COOLDOWN")
-    assert(got == "duration 1" and db.barsCooldownVia == "action")
-    C_ActionBar = nil
-    C_Spell = { GetSpellCooldownDuration = function(id) return "spell " .. id end }
-    GetActionInfo = function() return "spell", 635 end
-    fire("SPELL_UPDATE_COOLDOWN")
-    assert(got == "spell 635" and db.barsCooldownVia == "spell")
-    C_Spell, GetActionInfo = nil, nil
-    local start, length
-    mine.SetCooldown = function(_, s, l) start, length = s, l end
-    GetActionCooldown = function() return 100, 8 end
-    fire("ACTIONBAR_UPDATE_COOLDOWN")
-    assert(start == 100 and length == 8, "the plain way, with nothing else")
-    local had = HasAction
-    HasAction = function() return false end
-    fire("ACTIONBAR_UPDATE_COOLDOWN")
-    assert(got == "cleared")
-    HasAction, GetActionCooldown = had, nil
-    mine.SetCooldownFromDurationObject = nil
-end)
+
 
 test("every kind of key carries over", function()
     local plain = GetBindingKey

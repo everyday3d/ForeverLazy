@@ -42,7 +42,7 @@ hooksecurefunc = function(target, name, fn) hooks[#hooks + 1] = { target, name, 
 C_AddOns = { IsAddOnLoaded = function(n) return loaded[n] end }
 GetCVar = function() return "none" end
 date = function() return "11:02" end
-ChatTypeInfo = { GUILD = { id = 4 }, WHISPER = { id = 7 }, PARTY = { id = 2 }, LOOT = { id = 20 }, SAY = { id = 1 } }
+ChatTypeInfo = { GUILD = { id = 4 }, WHISPER = { id = 7 }, WHISPER_INFORM = { id = 8 }, PARTY = { id = 2 }, LOOT = { id = 20 }, SAY = { id = 1 } }
 ChatFrame1 = Thing("ChatFrame1")
 ChatFrame1.GetNumMessages = function() return 1 end
 ChatFrame1.GetMessageInfo = function() return "earlier", 1, 1, 1, 4 end
@@ -173,6 +173,62 @@ test("text size and background follow the settings", function()
     assert(log(1).size == 28 and made.ForeverLazyChat.plate.alpha == 0.5)
 end)
 
+local clock, sounds = 100, 0
+UnitName = function() return "Tank Hanks" end
+GetRealmName = function() return "Forever" end
+GetTime = function() return clock end
+PlaySound = function() sounds = sounds + 1 end
+local function tick(seconds) local box = made.ForeverLazyChat; for _ = 1, seconds * 10 do box.scripts.OnUpdate(box, 0.1) end end
+local function heard(event, msg, sender) clock = clock + 5; events.scripts.OnEvent(events, event, msg, sender) end
+
+test("the last lines are kept for this character, not Battle.net ones, and no more than 200", function()
+    db.chatKept = nil
+    arrives("keep me", 4)
+    arrives("|Kq1|k says hi", 7)
+    local list = db.chatKept["Tank Hanks-Forever"]
+    assert(#list == 1 and list[1][1]:find("keep me") and list[1][5] == "guild")
+    for i = 1, 230 do arrives("line " .. i, 1) end
+    assert(#list == 200 and list[200][1]:find("line 230"))
+    db.chatKeep = false
+    arrives("not this one", 4)
+    assert(list[200][1]:find("line 230"))
+    db.chatKeep = nil
+end)
+
+test("a whisper or my name sounds and flashes; my own words and longer words do not", function()
+    addon.ChatPick("all")
+    sounds = 0
+    heard("CHAT_MSG_GUILD", "anyone for a run", "Bob")
+    heard("CHAT_MSG_GUILD", "a tankard of ale", "Bob")
+    heard("CHAT_MSG_SAY", "i am tank hanks", "Tank Hanks-Forever")
+    assert(sounds == 0, "nothing for those: " .. sounds)
+    heard("CHAT_MSG_GUILD", "hey Tank, you on?", "Bob")
+    assert(sounds == 1)
+    heard("CHAT_MSG_WHISPER", "psst", "Bob")
+    assert(sounds == 2)
+    db.chatAlerts = false
+    heard("CHAT_MSG_WHISPER", "psst", "Bob")
+    assert(sounds == 2)
+    db.chatAlerts = nil
+    addon.ChatPick("whisper"); addon.ChatPick("guild"); addon.ChatPick("all")
+end)
+
+test("it fades when quiet and comes back with a new line or the mouse", function()
+    local box = made.ForeverLazyChat
+    arrives("something", 1)
+    tick(10); assert(box.alpha == 1, "not yet")
+    tick(12); assert(box.alpha < 0.3, "faded: " .. box.alpha)
+    arrives("wake up", 1)
+    tick(2); assert(box.alpha == 1)
+    tick(22); assert(box.alpha < 0.3)
+    box.IsMouseOver = function() return true end
+    tick(2); assert(box.alpha == 1)
+    box.IsMouseOver = nil
+    db.chatFade = false
+    tick(30); assert(box.alpha == 1, "off in the options")
+    db.chatFade = nil
+end)
+
 test("switching it off asks for a reload", function()
     addon.ChatEnable(false)
     assert(db.chat == nil and said[#said]:find("reload"))
@@ -182,6 +238,48 @@ test("the disc picture is there", function()
     local art = io.open("ForeverLazy/media/chat_round.tga", "rb")
     assert(art)
     art:close()
+end)
+
+test("after a reload the kept lines come back, marked as earlier", function()
+    db = { chat = true, chatHistory = true, chatKept = { ["Tank Hanks-Forever"] = { { "old whisper", 1, 1, 1, "whisper" } } } }
+    hooks, events = {}, nil
+    local again = { GetDB = function() return db end, Print = function() end }
+    assert(loadfile("ForeverLazy/LazyChat.lua"))("ForeverLazy", { addon = again, L = function(s) return s end })
+    APP = again
+    login()
+    assert(log(1).lines[1] == "old whisper" and log(1).lines[2]:find("earlier") and log(4).lines[1] == "old whisper")
+end)
+
+test("the Long chat history tick box (chatHistory = true) does not get in the way", function()
+    db.chatHistory = true
+    arrives("loot with long history on", 20)
+    assert(log(5).lines[#log(5).lines]:find("long history on"), "it reaches the Loot tab")
+    assert(db.chatHistory == true and type(db.chatKept) == "table")
+end)
+
+local function link(name) return "|Hplayer:" .. name .. ":1|h[" .. name .. "]|h" end
+local function who(i) return made["ForeverLazyChatWho" .. i] end
+
+test("a tab for each person under Whispers: only their lines, unread counts, reply on a second click, closing", function()
+    local a = APP
+    a.ChatPick("whisper")
+    arrives(link("Bob-Forever") .. " whispers: hi", 7)
+    arrives("To " .. link("Amy") .. ": hello", 8)
+    arrives(link("Bob-Forever") .. " whispers: you there?", 7)
+    assert(who(1).label.text == "All" and who(2).label.text:find("Bob") and who(2).label.text:find("2"), tostring(who(2).label.text))
+    assert(who(3).label.text == "Amy", "nothing unread for what I sent")
+    who(2).scripts.OnClick(who(2), "LeftButton")
+    assert(who(2).label.text == "Bob", "read")
+    local bob = log(6)
+    assert(bob.shown and not log(4).shown and #bob.lines == 2)
+    local sent
+    ChatFrame_SendTell = function(n) sent = n end
+    who(2).scripts.OnClick(who(2), "LeftButton")
+    assert(sent == "Bob-Forever")
+    who(2).scripts.OnClick(who(2), "RightButton")
+    assert(who(2).label.text == "Amy" and not who(3).shown and log(4).shown, "closed, back to all")
+    a.ChatPick("all")
+    assert(not who(1).shown and log(1).shown and not log(4).shown)
 end)
 
 print(passed .. " passed, " .. failed .. " failed")
