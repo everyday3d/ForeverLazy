@@ -280,6 +280,10 @@ end
 -- What is new
 --------------------------------------------------------------------------------
 local NEW = {
+    { "0.52.14", {
+        "CHANGED: quest data from QuestieDB 1.1.12. Quests from later WoW Forever phases stay hidden until they are in the game.",
+        "CHANGED: the Levelling Route follows the latest Polestar guides.",
+    } },
     { "0.52.13", {
         "NEW: a riding set for every slot. Your mount-speed gear goes on when you mount. Options, Bags and items, Riding.",
         "NEW: accept and hand in quests by themselves. Off until you tick them: Options, Quests and map.",
