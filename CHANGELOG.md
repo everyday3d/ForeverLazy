@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.52.17
+
+### Changed
+- **Flight bar (Pillbox UF):** the flight bar in the mana bar is now twelve green cells that light up one by one as the ride goes, with a dark backing and outlined words so it is easy to read.
+
 ## 0.52.16
 
 ### New

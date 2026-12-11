@@ -280,6 +280,9 @@ end
 -- What is new
 --------------------------------------------------------------------------------
 local NEW = {
+    { "0.52.17", {
+        "CHANGED: with Pillbox UF on, the flight bar in the mana bar is twelve green cells that light up one by one as the ride goes, and easier to read.",
+    } },
     { "0.52.16", {
         "NEW: with Pillbox UF on, a flight path fills your mana bar as the ride goes, with the time left. Point at it for the details.",
         "CHANGED: a Pillbox square with aggro gets a light red outline instead of a fill.",

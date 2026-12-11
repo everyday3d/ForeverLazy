@@ -531,6 +531,66 @@ local function FlightTip(cast)
     GameTooltip:Show()
 end
 
+-- how strong the fill is, without touching the words on top of it
+function F.FillGlow(cast, a)
+    local tex = cast.GetStatusBarTexture and cast:GetStatusBarTexture()
+    if tex and tex.SetAlpha then tex:SetAlpha(a) end
+end
+
+-- The flight look: twelve glowing cells that light one by one as the ride goes, the next one pulsing, on a dark backing.
+-- A route not flown before has no length to count against: one bright cell sweeps to and fro instead.
+local CELLS, GAP = 12, 3
+local LIT, OFF = { 0.3, 0.92, 0.45 }, { 0.1, 0.14, 0.2 }
+
+-- each cell's strength from 0 (dark) to 1 (lit); frac is how far along the ride, nil when the length is not known
+function F.CellLevels(frac, now)
+    local levels = {}
+    if frac then
+        local k = math.min(1, math.max(0, frac)) * CELLS
+        for i = 1, CELLS do
+            if i <= math.floor(k) then levels[i] = 1
+            elseif i == math.floor(k) + 1 then levels[i] = 0.45 + 0.45 * math.sin(now * 7)      -- the one being flown through
+            else levels[i] = 0 end
+        end
+    else
+        local at = 1 + math.floor((0.5 + 0.5 * math.sin(now * 1.7)) * (CELLS - 0.001))
+        for i = 1, CELLS do levels[i] = math.max(0, 1 - math.abs(i - at) * 0.5) end
+    end
+    return levels
+end
+
+local function PaintCells(cast, frac, now)
+    local w, h = cast.GetWidth and cast:GetWidth(), cast.GetHeight and cast:GetHeight()
+    if type(w) ~= "number" or type(h) ~= "number" then w, h = 0, 0 end
+    cast.cells = cast.cells or {}
+    local fresh = cast.cellsW ~= w or cast.cellsH ~= h
+    cast.cellsW, cast.cellsH = w, h
+    local each = (w - 4 - GAP * (CELLS - 1)) / CELLS
+    local levels = F.CellLevels(frac, now)
+    for i = 1, CELLS do
+        local t = cast.cells[i]
+        if not t then
+            t = cast:CreateTexture(nil, "OVERLAY", nil, -3)      -- under the words
+            cast.cells[i] = t
+            fresh = true
+        end
+        if fresh and w > 0 then
+            t:ClearAllPoints()
+            t:SetPoint("TOPLEFT", cast, "TOPLEFT", 2 + (i - 1) * (each + GAP), -2)
+            t:SetSize(each, math.max(1, h - 4))
+        end
+        local v = levels[i]
+        t:SetColorTexture(OFF[1] + (LIT[1] - OFF[1]) * v, OFF[2] + (LIT[2] - OFF[2]) * v, OFF[3] + (LIT[3] - OFF[3]) * v, 1)
+        t:Show()
+    end
+end
+
+local function FlightLook(cast, on)
+    if cast.dim then cast.dim:SetShown(on) end
+    F.FillGlow(cast, on and 0 or 1)                  -- the cells are the picture; the plain fill stays out of sight
+    if not on and cast.cells then for _, t in ipairs(cast.cells) do t:Hide() end end
+end
+
 local function CastStep(cast, elapsed)
     local fl = cast.flight
     if fl then
@@ -540,13 +600,12 @@ local function CastStep(cast, elapsed)
             cast:SetValue(math.min(gone, fl.total))
             local left = fl.total - gone
             cast.time:SetText(left > 1 and F.Clock(left) or "")
-            cast:SetAlpha(1)
+            PaintCells(cast, math.min(1, gone / fl.total), now)
         else
             cast:SetValue(1)
             cast.time:SetText(F.Clock(gone))
-            cast:SetAlpha(0.6 + 0.3 * math.sin(now * 2))
-        end
-        -- the tip is words that change: say them again while the mouse stays on the bar
+            PaintCells(cast, nil, now)
+        end        -- the tip is words that change: say them again while the mouse stays on the bar
         cast.tipWait = (cast.tipWait or 0) + (elapsed or 0)
         if cast.tipWait >= 0.5 then
             cast.tipWait = 0
@@ -573,13 +632,15 @@ local function Cast(f)
     if ride then
         cast.name:SetText(ride.dest and ("Flying to " .. ride.dest) or "Flying")
         cast.channel, cast.finish = nil, nil
-        cast:SetStatusBarColor(0.35, 0.65, 0.95)
+        cast:SetStatusBarColor(0.12, 0.62, 0.22)     -- green: blue is the mana bar's own colour, and the ride vanished into it
+        FlightLook(cast, true)
         cast:SetMinMaxValues(0, ride.total or 1)
         cast:Show()
         CastStep(cast, 0)
         return
     end
     cast:SetAlpha(1)
+    FlightLook(cast, false)
     local name, start, finish, channel
     local db, wanted = F.DB(), nil
     if f.spec.key == "player" then wanted = db.playerCast ~= false else wanted = db.targetCast == true and not Placing(f) end
@@ -1049,6 +1110,15 @@ local function Build(spec)
         cast.name = Text(cast, "LEFT", spec.right and 14 or covered)
         cast.name:SetWidth(120); cast.name:SetJustifyH("LEFT"); cast.name:SetWordWrap(false)
         cast.time = Text(cast, "RIGHT", spec.right and -covered or -14)
+        -- a dark outline round the words, so they read on any colour of bar; and a dark backing used while flying
+        for _, fs in ipairs({ cast.name, cast.time }) do
+            local font, size = fs:GetFont()
+            if font then fs:SetFont(font, math.max(size or 10, 11), "OUTLINE") end
+        end
+        cast.dim = cast:CreateTexture(nil, "BACKGROUND")
+        cast.dim:SetAllPoints()
+        cast.dim:SetColorTexture(0, 0, 0, 0.8)
+        cast.dim:Hide()
         cast:SetScript("OnUpdate", CastStep)
         cast:SetScript("OnEnter", FlightTip)
         cast:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)

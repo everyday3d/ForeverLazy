@@ -858,13 +858,18 @@ test("on a flight path the mana bar fills with the ride, and the mouse-over says
     assert(cast.name.text == "Flying to Ironforge", tostring(cast.name.text))
     cast.scripts.OnUpdate(cast, 0)
     assert(cast.value == 60 and cast.time.text == "1:00", tostring(cast.value) .. " " .. tostring(cast.time.text))
+    local lv = F.CellLevels(0.5, 0)
+    assert(lv[6] == 1 and lv[7] ~= 1 and lv[8] == 0 and lv[1] == 1 and lv[12] == 0, "half way: six cells lit, the seventh going")
+    local sweep = F.CellLevels(nil, 0)
+    local lit = 0; for i = 1, 12 do if sweep[i] == 1 then lit = lit + 1 end end
+    assert(lit == 1, "one bright cell sweeps on a new route")
     cast.scripts.OnEnter(cast)
     assert(lines[1] == "Flying to Ironforge" and lines[2] == "From Stormwind" and lines[3] == "Time left: 1:00", table.concat(lines, " | "))
     -- a route never flown: no length to fill by, so it says so
     ForeverLazyFlightStatus = function() return { start = 990, dest = "Darnassus" } end
     fire("UNIT_SPELLCAST_START", "player")
     cast.scripts.OnUpdate(cast, 0)
-    assert(cast.time.text == "0:10" and cast.alpha and cast.alpha < 1, "a new route counts up and glows")
+    assert(cast.time.text == "0:10" and cast.cells and #cast.cells == 12 and cast.cells[1].shown, "a new route counts up, with a light sweeping")
     lines = { owner = cast }
     cast.scripts.OnEnter(cast)
     assert(table.concat(lines, "|"):find("This route is new", 1, true), table.concat(lines, " | "))
