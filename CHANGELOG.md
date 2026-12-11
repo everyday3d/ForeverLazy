@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.52.15
+
+### New
+- **Duels:** your own gear goes back on when a duel starts, so you do not duel in your riding set.
+
+### Changed
+- **Getting off your mount:** your own gear goes back on at once.
+
 ## 0.52.14
 
 ### Changed

@@ -280,6 +280,10 @@ end
 -- What is new
 --------------------------------------------------------------------------------
 local NEW = {
+    { "0.52.15", {
+        "NEW: your own gear goes back on when a duel starts, so you do not duel in your riding set.",
+        "CHANGED: your own gear goes back on at once when you get off your mount.",
+    } },
     { "0.52.14", {
         "CHANGED: quest data from QuestieDB 1.1.12. Quests from later WoW Forever phases stay hidden until they are in the game.",
         "CHANGED: the Levelling Route follows the latest Polestar guides.",
