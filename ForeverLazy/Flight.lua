@@ -88,6 +88,16 @@ local function MakeFrame()
     return f
 end
 
+-- The ride as other addons (Pillbox UF draws it in the mana bar) can read it: nil when I am not flying or the timer is off.
+-- start is GetTime() when the ride began; total is the usual length in seconds, nil on a route not learned yet.
+function _G.ForeverLazyFlightStatus()
+    local db = DB()
+    if not (ride and not ride.lostAt and db and db.flightTimer ~= false and addon.ModuleOn("flight")) then return nil end
+    local rec = ride.origin and ride.dest and Times()[Key(ride.origin, ride.dest)]
+    return { start = ride.start, total = rec and rec.avg or nil, origin = ride.origin and Short(ride.origin) or nil,
+             dest = ride.dest and Short(ride.dest) or nil }
+end
+
 local function Place()
     if not frame then return end
     local p = DB().pos.flight or { point = "TOP", x = 0, y = -110 }

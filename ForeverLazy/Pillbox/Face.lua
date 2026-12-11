@@ -189,11 +189,19 @@ function F.MakeFace(parent)
     f.top = top
     f.readyCover = F.ReadyCover(f, 6)
 
-    -- the whole square washed light red while something is attacking them; under the name and the spots
-    f.tint = top:CreateTexture(nil, "BACKGROUND")
-    f.tint:SetAllPoints()
-    f.tint:SetColorTexture(1, 0.35, 0.35, 0.55)
-    f.tint:Hide()
+    -- a light red outline round the square while something is attacking them (an outline, so the square itself is not covered)
+    f.tint = {}
+    for _, side in ipairs({ "TOP", "BOTTOM", "LEFT", "RIGHT" }) do
+        local t = top:CreateTexture(nil, "OVERLAY", nil, 2)
+        t:SetColorTexture(1, 0.35, 0.35, 0.95)
+        if side == "TOP" or side == "BOTTOM" then
+            t:SetPoint(side .. "LEFT"); t:SetPoint(side .. "RIGHT"); t:SetHeight(3)
+        else
+            t:SetPoint("TOP" .. side); t:SetPoint("BOTTOM" .. side); t:SetWidth(3)
+        end
+        t:Hide()
+        f.tint[#f.tint + 1] = t
+    end
 
     f.name = top:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     f.name:SetPoint("CENTER", 0, 8)
@@ -309,7 +317,9 @@ function F.Paint(f, d, db)
     else F.ShowHeals(f.health, nil) end
     local res = db.resComing and d.res and d.dead and not d.offline and true or false
     f.state:SetText(d.offline and "offline" or (res and "res coming" or (d.dead and "dead" or "")))
-    f.tint:SetShown(db.aggroTint ~= false and d.aggro and not d.dead and not d.offline and true or false)
+    local outline = db.aggroTint ~= false and d.aggro and not d.dead and not d.offline and true or false
+    for _, t in ipairs(f.tint) do t:SetShown(outline) end
+    f.tint.shown = outline
 
     local showMana = db.mana and type(d.mpMax) ~= "nil" and type(d.mp) ~= "nil" and not d.offline
     if showMana then

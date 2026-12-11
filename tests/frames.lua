@@ -101,10 +101,10 @@ test("hidden values go to the bar and are never worked on", function()
     assert(face.health.value == secret)
     issecretvalue, UnitHealth = nil, function() return 50 end
 end)
-test("a light red wash on anyone with aggro, unless dead or switched off", function()
+test("a light red outline on anyone with aggro, unless dead or switched off", function()
     local face, db = F.MakeFace(Thing()), F.DB()
     local d = { name = "A", hp = 1, hpMax = 2, aggro = true }
-    F.Paint(face, d, db); assert(face.tint.shown)
+    F.Paint(face, d, db); assert(face.tint.shown and face.tint[1].shown and face.tint[4].shown)
     d.dead = true; F.Paint(face, d, db); assert(not face.tint.shown)
     d.dead = false; db.aggroTint = false; F.Paint(face, d, db); assert(not face.tint.shown)
     db.aggroTint = true; d.aggro = false; F.Paint(face, d, db); assert(not face.tint.shown)
@@ -842,6 +842,64 @@ test("a lively portrait gestures, rests again, and lies down when dead", functio
     assert(not f.life and played[#played] == 0)
     F.DB().playerLively = true
     UnitIsDeadOrGhost = nil
+end)
+test("on a flight path the mana bar fills with the ride, and the mouse-over says what is up", function()
+    local mine = F.Units.frames.player
+    local cast = mine.cast
+    local oldTime, oldTip = GetTime, GameTooltip
+    local clock = 1000
+    GetTime = function() return clock end
+    local lines = {}
+    GameTooltip = { SetOwner = function(_, o) lines.owner = o end, SetText = function(_, t) lines[#lines + 1] = t end,
+                    AddLine = function(_, t) lines[#lines + 1] = t end, Show = function() end, Hide = function() end, GetOwner = function() return lines.owner end }
+    ForeverLazyFlightStatus = function() return { start = 940, total = 120, origin = "Stormwind", dest = "Ironforge" } end
+    fire("UNIT_SPELLCAST_START", "player")
+    assert(cast.flight and cast.shown, "the ride did not take the bar")
+    assert(cast.name.text == "Flying to Ironforge", tostring(cast.name.text))
+    cast.scripts.OnUpdate(cast, 0)
+    assert(cast.value == 60 and cast.time.text == "1:00", tostring(cast.value) .. " " .. tostring(cast.time.text))
+    cast.scripts.OnEnter(cast)
+    assert(lines[1] == "Flying to Ironforge" and lines[2] == "From Stormwind" and lines[3] == "Time left: 1:00", table.concat(lines, " | "))
+    -- a route never flown: no length to fill by, so it says so
+    ForeverLazyFlightStatus = function() return { start = 990, dest = "Darnassus" } end
+    fire("UNIT_SPELLCAST_START", "player")
+    cast.scripts.OnUpdate(cast, 0)
+    assert(cast.time.text == "0:10" and cast.alpha and cast.alpha < 1, "a new route counts up and glows")
+    lines = { owner = cast }
+    cast.scripts.OnEnter(cast)
+    assert(table.concat(lines, "|"):find("This route is new", 1, true), table.concat(lines, " | "))
+    -- landed
+    ForeverLazyFlightStatus = function() return nil end
+    fire("UNIT_SPELLCAST_START", "player")
+    assert(not cast.flight and not cast.shown and cast.alpha == 1, "the bar did not go back")
+    -- switched off
+    ForeverLazyFlightStatus = function() return { start = 940, total = 120 } end
+    F.DB().playerFlight = false
+    fire("UNIT_SPELLCAST_START", "player")
+    assert(not cast.flight, "switched off but it took the bar")
+    F.DB().playerFlight = true
+    ForeverLazyFlightStatus, GetTime, GameTooltip = nil, oldTime, oldTip
+    fire("UNIT_SPELLCAST_START", "player")
+end)
+test("Pillbox on its own times the ride, with no Forever Lazy", function()
+    local mine = F.Units.frames.player
+    local cast = mine.cast
+    local oldTime = GetTime
+    local clock = 2000
+    GetTime = function() return clock end
+    ForeverLazyFlightStatus = nil
+    UnitOnTaxi = function() return true end
+    F.RideStep()
+    clock = 2010
+    fire("UNIT_SPELLCAST_START", "player")
+    assert(cast.flight and cast.shown and cast.name.text == "Flying", tostring(cast.name.text))
+    cast.scripts.OnUpdate(cast, 0)
+    assert(cast.time.text == "0:10", "a route not known counts up: " .. tostring(cast.time.text))
+    UnitOnTaxi = function() return false end
+    F.RideStep(); clock = 2020; F.RideStep(); clock = 2030; F.RideStep()
+    fire("UNIT_SPELLCAST_START", "player")
+    assert(not cast.flight and not cast.shown, "the ride is over, the bar goes back")
+    UnitOnTaxi, GetTime = nil, oldTime
 end)
 print(passed .. " passed, " .. failed .. " failed")
 if failed > 0 then os.exit(1) end

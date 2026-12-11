@@ -175,7 +175,7 @@ local function Build()
         { "Use Pillbox's party and raid frames", "group", "Unticked, you keep the game's own party and raid frames and Pillbox's are put away. The unit frames are not touched. /reload after changing it." },
         { "Show heals on the way (all frames)", "heals", "A pale green stretch past the end of a health bar: the heals being cast on that unit, yours and everyone else's." },
         { "Mana bar", "mana", "A thin mana bar along the bottom of each party and raid square." },
-        { "Light red square on anyone with aggro", "aggroTint", "Washes a square light red while something is attacking that player." },
+        { "Light red outline on anyone with aggro", "aggroTint", "Outlines a square in light red while something is attacking that player. The square itself is left alone." },
         { "Fade players out of range", "rangeFade", "Players too far away to reach are drawn faded." },
         { "Show when I am alone", "solo", "Keep your own square up when you are not in a group." },
         { "Hide the game's party and raid frames", "hideGame", "Puts the game's own party and raid frames away. After unticking, /reload to get them back." },
@@ -243,6 +243,7 @@ local function Build()
     Row("Energy tick spark", "energyTick", "For rogues, and druids in cat form: a spark on the energy bar that times your energy ticks.")
     Row("Zzz while gaining rested", "playerResting", "Shows Zzz on your portrait while rested experience is building up.")
     Row("Cast bar in the mana bar", "playerCast", "Your casts and channels fill the mana bar, with the spell's name and time.")
+    Row("Flight in the mana bar", "playerFlight", "On a flight path the mana bar fills as the ride goes and shows the time left. Point at it for the details. The first time you fly a route it is timed, so the bar can fill from then on. Forever Lazy's flight timer is used when you have it.")
     Row("Hide the game's cast bar", "hideGameCast", "Puts the game's own cast bar away. After unticking, /reload to get it back.", Back("hideGameCast", "cast bar"))
     Row("My buffs", "playerBuffs", "Your buffs, with a clock sweep for time left. Right-click one to drop it.")
     Row("My debuffs", "playerDebuffs", "The harmful effects on you.")

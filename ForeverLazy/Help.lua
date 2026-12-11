@@ -280,6 +280,10 @@ end
 -- What is new
 --------------------------------------------------------------------------------
 local NEW = {
+    { "0.52.16", {
+        "NEW: with Pillbox UF on, a flight path fills your mana bar as the ride goes, with the time left. Point at it for the details.",
+        "CHANGED: a Pillbox square with aggro gets a light red outline instead of a fill.",
+    } },
     { "0.52.15", {
         "NEW: your own gear goes back on when a duel starts, so you do not duel in your riding set.",
         "CHANGED: your own gear goes back on at once when you get off your mount.",

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.52.16
+
+### New
+- **Flight in the mana bar:** with Pillbox UF on, a flight path fills your mana bar as the ride goes, with the place you are flying to and the time left. Point at it for the details.
+
+### Changed
+- **Aggro (Pillbox UF):** a square with aggro now gets a light red outline instead of a light red fill.
+
 ## 0.52.15
 
 ### New

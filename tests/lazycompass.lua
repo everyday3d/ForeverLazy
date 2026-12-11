@@ -107,6 +107,19 @@ local function GiveQuest(g)
     g.addon.Quests.Dirty()
 end
 
+test("/fc crafts and /lazy crafts open a window with my trade skills", function()
+    local g = Start()
+    C_SkillInfo = { GetNumSkillLines = function() return 2 end,
+        GetSkillLineInfo = function(i) return ({ { name = "Mining", rank = 120, maxRank = 150, skillID = 186 }, { name = "Swords", rank = 5, maxRank = 300, skillID = 43 } })[i] end }
+    assert(SlashCmdList["FOREVERLAZYCOMPASSLAZY"], "no /lazy without Forever Lazy")
+    SlashCmdList["FOREVERLAZYCOMPASSLAZY"]("crafts")
+    local win = g.named.ForeverLazyCompass_TradeSkills
+    assert(win and win.shown, "no window")
+    eq(#win.bars, 1, "only trade skills, not Swords")
+    SlashCmdList["FOREVERLAZYCOMPASS"]("crafts")
+    assert(not win.shown, "the same command closes it again")
+    C_SkillInfo = nil
+end)
 test("it starts: a bar, switched on, with directions", function()
     local g = Start()
     local bar = g.Draw()

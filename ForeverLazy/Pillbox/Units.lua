@@ -423,7 +423,137 @@ local function Casting(unit)
     end
 end
 
-local function CastStep(cast)
+-- A flight path (Forever Lazy knows it, see ForeverLazyFlightStatus): the mana bar fills as the ride goes and the time left is on it.
+-- A route not flown before has no known length: the bar glows slowly and counts up instead.
+-- Forever Lazy, when it is there, keeps the clock. On its own Pillbox times the rides itself and learns each route the first time
+-- it is flown (the game does not say how long a flight takes): the length is kept in Pillbox's own settings.
+local ride, pending          -- ride: { start, origin, dest, lostAt }; pending: where I clicked to fly { origin, dest, t }
+
+local function Short(name) return name and (name:match("^[^,]+") or name) or nil end
+
+local function CurrentNode()
+    if not (NumTaxiNodes and TaxiNodeGetType and TaxiNodeName) then return nil end
+    for i = 1, NumTaxiNodes() do
+        if TaxiNodeGetType(i) == "CURRENT" then return TaxiNodeName(i) end
+    end
+end
+
+if hooksecurefunc and _G.TakeTaxiNode then
+    pcall(hooksecurefunc, "TakeTaxiNode", function(index)
+        pending = { origin = CurrentNode(), dest = TaxiNodeName and TaxiNodeName(index), t = GetTime() }
+    end)
+end
+
+local function RouteKey(o, d) return (o or "?") .. "->" .. (d or "?") end
+
+local function Times()
+    local db = F.DB()
+    db.flightTimes = db.flightTimes or {}
+    return db.flightTimes
+end
+
+local function FinishRide()
+    local r = ride
+    ride = nil
+    if not (r and r.origin and r.dest) then return end
+    local dur = (r.lostAt or GetTime()) - r.start
+    if dur < 8 then return end
+    local t, key = Times(), RouteKey(r.origin, r.dest)
+    local rec = t[key]
+    if rec then
+        if dur < rec.avg * 0.8 then return end         -- cut short: do not learn from it
+        if dur < rec.avg then rec.avg = dur             -- landing early is the one thing the bar must not do: take the shorter ride
+        else rec.avg = (rec.avg * rec.n + dur) / (rec.n + 1); rec.n = math.min(rec.n + 1, 5) end
+    else
+        t[key] = { avg = dur, n = 1 }
+    end
+end
+
+-- once a quarter second: is there a ride, and has it ended
+local function RideStep()
+    local onTaxi = UnitOnTaxi and UnitOnTaxi("player")
+    if onTaxi then
+        if not ride then
+            local p = pending and (GetTime() - pending.t < 90) and pending or nil
+            ride = { start = GetTime(), origin = p and p.origin, dest = p and p.dest }
+        end
+        ride.lostAt = nil
+    elseif ride then
+        ride.lostAt = ride.lostAt or GetTime()            -- a short gap between two legs is not the end
+        if GetTime() - ride.lostAt > 3 then FinishRide() end
+    end
+end
+
+local function OwnStatus()
+    if not (ride and not ride.lostAt) then return nil end
+    local rec = ride.origin and ride.dest and Times()[RouteKey(ride.origin, ride.dest)]
+    return { start = ride.start, total = rec and rec.avg or nil, origin = Short(ride.origin), dest = Short(ride.dest) }
+end
+
+local function FlightStatus()
+    local get = _G.ForeverLazyFlightStatus
+    if get then
+        local ok, s = pcall(get)
+        if ok and type(s) == "table" and s.start then return s end
+        return nil
+    end
+    return OwnStatus()
+end
+F.RideStep = RideStep
+
+function F.Clock(sec)
+    sec = math.max(0, math.floor(sec + 0.5))
+    return string.format("%d:%02d", math.floor(sec / 60), sec % 60)
+end
+
+-- the words for the mouse-over: what the flight is, how long is left, and why a bar may not fill
+function F.FlightLines(s, now)
+    local lines = { s.dest and ("Flying to " .. s.dest) or "Flying" }
+    if s.origin then lines[#lines + 1] = "From " .. s.origin end
+    local elapsed = now - s.start
+    if s.total then
+        lines[#lines + 1] = "Time left: " .. (s.total - elapsed > 1 and F.Clock(s.total - elapsed) or "arriving")
+        lines[#lines + 1] = "A usual ride on this route takes " .. F.Clock(s.total)
+    else
+        lines[#lines + 1] = "Flying for " .. F.Clock(elapsed)
+        lines[#lines + 1] = "This route is new, so the bar cannot fill yet. It is being timed, and the next flight on it will fill the bar."
+    end
+    return lines
+end
+
+local function FlightTip(cast)
+    if not (GameTooltip and cast.flight) then return end
+    local lines = F.FlightLines(cast.flight, GetTime())
+    GameTooltip:SetOwner(cast, "ANCHOR_TOP")
+    GameTooltip:SetText(lines[1], 1, 0.82, 0)
+    for i = 2, #lines do GameTooltip:AddLine(lines[i], 1, 1, 1, true) end
+    GameTooltip:AddLine("Flight timer, from Forever Lazy", 0.6, 0.6, 0.6)
+    GameTooltip:Show()
+end
+
+local function CastStep(cast, elapsed)
+    local fl = cast.flight
+    if fl then
+        local now = GetTime()
+        local gone = now - fl.start
+        if fl.total then
+            cast:SetValue(math.min(gone, fl.total))
+            local left = fl.total - gone
+            cast.time:SetText(left > 1 and F.Clock(left) or "")
+            cast:SetAlpha(1)
+        else
+            cast:SetValue(1)
+            cast.time:SetText(F.Clock(gone))
+            cast:SetAlpha(0.6 + 0.3 * math.sin(now * 2))
+        end
+        -- the tip is words that change: say them again while the mouse stays on the bar
+        cast.tipWait = (cast.tipWait or 0) + (elapsed or 0)
+        if cast.tipWait >= 0.5 then
+            cast.tipWait = 0
+            if GameTooltip and GameTooltip.GetOwner and GameTooltip:GetOwner() == cast then FlightTip(cast) end
+        end
+        return
+    end
     if not cast.finish then return end            -- the game is timing this one itself
     local now = GetTime()
     if now >= cast.finish then cast:Hide(); return end
@@ -436,6 +566,20 @@ end
 local function Cast(f)
     local cast = f.cast
     if not cast then return end
+    -- flying: the ride takes the bar (nothing is being cast on a taxi)
+    local ride = f.spec.key == "player" and F.DB().playerFlight ~= false and FlightStatus() or nil
+    cast.flight = ride
+    cast:EnableMouse(ride ~= nil)            -- the tip needs the mouse; otherwise the strip stays out of the way of clicks
+    if ride then
+        cast.name:SetText(ride.dest and ("Flying to " .. ride.dest) or "Flying")
+        cast.channel, cast.finish = nil, nil
+        cast:SetStatusBarColor(0.35, 0.65, 0.95)
+        cast:SetMinMaxValues(0, ride.total or 1)
+        cast:Show()
+        CastStep(cast, 0)
+        return
+    end
+    cast:SetAlpha(1)
     local name, start, finish, channel
     local db, wanted = F.DB(), nil
     if f.spec.key == "player" then wanted = db.playerCast ~= false else wanted = db.targetCast == true and not Placing(f) end
@@ -457,6 +601,23 @@ local function Cast(f)
         if ok and Has(timing) and cast.SetTimerDuration and pcall(cast.SetTimerDuration, cast, timing) then cast:Show()
         else cast:Hide() end
     end
+end
+
+-- the ride starts and ends without any game event Pillbox could hear: look a few times a second
+do
+    local since = 0
+    local watcher = CreateFrame("Frame")
+    watcher:SetScript("OnUpdate", function(_, elapsed)
+        since = since + (elapsed or 0)
+        if since < 0.25 then return end
+        since = 0
+        if not _G.ForeverLazyFlightStatus then pcall(RideStep) end
+        local f = frames.player
+        if not (f and f.cast) then return end
+        local s = F.DB().playerFlight ~= false and FlightStatus() or nil
+        local old = f.cast.flight
+        if (s == nil) ~= (old == nil) or (s and old and (s.start ~= old.start or s.dest ~= old.dest or s.total ~= old.total)) then Cast(f) end
+    end)
 end
 
 for _, e in ipairs({ "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_STOP", "UNIT_SPELLCAST_FAILED", "UNIT_SPELLCAST_INTERRUPTED",
@@ -889,6 +1050,8 @@ local function Build(spec)
         cast.name:SetWidth(120); cast.name:SetJustifyH("LEFT"); cast.name:SetWordWrap(false)
         cast.time = Text(cast, "RIGHT", spec.right and -covered or -14)
         cast:SetScript("OnUpdate", CastStep)
+        cast:SetScript("OnEnter", FlightTip)
+        cast:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
         cast:Hide()
         f.cast = cast
     end
