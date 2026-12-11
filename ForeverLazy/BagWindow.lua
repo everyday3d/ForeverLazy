@@ -11,6 +11,26 @@
 local ADDON, ns = ...
 local L = ns.L
 local addon = ns.addon
+-- money with the little coin icons. The game's own function is used when it is there; some clients (and some setups) have none,
+-- so the icons are written out here and the amount is never shown as a bare number of copper.
+function addon.CoinText(copper)
+    copper = math.floor(tonumber(copper) or 0)
+    if GetCoinTextureString then
+        local ok, text = pcall(GetCoinTextureString, copper, 16)
+        if ok and type(text) == "string" and text ~= "" then return text end
+    end
+    if C_CurrencyInfo and C_CurrencyInfo.GetCoinTextureString then
+        local ok, text = pcall(C_CurrencyInfo.GetCoinTextureString, copper, 16)
+        if ok and type(text) == "string" and text ~= "" then return text end
+    end
+    local g, s, c = math.floor(copper / 10000), math.floor(copper / 100) % 100, copper % 100
+    local function Icon(name) return " |TInterface\\MoneyFrame\\UI-" .. name .. "Icon:16:16:2:0|t" end
+    local out = {}
+    if g > 0 then out[#out + 1] = g .. Icon("Gold") end
+    if g > 0 or s > 0 then out[#out + 1] = s .. Icon("Silver") end
+    out[#out + 1] = c .. Icon("Copper")
+    return table.concat(out, " ")
+end
 local function LookSkin(b) return addon.Look and addon.Look.Skin(b) or b end
 local function LookClose(b) return addon.Look and addon.Look.SkinClose(b) or b end
 if addon.bagsQuiet then return end          -- LazyBags beside Forever Lazy: these bags stay out of the way
@@ -1163,7 +1183,7 @@ Refresh = function(contentOnly)
     frame.money:ClearAllPoints()
     frame.money:SetPoint("BOTTOMRIGHT", -10, 7)
     local copper = GetMoney and GetMoney() or 0
-    frame.money:SetText(mine and (GetCoinTextureString and GetCoinTextureString(copper, 16) or tostring(copper)) or "")
+    frame.money:SetText(mine and addon.CoinText(copper) or "")
     if addon.DecorateBagWindow and not isBank then addon.DecorateBagWindow(frame) end          -- LazyBags: the update arrow
     dirty = false
 end
