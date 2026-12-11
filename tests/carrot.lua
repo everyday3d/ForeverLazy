@@ -194,5 +194,15 @@ test("a trinket for deserts is only worn in a desert, and my own comes back outs
     assert(worn[14] == TRINKET, "left the desert while riding")
 end)
 
+test("a duel puts my own gear back on while I am still mounted, and the carrot returns after", function()
+    local a = Fresh()
+    mounted = true; a.CarrotStep()
+    assert(worn[14] == CARROT)
+    a.RideDuel(true); a.CarrotStep(); a.CarrotStep()
+    assert(worn[14] == TRINKET, "my trinket for the duel")
+    a.RideDuel(false); a.CarrotStep()
+    assert(worn[14] == CARROT, "carrot again after the duel")
+end)
+
 print(passed .. " passed, " .. failed .. " failed")
 if failed > 0 then os.exit(1) end

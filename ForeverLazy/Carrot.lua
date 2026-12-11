@@ -433,10 +433,16 @@ local function SetStep(db, riding)
     end
 end
 
+-- a duel: my own gear goes back on as soon as one is asked for, while there is still time before the countdown ends.
+-- It stays off until the duel is over (or two minutes pass, if the game never says it ended).
+local duelUntil = 0
+local function Now() return GetTime and GetTime() or 0 end
+function addon.RideDuel(on) duelUntil = on and Now() + 120 or 0 end
+
 function addon.CarrotStep()
     local db = addon.GetDB and addon.GetDB()
     if not db or OtherDoesIt() then return end
-    local riding = IsMounted and IsMounted() and not (UnitOnTaxi and UnitOnTaxi("player")) and true or false
+    local riding = IsMounted and IsMounted() and not (UnitOnTaxi and UnitOnTaxi("player")) and duelUntil <= Now() and true or false
     TrinketStep(db, riding)
     SetStep(db, riding)
 end
@@ -574,13 +580,25 @@ function addon.RideWindow()
 end
 
 local frame = CreateFrame("Frame")
-local acc = 0
+local acc, wasMounted = 0, nil
 frame:SetScript("OnUpdate", function(_, dt)
     acc = acc + dt
+    -- getting on or off is acted on at once (a dungeon door, a duel, a mob that is already coming), not at the next half-second
+    local mounted = IsMounted and IsMounted() and true or false
+    if mounted ~= wasMounted then wasMounted = mounted; acc = 0.5 end
     if acc < 0.5 then return end
     acc = 0
     pcall(addon.CarrotStep)
 end)
+if frame.RegisterEvent then
+    for _, e in ipairs({ "DUEL_REQUESTED", "DUEL_FINISHED", "PLAYER_ENTERING_WORLD" }) do pcall(frame.RegisterEvent, frame, e) end
+    frame:SetScript("OnEvent", function(_, event)
+        if event == "DUEL_REQUESTED" then addon.RideDuel(true) elseif event == "DUEL_FINISHED" then addon.RideDuel(false) end
+        acc = 0.5
+    end)
+end
+-- a duel I ask for myself
+if hooksecurefunc then pcall(hooksecurefunc, "StartDuel", function() addon.RideDuel(true); acc = 0.5 end) end
 
 -- reached the end of the file without an error (used by /lazy check)
 do local ns2 = select(2, ...); if ns2 and ns2.addon then ns2.addon.loaded = ns2.addon.loaded or {}; ns2.addon.loaded["Carrot.lua"] = true end end
