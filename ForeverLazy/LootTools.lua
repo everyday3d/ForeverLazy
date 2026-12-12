@@ -154,8 +154,16 @@ local function CountBags()
             if info and info.itemID then counts[info.itemID] = (counts[info.itemID] or 0) + (info.stackCount or 1) end
         end
     end
+    -- what I am wearing is mine too: taking a thing off (or a riding trinket being swapped back) is not getting something new
+    if GetInventoryItemID then
+        for slot = 1, 19 do
+            local id = GetInventoryItemID("player", slot)
+            if id then counts[id] = (counts[id] or 0) + 1 end
+        end
+    end
     return counts
 end
+addon.CountCarried = CountBags
 
 --------------------------------------------------------------------------------
 -- Toss this: the cheapest things I carry, to make room (/lazy toss; it can offer itself when the bags are full: tossPrompt,

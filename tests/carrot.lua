@@ -42,6 +42,15 @@ local function test(name, fn)
     if ok then passed = passed + 1 else failed = failed + 1; print("FAIL " .. name .. ": " .. tostring(err)) end
 end
 
+test("a carrot that was already on when I mounted comes off when I get off", function()
+    local a = Fresh()
+    a.CarrotStep()                              -- on foot: my own trinket is noticed
+    bags[TRINKET], bags[CARROT], worn[14] = true, nil, CARROT     -- the carrot went on without the addon knowing
+    a.CarrotStep()
+    assert(worn[14] == CARROT, "put on by hand on foot, it stays")
+    mounted = true; a.CarrotStep(); mounted = false; a.CarrotStep(); a.CarrotStep()
+    assert(worn[14] == TRINKET, "mine back after the ride: " .. tostring(worn[14]))
+end)
 test("on by default: worn when mounted, my trinket back after", function()
     local a = Fresh()
     mounted = true; a.CarrotStep()

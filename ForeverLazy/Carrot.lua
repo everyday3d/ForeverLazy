@@ -238,13 +238,53 @@ local function Step(db, i, store, slot, want, need, riding, on)
     return true
 end
 
-local function TrinketStep(db, riding)
-    if not riding then handled[1], handled[2], tried[1], tried[2] = false, false, 0, 0 end
+-- A mount trinket can be on with nothing noted about what it replaced (it was on before I mounted, or another addon
+-- put it there and was then turned off). So my own trinket is remembered while on foot, and goes back when I get off.
+local rode, leftover = false, {}
+local function Leftovers(db, riding, on, two)
+    local me = Mine()
+    if rode and not riding then
+        leftover = {}
+        for _, slot in ipairs(two and { SLOT_A, SLOT } or { SLOT }) do
+            local id = Worn(slot)
+            if id and (id == Wanted(db) or (two and id == WantedTwo(db))) then leftover[slot] = true end
+        end
+    end
+    rode = riding
+    if riding then leftover = {}; return false end
+    for _, slot in ipairs({ SLOT_A, SLOT }) do
+        local id = Worn(slot)
+        if id and id ~= Wanted(db) and id ~= WantedTwo(db) and not IsMountTrinket(id) then
+            leftover[slot] = nil
+            local link = GetInventoryItemLink and GetInventoryItemLink("player", slot)
+            if link then
+                db.ownTrinket = db.ownTrinket or {}; db.ownTrinket[me] = db.ownTrinket[me] or {}
+                db.ownTrinket[me][slot] = link
+            end
+        end
+    end
+    if not on then return false end
+    for slot in pairs(leftover) do
+        local link = db.ownTrinket and db.ownTrinket[me] and db.ownTrinket[me][slot]
+        local id = link and tonumber(tostring(link):match("item:(%d+)"))
+        -- only when nothing was noted for it: a noted swap is put back the usual way
+        local one, two_ = db.carrotWas and db.carrotWas[me], db.carrotWas2 and db.carrotWas2[me]
+        local noted = (one and one.slot == slot) or (two_ and two_.slot == slot)
+        if not noted and id and Count(id) > 0 and Worn(slot) ~= id and CanChange() then
+            Equip(link, slot)
+            return true
+        end
+    end
+    return false
+end
+
+local function TrinketStep(db, riding)    if not riding then handled[1], handled[2], tried[1], tried[2] = false, false, 0, 0 end
     local on = db.autoCarrot ~= false
     local want = Wanted(db)
     -- one change at a time: the game holds an item while it moves
     -- with two on, the first mount trinket goes in the first slot and the second one (Desert Rose and the like) in the second slot
     local two = db.mountTrinketTwo == true
+    if Leftovers(db, riding, on, two) then return end
     if Step(db, 1, "carrotWas", two and SLOT_A or SLOT, want, 1, riding, on and Usable(want)) then return end
     local want2 = WantedTwo(db)
     Step(db, 2, "carrotWas2", SLOT, want2, want2 == want and 2 or 1, riding, on and two and Usable(want2))

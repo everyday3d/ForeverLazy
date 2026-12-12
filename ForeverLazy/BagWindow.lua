@@ -214,6 +214,7 @@ local CATS = {
     { key = "quest",   text = "Quest" },
     { key = "open",    text = "Open me" },
     { key = "shard",   text = "Soul Shards" },
+    { key = "trinket", text = "Trinkets" },
     { key = "gear",    text = "Equipment" },
     { key = "food",    text = "Food & drink" },
     { key = "potion",  text = "Potions" },
@@ -829,13 +830,13 @@ CategoryOf = function(e)
     end
     if info.hasLoot then return "open" end            -- clams, lockboxes, loot bags
     if info.itemID == 6265 then return "shard" end
-    local classId, subId
+    local classId, subId, equipLoc
     local ref = info.itemID or info.hyperlink
     if ref then
         local instant = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant
         if instant then
-            local ok, _, _, _, _, _, c, s = pcall(instant, ref)
-            if ok then classId, subId = c, s end
+            local ok, _, _, _, loc, _, c, s = pcall(instant, ref)
+            if ok then classId, subId, equipLoc = c, s, loc end
         end
         if not classId and GetItemInfo then
             local ok, _, _, _, _, _, _, _, _, _, _, _, c, s = pcall(GetItemInfo, ref)
@@ -846,6 +847,7 @@ CategoryOf = function(e)
         warned = true
         Print(L("bag sections: could not read the item type of ") .. tostring(info.hyperlink or info.itemID) .. " (id " .. tostring(info.itemID) .. ")")
     end
+    if equipLoc == "INVTYPE_TRINKET" then return "trinket" end
     if classId == 2 or classId == 4 then return "gear" end
     if classId == 0 then
         if subId == 5 then return "food" end

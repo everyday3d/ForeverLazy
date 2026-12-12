@@ -56,6 +56,22 @@ test("with the glow and the New section both off, a bag change is no error", fun
     addon.NewItemTrack({ [30] = 1 })
     assert(not addon.ItemIsNew(30), "what I hold when it is switched back on is not new")
 end)
+test("taking off what I wear is not a new item", function()
+    local worn = { [13] = 11122 }
+    _G.GetInventoryItemID = function(_, slot) return worn[slot] end
+    bags = {}
+    Put(1, 55, "a thing", 1, 1, 15)
+    addon.NewItemTrack(nil)
+    addon.NewItemTrack(addon.CountCarried())
+    worn[13] = nil
+    Put(2, 11122, "Carrot on a Stick", 2, 1, 4)
+    addon.NewItemTrack(addon.CountCarried())
+    assert(not addon.ItemIsNew(11122) and not addon.ItemIsRecent(11122))
+    Put(3, 77, "loot", 1, 1, 15)
+    addon.NewItemTrack(addon.CountCarried())
+    assert(addon.ItemIsNew(77), "real loot still is")
+    _G.GetInventoryItemID, bags = nil, {}
+end)
 test("the glow can be switched off", function()
     db.bagsNewGlow = false
     addon.NewItemTrack({ [9] = 1 })

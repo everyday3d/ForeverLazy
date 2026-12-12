@@ -280,6 +280,11 @@ end
 -- What is new
 --------------------------------------------------------------------------------
 local NEW = {
+    { "0.52.18", {
+        "FIXED: a mount trinket that was already on when you mounted no longer stays on after you get off.",
+        "FIXED: gear you take off no longer shows as a new item in the bags.",
+        "NEW: trinkets have their own section in the bags.",
+    } },
     { "0.52.17", {
         "CHANGED: with Pillbox UF on, the flight bar in the mana bar is twelve green cells that light up one by one as the ride goes, and easier to read.",
     } },

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.52.18
+
+### Fixed
+- **Mount trinket:** one that was already on when you mounted no longer stays on after you get off.
+- **Bags:** gear you take off, such as after a Carrot on a Stick swap, no longer shows as a new item.
+
+### New
+- **Bags:** trinkets have their own section.
+
 ## 0.52.17
 
 ### Changed

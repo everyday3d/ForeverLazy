@@ -43,7 +43,7 @@ C_Container = {
     GetContainerItemInfo = function(_, s) return slots[s] end,
 }
 local CLASS = { [101] = 7, [102] = 0, [103] = 15, [6265] = 15, [6948] = 15 }
-GetItemInfoInstant = function(id) return id, "", "", "", 1, CLASS[id] or 15, 0 end
+GetItemInfoInstant = function(id) return id, "", "", id == 104 and "INVTYPE_TRINKET" or "", 1, id == 104 and 4 or CLASS[id] or 15, 0 end
 GetItemInfo = function(id) return "item " .. tostring(id) end
 
 local db = { bagsByCategory = nil }
@@ -100,6 +100,13 @@ test("Open me and Soul Shards get their own headings", function()
     assert(Heading("Soul Shards (1)"), "shards")
     assert(Heading("Trade goods (1)") and Heading("Travel (1)"))
     assert(not Heading("New ("), "nothing is new yet")
+end)
+test("a trinket has its own heading, not Equipment", function()
+    Put(6, 104)
+    addon.BankWindowRefresh()
+    assert(Heading("Trinkets (1)") and not Heading("Equipment ("))
+    slots[6] = nil
+    addon.BankWindowRefresh()
 end)
 test("what came in since the bags were closed is under New", function()
     recent[101] = true
