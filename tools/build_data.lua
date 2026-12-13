@@ -40,6 +40,11 @@ local function ser(v)
   return "nil"
 end
 
+-- QuestieDB 1.1.14 gave some 1,600 items the name of one random roll ("... of the Falcon"): the plain name from an
+-- earlier dump stands
+ForeverLazyDB = nil; dofile("C:/claude/questie-export/offline/export-1.1.12.lua")
+local PLAIN = ForeverLazyDB.exportDump.items
+
 os.execute('mkdir "' .. OUT:gsub("/", "\\") .. '" 2>nul')
 for _, kind in ipairs({ "quests", "npcs", "objects", "items" }) do
   local srcIdx = {}
@@ -59,6 +64,11 @@ for _, kind in ipairs({ "quests", "npcs", "objects", "items" }) do
     local rec = load("return " .. dump[kind][id])()
     -- a few quest titles come out of the data file in Title Case; the game itself spells them properly (found by /lazy data verify)
     if kind == "quests" and NAMEFIX[id] then rec[srcIdx.name] = NAMEFIX[id] end
+    if kind == "items" and PLAIN[id] then
+      local was = load("return " .. PLAIN[id])()[1]
+      local now = rec[srcIdx.name]
+      if was and now and now:sub(1, #was + 4) == was .. " of " then rec[srcIdx.name] = was end
+    end
     local vals, last = {}, 0
     for i, name in ipairs(FIELDS[kind]) do
       local v = rec[srcIdx[name]]

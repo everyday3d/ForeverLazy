@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.52.19
+
+### Changed
+- FRESH quest data from QuestieDB 1.1.14! OHHHH, new creature spots, new objects, updated quests! GO GET 'EM!
+
 ## 0.52.18
 
 ### Fixed

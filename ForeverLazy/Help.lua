@@ -280,6 +280,9 @@ end
 -- What is new
 --------------------------------------------------------------------------------
 local NEW = {
+    { "0.52.19", {
+        "CHANGED: FRESH quest data from QuestieDB 1.1.14! OHHHH, new creature spots and new objects!",
+    } },
     { "0.52.18", {
         "FIXED: a mount trinket that was already on when you mounted no longer stays on after you get off.",
         "FIXED: gear you take off no longer shows as a new item in the bags.",
