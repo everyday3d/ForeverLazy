@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.53.3
+
+### Changed
+- Our action bars (LazyBars) are now marked experimental. They have known bugs and you may see errors.
+- If you had them on, they're switched off once. You can turn them back on in the options.
+- Turning them on now asks if you're sure first.
+
 ## 0.53.2
 
 ### Changed

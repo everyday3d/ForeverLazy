@@ -280,6 +280,11 @@ end
 -- What is new
 --------------------------------------------------------------------------------
 local NEW = {
+    { "0.53.3", {
+        "CHANGED: our action bars (LazyBars) are now marked experimental. They have known bugs and you may see errors.",
+        "CHANGED: if you had them on, they are switched off once. You can turn them back on in the options.",
+        "CHANGED: turning them on now asks if you are sure first.",
+    } },
     { "0.53.2", {
         "CHANGED: SHORTER TOOLTIPS! Drops, chests and sellers are one line each until you HOLD SHIFT!",
     } },

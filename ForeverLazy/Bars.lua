@@ -1043,6 +1043,14 @@ local function Start()
     local db = DB()
     -- the settings are loaded by another PLAYER_LOGIN handler, which may not have run yet
     if not db then if C_Timer and C_Timer.After then C_Timer.After(0, Start) end; return end
+    -- LazyBars became experimental: anyone who had it on is switched off once, and can say yes to it again
+    if not db.barsExperimental then
+        db.barsExperimental = true
+        if db.bars == true then
+            db.bars = nil
+            Print(L("Our action bars (LazyBars) are now experimental and have been turned off, because of bugs. You can turn them on again in the options."))
+        end
+    end
     if running or db.bars ~= true then return end
     local other = OtherBarsAddon()
     if other then
@@ -1124,12 +1132,30 @@ events:SetScript("OnEvent", function(_, event)
 end)
 
 --------------------------------------------------------------------------------
+-- LazyBars is experimental: turning it on asks first
+--------------------------------------------------------------------------------
+StaticPopupDialogs["FOREVERLAZY_BARS_EXPERIMENTAL"] = {
+    text = L("Our action bars (LazyBars) are EXPERIMENTAL and have known bugs. You may see errors, mostly in combat.\n\nAre you sure you want to turn them on?"),
+    button1 = YES or "Yes",
+    button2 = NO or "No",
+    OnAccept = function()
+        DB().bars, DB().barsExperimental = true, true
+        Print(L("type /reload to switch LazyBars ") .. "on")
+        if addon.RefreshOptions then addon.RefreshOptions() end
+    end,
+    timeout = 0, whileDead = true, hideOnEscape = true, preferredIndex = 3,
+}
+function addon.BarsAskOn() StaticPopup_Show("FOREVERLAZY_BARS_EXPERIMENTAL") end
+
+--------------------------------------------------------------------------------
 -- Commands
 --------------------------------------------------------------------------------
 local function Command(rest)
     local db = DB()
     local a, b, c = (rest or ""):lower():match("^%s*(%S*)%s*(%S*)%s*(%S*)")
-    if a == "on" or a == "off" then
+    if a == "on" and db.bars ~= true then
+        addon.BarsAskOn()
+    elseif a == "on" or a == "off" then
         db.bars = a == "on" or nil
         Print(L("type /reload to switch LazyBars ") .. a)
     elseif a == "move" then

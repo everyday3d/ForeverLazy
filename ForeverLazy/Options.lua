@@ -691,11 +691,22 @@ local function BuildControls(parent)
     Header(content, "LazyBars action bars")
     Label(content, L("Movable action bars with skins, in place of the game's. The same spells and keys are on them, and the pet and stance bars come too."))
     y = y - 36
-    Check(content, L("Use LazyBars: my own action bars in place of the game's (then /reload)"), 16,
+    Label(content, "|cffff8040" .. L("EXPERIMENTAL: our action bars have known bugs and may throw errors.") .. "|r")
+    y = y - 22
+    -- it says its own piece: ticking it on only asks, nothing is switched until you say yes
+    local wasQuiet = noConfirm
+    noConfirm = true
+    Check(content, L("Use LazyBars (experimental): my own action bars in place of the game's (then /reload)"), 16,
         function() return DB().bars == true end, function(v)
+            if v and addon.BarsAskOn then
+                addon.BarsAskOn()
+                if addon.RefreshOptions then addon.RefreshOptions() end
+                return
+            end
             DB().bars = v or nil
             addon.Print(L("type /reload to switch LazyBars ") .. (v and "on" or "off"))
         end)
+    noConfirm = wasQuiet
     Check(content, L("Show empty slots on LazyBars"), 16,
         function() return DB().barsEmpty == true end, function(v) DB().barsEmpty = v or nil; if addon.BarsRefresh then addon.BarsRefresh() end end)
     Check(content, L("Show key names on LazyBars"), 16,

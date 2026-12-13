@@ -9,6 +9,7 @@ function RefreshActions()
         end
     end
 end
+StaticPopupDialogs = {}
 local inCombat, forms = false, 0
 local function Thing(name, parent)
     local t = { shown = true, attrs = {}, scripts = {}, name = name, parent = parent, w = 45, h = 45, alpha = 1 }
@@ -136,7 +137,7 @@ test("off until switched on", function()
 end)
 
 test("stays out of the way of Dominos", function()
-    db.bars, loaded.Dominos = true, true
+    db.bars, db.barsExperimental, loaded.Dominos = true, true, true
     fire("PLAYER_LOGIN")
     assert(not addon.BarsRunning() and said[#said]:find("Dominos"))
     loaded.Dominos = nil
@@ -378,6 +379,19 @@ test("each character keeps its own layout", function()
     assert(addon.BarsLayout().bars[4].n == 12)
     UnitName = function() return "Tank Hanks" end
     assert(addon.BarsLayout().bars[4].n == 5)
+end)
+
+test("experimental: it is switched off once, and turning it on asks first", function()
+    local db = addon.GetDB()
+    local shown
+    StaticPopup_Show = function(which) shown = which end
+    db.bars, db.barsExperimental = true, nil
+    fire("PLAYER_LOGIN")
+    assert(db.bars == nil and db.barsExperimental, "switched off once")
+    addon.BarsCommandLine("on")
+    assert(shown == "FOREVERLAZY_BARS_EXPERIMENTAL" and db.bars == nil, "asks before turning on")
+    StaticPopupDialogs[shown].OnAccept()
+    assert(db.bars == true, "on after yes")
 end)
 
 print(passed .. " passed, " .. failed .. " failed")
