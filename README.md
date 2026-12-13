@@ -5,7 +5,7 @@
 <p align="center">
   <img alt="Game" src="https://img.shields.io/badge/WoW-Forever-4db8ff?style=for-the-badge">
   <img alt="Interface" src="https://img.shields.io/badge/interface-16001-ffd94d?style=for-the-badge">
-  <img alt="Version" src="https://img.shields.io/badge/version-0.52.19-6bd16b?style=for-the-badge">
+  <img alt="Version" src="https://img.shields.io/badge/version-0.53.0-6bd16b?style=for-the-badge">
   <img alt="License" src="https://img.shields.io/badge/license-GPL--3.0-ff9ad5?style=for-the-badge">
 </p>
 
@@ -25,6 +25,13 @@ It knows your quests, your bags, your professions and the MAP, and its COMPASS p
 <p align="center">Get it on <a href="https://www.curseforge.com/wow/addons/foreverlazy">CurseForge</a>, or grab the zip from the <a href="https://github.com/everyday3d/ForeverLazy/releases/latest">latest release</a>.</p>
 
 ---
+
+## What's new in 0.53.0
+
+- **TIPPLE TOOLTIPS:** a glass look, plus where items drop, who sells them, which quests want them and keep or sell. OHHHH YES!
+- **WHO IS THAT?!** A player's spec on the tooltip, every talent with Shift.
+- **NOTES:** `/lazy note` on a player, creature or item.
+- **HATE IT?!** `/lazy tooltips off` and your old tooltips come right back.
 
 ## What's new in 0.52.19
 

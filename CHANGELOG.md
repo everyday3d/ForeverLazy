@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.53.0
+
+### New
+- **TIPPLE TOOLTIPS ARE IN!** OHHHHH! YOUR TOOLTIPS GOT DRESSED UP! A dark glass panel with round corners, and the edge takes the colour of the item's quality or the player's class!
+- **IT TELLS YOU THINGS!** What drops it, which chests hold it, who sells it, which quests want it, what a vendor pays and what you can make with it. HOLD SHIFT FOR MORE!
+- **KEEP OR SELL?!** It SAYS SO! Right there! Stop vendoring quest stuff!
+- **WHO IS THAT?!** Point at a player and get their spec! Hold Shift and get EVERY TALENT!
+- **YOUR OWN NOTES:** `/lazy note <text>` on whoever you've targeted or on an item, and `/lazy notes` lists them.
+- **HATE IT?!** Untick **Tipple tooltips** under Bags and items, or type `/lazy tooltips off`, and your old tooltips COME RIGHT BACK! AAAAHHHHH!
+
 ## 0.52.19
 
 ### Changed

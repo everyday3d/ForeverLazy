@@ -32,7 +32,7 @@ local PAGES = {
     { "Quests and map", { "Quest map", "Services on the map", "Map pins", "Quest tracker", "Finding quests", "Accepting and handing in", "Quest hints", "Dungeons and class quests", "Quest sounds", "Library books" } },
     { "Combat", { "Nameplates", "Which plates", "Plates v2", "Plates v1", "Damage meter", "Gear" } },
     { "My class", { "Class options", "Paladin blessings", "Paladin helpers", "Paladin panel", "Hunter pet", "Shaman panel", "Totems", "Shaman buffs", "Shaman helpers" } },
-    { "Bags and items", { "Bags", "Riding", "Item help", "Selling and looting", "Item tooltips", "Crafting", "Ore and herb nodes" } },
+    { "Bags and items", { "Bags", "Riding", "Item help", "Selling and looting", "Tipple tooltips", "Item tooltips", "Crafting", "Ore and herb nodes" } },
     { "Pillbox UF", { "Pillbox UF frames" } },
     { "Action bars", { "LazyBars action bars", "Each bar", "XP, bag and menu bars", "Action bars" } },
     { "Minimap", { "Minimap looks and extras", "Minimap button box" } },
@@ -1372,6 +1372,27 @@ local function BuildControls(parent)
         function() return DB().mapRoute ~= false end, function(v) DB().mapRoute = v; if addon.DrawRouteLines then addon.DrawRouteLines() end end)
     Check(content, L("... and draw lines between them"), 16,
         function() return DB().mapRouteLines == true end, function(v) DB().mapRouteLines = v; if addon.DrawRouteLines then addon.DrawRouteLines() end end)
+    Header(content, "Tipple tooltips")
+    local function Tip(text, x, key, offByDefault)
+        Check(content, L(text), x,
+            function() if offByDefault then return DB()[key] == true end return DB()[key] ~= false end,
+            function(v)
+                if offByDefault then DB()[key] = v and true or nil elseif v then DB()[key] = nil else DB()[key] = false end
+                if ns.tipple and ns.tipple.ApplyLook then ns.tipple.ApplyLook() end
+            end)
+    end
+    Tip("Tipple tooltips (untick for the tooltips as they were)", 16, "tippleTips")
+    Tip("Glass look for tooltips", 32, "tipLook")
+    Tip("Edges in the colour of the item's quality, or the player's class", 32, "tipEdges")
+    Tip("Say what drops an item and who sells it", 32, "tipSources")
+    Tip("Say which quests want an item", 32, "tipQuests")
+    Tip("Say keep or sell: a quest or recipe uses it, or it is safe to sell", 32, "tipKeepSell")
+    Tip("Show what a vendor pays for an item", 32, "tipPrice")
+    Tip("Show what this character can craft with an item", 32, "tipRecipes")
+    Tip("... and what my other characters can craft", 48, "tipCraftAlts", true)
+    Tip("Show a player's spec when I point at them", 32, "tipShowSpec")
+    Tip("... and with Shift, the talents they took", 48, "tipTalents")
+
     Header(content, "Item tooltips")
     Check(content, L("Item tooltips show how many I have in bags, bank, mail and worn"), 16,
         function() return DB().itemTooltip ~= false end, function(v) DB().itemTooltip = v end)

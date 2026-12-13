@@ -183,6 +183,7 @@ local function Ask(unit, guid)
 end
 
 local function OnTooltip()
+    if ns.tipple and not ns.tipple.Quiet() then return end          -- Tipple's tooltips say the spec themselves
     if not On() then return end
     local unit = TipUnit()
     if not unit then return end

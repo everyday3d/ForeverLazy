@@ -280,6 +280,12 @@ end
 -- What is new
 --------------------------------------------------------------------------------
 local NEW = {
+    { "0.53.0", {
+        "NEW: TIPPLE TOOLTIPS! OHHHH! Point at something and it TELLS you! Glass look, where it drops, who sells it, which quests want it, keep or sell!",
+        "NEW: point at a player for their spec! HOLD SHIFT for every talent!",
+        "NEW: /lazy note to stick your own note on a player, creature or item.",
+        "NEW: hate it?! Untick Tipple tooltips under Bags and items, or /lazy tooltips off. Your old tooltips come RIGHT BACK!",
+    } },
     { "0.52.19", {
         "CHANGED: FRESH quest data from QuestieDB 1.1.14! OHHHH, new creature spots and new objects!",
     } },
