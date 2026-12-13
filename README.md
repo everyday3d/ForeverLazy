@@ -5,7 +5,7 @@
 <p align="center">
   <img alt="Game" src="https://img.shields.io/badge/WoW-Forever-4db8ff?style=for-the-badge">
   <img alt="Interface" src="https://img.shields.io/badge/interface-16001-ffd94d?style=for-the-badge">
-  <img alt="Version" src="https://img.shields.io/badge/version-0.53.1-6bd16b?style=for-the-badge">
+  <img alt="Version" src="https://img.shields.io/badge/version-0.53.2-6bd16b?style=for-the-badge">
   <img alt="License" src="https://img.shields.io/badge/license-GPL--3.0-ff9ad5?style=for-the-badge">
 </p>
 
@@ -30,16 +30,13 @@ Type `/lazy debug` in chat. It prints your version and any errors from this addo
 
 ---
 
+## What's new in 0.53.2
+
+- **SHORTER TOOLTIPS:** HOLD SHIFT for where things come from. OHHHH YES!
+
 ## What's new in 0.53.1
 
 - **SOMETHING BROKE?!** `/lazy debug` TELLS you why! OHHHH YES!
-
-## What's new in 0.53.0
-
-- **TIPPLE TOOLTIPS:** a glass look, plus where items drop, who sells them, which quests want them and keep or sell. OHHHH YES!
-- **WHO IS THAT?!** A player's spec on the tooltip, every talent with Shift.
-- **NOTES:** `/lazy note` on a player, creature or item.
-- **HATE IT?!** `/lazy tooltips off` and your old tooltips come right back.
 
 ## What's new in 0.52.18
 

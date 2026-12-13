@@ -280,6 +280,9 @@ end
 -- What is new
 --------------------------------------------------------------------------------
 local NEW = {
+    { "0.53.2", {
+        "CHANGED: SHORTER TOOLTIPS! Drops, chests and sellers are one line each until you HOLD SHIFT!",
+    } },
     { "0.53.1", {
         "NEW: something broke?! /lazy debug prints your version, any errors, and why your riding set did or did not go on!",
     } },

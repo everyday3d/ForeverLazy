@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.53.2
+
+### Changed
+- **SHORTER TOOLTIPS!** OHHHH! No more tooltip as TALL AS YOUR SCREEN! Drops, chests and sellers are ONE LINE EACH until you HOLD SHIFT!
+
 ## 0.53.1
 
 Fully restart the game after updating (this version adds a new file).

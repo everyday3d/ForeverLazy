@@ -3,7 +3,7 @@ local ADDON, ns = ...
 local addon = ns.tipple
 local Lib = ns.LibTipple
 
-local SHOW, MORE = 3, 10          -- how many of each, and with Shift held
+local SHOW, MORE = 3, 8          -- how many of each, and with Shift held
 
 local function Level(s)
     if not s.minLevel then return "" end
@@ -13,7 +13,13 @@ end
 
 local function Section(out, title, list, kind, right)
     if #list == 0 then return end
-    local n = (IsShiftKeyDown and IsShiftKeyDown()) and MORE or SHOW
+    local shift = IsShiftKeyDown and IsShiftKeyDown()
+    -- where it comes from is one short line until Shift is held, so the tooltip stays small
+    if not shift and (kind == "drops" or kind == "objects" or kind == "vendors") then
+        out[#out + 1] = { title, "Shift: " .. #list, r = 0.20, g = 0.84, b = 0.75 }
+        return
+    end
+    local n = shift and MORE or SHOW
     out[#out + 1] = { title, r = 0.20, g = 0.84, b = 0.75 }
     for i = 1, math.min(n, #list) do
         local s = list[i]
