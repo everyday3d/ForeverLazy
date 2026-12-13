@@ -10,7 +10,7 @@
 Fully restart the game after updating (this version adds a new file).
 
 ### New
-- **SOMETHING BROKE?!** Type `/lazy debug`! It prints your version, any errors, AND why your riding set did or didn't go on! OHHHHH!
+- **Debug command:** `/lazy debug` prints your version, any errors, and why your riding set did or did not go on.
 
 ## 0.53.0
 

@@ -36,7 +36,7 @@ Type `/lazy debug` in chat. It prints your version and any errors from this addo
 
 ## What's new in 0.53.1
 
-- **SOMETHING BROKE?!** `/lazy debug` TELLS you why! OHHHH YES!
+- **Debug command:** `/lazy debug` says why something did not work.
 
 ## What's new in 0.52.18
 
