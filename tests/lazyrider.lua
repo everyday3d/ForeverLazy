@@ -27,4 +27,11 @@ SlashCmdList.LAZYRIDER("what"); assert(heard("/rider opens your riding set"))
 addon, heard = Load(true)
 SlashCmdList.LAZYRIDER("off")
 assert(addon.GetDB().autoCarrot == nil and heard("staying out of the way"))
-print("1 passed, 0 failed")
+addon = Load(false)
+GetRealZoneText, GetZoneText, GetSubZoneText = function() return "Elwynn" end, function() return "Elwynn" end, function() return "" end
+local why = table.concat(addon.RideWhy(), "\n")
+assert(why:find("not mounted") and why:find("Carrot on a Stick: you are not carrying it"), why)
+IsMounted, InCombatLockdown = function() return true end, function() return true end
+why = table.concat(addon.RideWhy(), "\n")
+assert(why:find("you are mounted") and why:find("in combat"), why)
+print("2 passed, 0 failed")

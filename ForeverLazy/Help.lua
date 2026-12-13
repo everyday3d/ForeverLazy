@@ -280,6 +280,9 @@ end
 -- What is new
 --------------------------------------------------------------------------------
 local NEW = {
+    { "0.53.1", {
+        "NEW: something broke?! /lazy debug prints your version, any errors, and why your riding set did or did not go on!",
+    } },
     { "0.53.0", {
         "NEW: TIPPLE TOOLTIPS! OHHHH! Point at something and it TELLS you! Glass look, where it drops, who sells it, which quests want it, keep or sell!",
         "NEW: point at a player for their spec! HOLD SHIFT for every talent!",

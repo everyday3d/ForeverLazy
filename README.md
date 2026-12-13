@@ -5,7 +5,7 @@
 <p align="center">
   <img alt="Game" src="https://img.shields.io/badge/WoW-Forever-4db8ff?style=for-the-badge">
   <img alt="Interface" src="https://img.shields.io/badge/interface-16001-ffd94d?style=for-the-badge">
-  <img alt="Version" src="https://img.shields.io/badge/version-0.53.0-6bd16b?style=for-the-badge">
+  <img alt="Version" src="https://img.shields.io/badge/version-0.53.1-6bd16b?style=for-the-badge">
   <img alt="License" src="https://img.shields.io/badge/license-GPL--3.0-ff9ad5?style=for-the-badge">
 </p>
 
@@ -24,7 +24,15 @@ It knows your quests, your bags, your professions and the MAP, and its COMPASS p
 
 <p align="center">Get it on <a href="https://www.curseforge.com/wow/addons/foreverlazy">CurseForge</a>, or grab the zip from the <a href="https://github.com/everyday3d/ForeverLazy/releases/latest">latest release</a>.</p>
 
+## Something not working?
+
+Type `/lazy debug` in chat. It prints your version and any errors from this addon since you logged in. Do the thing that goes wrong, then type it. Screenshot the lines and send them with your report.
+
 ---
+
+## What's new in 0.53.1
+
+- **SOMETHING BROKE?!** `/lazy debug` TELLS you why! OHHHH YES!
 
 ## What's new in 0.53.0
 
@@ -32,10 +40,6 @@ It knows your quests, your bags, your professions and the MAP, and its COMPASS p
 - **WHO IS THAT?!** A player's spec on the tooltip, every talent with Shift.
 - **NOTES:** `/lazy note` on a player, creature or item.
 - **HATE IT?!** `/lazy tooltips off` and your old tooltips come right back.
-
-## What's new in 0.52.19
-
-- **FRESH quest data:** QuestieDB 1.1.14, with new creature spots and objects. OHHHH YES!
 
 ## What's new in 0.52.18
 

@@ -16,7 +16,10 @@ local function Count(id)
     local f = (C_Item and C_Item.GetItemCount) or GetItemCount
     return f and f(id) or 0
 end
+-- for /rider why: what was last put on, what the game said about it, and the last error in here
+local lastEquip, refused, lastError
 local function Equip(item, slot)
+    lastEquip = { item = item, slot = slot, at = GetTime and GetTime() or 0 }
     local f = (C_Item and C_Item.EquipItemByName) or EquipItemByName
     if f then pcall(f, item, slot) end
 end
@@ -619,6 +622,73 @@ function addon.RideWindow()
     if window:IsShown() then window:Hide() else window:Show(); Redraw() end
 end
 
+--------------------------------------------------------------------------------
+-- Why did nothing change? (/rider why)
+--------------------------------------------------------------------------------
+local function Blocked()
+    if InCombatLockdown and InCombatLockdown() or UnitAffectingCombat and UnitAffectingCombat("player") then return "you are in combat" end
+    if UnitIsDeadOrGhost and UnitIsDeadOrGhost("player") then return "you are dead" end
+    if CursorHasItem and CursorHasItem() then return "you are holding an item on the cursor" end
+    if SpellIsTargeting and SpellIsTargeting() then return "a spell is waiting for a target" end
+    if UnitCastingInfo and UnitCastingInfo("player") then return "you are casting" end
+end
+
+function addon.RideWhy()
+    local db = addon.GetDB and addon.GetDB()
+    if not db then return { "my settings have not loaded" } end
+    local out = {}
+    local function Line(text) out[#out + 1] = text end
+    if OtherDoesIt() then Line("another of my addons looks after the riding set, so this one does nothing"); return out end
+    if db.autoCarrot == false then Line("the riding set is OFF (/rider on turns it on)") end
+    if not (IsMounted and IsMounted()) then Line("you are not mounted: the riding set only goes on in the saddle")
+    elseif UnitOnTaxi and UnitOnTaxi("player") then Line("you are on a flight path: nothing changes there")
+    elseif duelUntil > Now() then Line("a duel was asked for, so your own gear stays on")
+    else Line("you are mounted") end
+    local blocked = Blocked()
+    if blocked then Line("gear cannot be changed right now: " .. blocked) end
+
+    local two = db.mountTrinketTwo == true
+    local wants = two and { { Wanted(db), SLOT_A }, { WantedTwo(db), SLOT } } or { { Wanted(db), SLOT } }
+    for i, w in ipairs(wants) do
+        local id, info, why = w[1], Info(w[1]), nil
+        if WornCount(id) >= ((i == 2 and id == Wanted(db)) and 2 or 1) then why = "it is on"
+        elseif Count(id) == 0 then why = "you are not carrying it"
+        elseif not Usable(id) then why = "it only works in " .. tostring(info and info.area) .. ", and you are not there"
+        elseif handled[i] then why = "already put on once this ride, or given up: get off and mount again"
+        elseif tried[i] > 0 then why = "tried " .. tried[i] .. " times and the game has not put it on"
+        else why = "not on yet" end
+        Line("trinket slot " .. w[2] .. ", " .. Name(id) .. ": " .. why)
+    end
+
+    local list, found = Carried(), 0
+    for _, row in ipairs(ROWS) do
+        local slot = row[1]
+        if slot ~= 13 and slot ~= 14 then
+            local pick = Choices(db)[slot]
+            local key, at = Target(db, slot, list)
+            if pick == false then Line(row[2] .. ": set to be left alone")
+            elseif key then
+                found = found + 1
+                if not at then Line(row[2] .. ": the riding item is on")
+                elseif done[slot] == key then Line(row[2] .. ": put on once and taken off by hand, so it stays off this ride")
+                elseif (goes[slot] or 0) >= 4 then Line(row[2] .. ": tried 4 times and the game would not put it on")
+                else Line(row[2] .. ": " .. (LinkName(list[at].link) or "an item") .. " is waiting to go on") end
+            elseif pick then
+                found = found + 1
+                Line(row[2] .. ": your pick is not in your bags, is locked, or does not work in this area")
+            end
+        end
+    end
+    if found == 0 then Line("no other mount-speed gear or enchants found (drop an item on a line in /rider to choose one)") end
+    for _, c in ipairs(list) do
+        local r = Ride(c.key, c.link)
+        if r and r.speed > 0 and r.boe and not c.bound then Line((LinkName(c.link) or "an item") .. " is skipped: it would bind when equipped") end
+    end
+    if refused then Line("the game refused a swap: " .. refused) end
+    if lastError then Line("error: " .. lastError) end
+    return out
+end
+
 local frame = CreateFrame("Frame")
 local acc, wasMounted = 0, nil
 frame:SetScript("OnUpdate", function(_, dt)
@@ -628,11 +698,16 @@ frame:SetScript("OnUpdate", function(_, dt)
     if mounted ~= wasMounted then wasMounted = mounted; acc = 0.5 end
     if acc < 0.5 then return end
     acc = 0
-    pcall(addon.CarrotStep)
+    local ok, err = pcall(addon.CarrotStep)
+    if not ok then lastError = tostring(err) end
 end)
 if frame.RegisterEvent then
-    for _, e in ipairs({ "DUEL_REQUESTED", "DUEL_FINISHED", "PLAYER_ENTERING_WORLD" }) do pcall(frame.RegisterEvent, frame, e) end
-    frame:SetScript("OnEvent", function(_, event)
+    for _, e in ipairs({ "DUEL_REQUESTED", "DUEL_FINISHED", "PLAYER_ENTERING_WORLD", "UI_ERROR_MESSAGE" }) do pcall(frame.RegisterEvent, frame, e) end
+    frame:SetScript("OnEvent", function(_, event, a, b)
+        if event == "UI_ERROR_MESSAGE" then
+            if lastEquip and Now() - lastEquip.at < 1.5 then refused = tostring(b or a) end
+            return
+        end
         if event == "DUEL_REQUESTED" then addon.RideDuel(true) elseif event == "DUEL_FINISHED" then addon.RideDuel(false) end
         acc = 0.5
     end)

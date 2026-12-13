@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.53.1
+
+Fully restart the game after updating (this version adds a new file).
+
+### New
+- **SOMETHING BROKE?!** Type `/lazy debug`! It prints your version, any errors, AND why your riding set did or didn't go on! OHHHHH!
+
 ## 0.53.0
 
 ### New
