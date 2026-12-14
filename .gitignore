@@ -8,6 +8,7 @@ Thumbs.db
 ForeverLazy/media/custom/
 
 # ForeverLazyCompass: copies of shared files, made by tools/sync_compass.ps1
+ForeverLazyCompass/Thanks.lua
 ForeverLazyCompass/CompassExtras.lua
 ForeverLazyCompass/CompassBar.lua
 ForeverLazyCompass/Data.lua

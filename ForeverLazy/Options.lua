@@ -979,8 +979,19 @@ local function BuildControls(parent)
     ChatCheck(L("Tabs fade away until the mouse is over them"), "chatTabFade")
     ChatCheck(L("Sticky channels (the input box remembers say, yell, guild, raid ...)"), "chatSticky")
     ChatCheck(L("An extra sound when someone whispers me"), "chatWhisperSound")
-    Check(content, L("Thank people outside my group who buff me (/thank)"), 16,
+    Check(content, L("Thank people who buff me"), 16,
         function() return DB().autoThank == true end, function(v) DB().autoThank = v or nil end)
+    Radio(content, "Thank with:", "thankHow", { { "emote", "/thank" }, { "custom", "My own emote" }, { "whisper", "A whisper" } })
+    Check(content, L("... but not people in my group"), 32,
+        function() return DB().thankSkipGroup ~= false end, function(v) DB().thankSkipGroup = v and true or false end)
+    Check(content, L("... and tell me who buffed me"), 32,
+        function() return DB().thankNote ~= false end, function(v) DB().thankNote = v and true or false end)
+    Slider(content, L("Seconds before thanking the same person again"), 0, 600, 30, "%d",
+        function() return tonumber(DB().thankWait) or 60 end, function(v) DB().thankWait = v end)
+    Slider(content, L("Ignore buffs shorter than (seconds)"), 0, 600, 30, "%d",
+        function() return tonumber(DB().thankShort) or 60 end, function(v) DB().thankShort = v end)
+    Button(content, L("Change the words"), 16, 160, function() if addon.ThankAskWords then addon.ThankAskWords() end end)
+    Button(content, L("Test the thank-you"), 190, 160, function() if addon.ThankPreview then addon.ThankPreview() end end, true)
     Slider(content, L("Chat font size"), 8, 24, 1, "%d",
         function() return tonumber(DB().chatFontSize) or 14 end,
         function(v) DB().chatFontSize = v; if addon.ChatApply then addon.ChatApply() end end)
@@ -1458,9 +1469,9 @@ local function BuildControls(parent)
     Button(content, L("Put the panel back at the top"), 176, 190, function() addon:HandleExtraCommand("route", "reset") end, true)
     Header(content, "Compass")
     if addon.compassHost then
-        Label(content, L("ForeverLazy Compass is installed, so the compass is its bar and its settings are used. Forever Lazy adds your next stop to it."))
+        Label(content, L("TrueNorth is installed, so the compass is its bar and its settings are used. Forever Lazy adds your next stop to it."))
         y = y - 36
-        Button(content, L("Open ForeverLazy Compass settings"), 16, 260, function() addon.compassHost.OpenOptions() end, true)
+        Button(content, L("Open TrueNorth settings"), 16, 260, function() addon.compassHost.OpenOptions() end, true)
     else
     Label(content, L("The compass works on its own: turning the arrows off or hiding them does nothing to it. Right-click the bar for a quick menu, and hover a marker to see what it is."))
     y = y - 36

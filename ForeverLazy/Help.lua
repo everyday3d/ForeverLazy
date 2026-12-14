@@ -280,6 +280,11 @@ end
 -- What is new
 --------------------------------------------------------------------------------
 local NEW = {
+    { "0.55.0", {
+        "NEW: the THANK-YOU got a glow-up! /thank, your own emote or a whisper, and it tells you who buffed you!",
+        "CHANGED: waits 60 seconds before thanking the same person, skips buffs under 60 seconds. Both are sliders!",
+        "CHANGED: the compass add-on is now called TRUENORTH!",
+    } },
     { "0.54.1", {
         "FIXED: THE DAMAGE METER BUTTONS ARE BACK! A narrow chat tab shoved them off the top. Now it is ONE PLAYER, ONE LINE!",
     } },

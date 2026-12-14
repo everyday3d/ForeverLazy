@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.55.0
+
+### New
+- **THE THANK-YOU GOT A GLOW-UP!** OHHHHH! Somebody buffs you? Thank 'em with **/thank**, YOUR OWN EMOTE or a **WHISPER**! `%n` is their name, `%s` is the buff!
+- **TELLS YOU WHO!** A line only you see: WHO buffed you with WHAT!
+- **TEST IT!** A button shows what you'd say, without saying it!
+
+### Changed
+- It now waits **60 seconds** before thanking the same person again (was 300) and skips buffs shorter than **60 seconds** (was 120). BOTH ARE SLIDERS!
+- You can thank your own group too, if you want! AAAAHHHHH!
+- The compass add-on is now called **TRUENORTH**!
+
 ## 0.54.1
 
 ### Fixed

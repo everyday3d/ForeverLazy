@@ -38,8 +38,8 @@ test("the rules", function()
         for k, v in pairs(change) do b[k] = v end
         assert(addon.ThankVerdict(b, {}, 1000) == false)
     end
-    assert(addon.ThankVerdict(ok, { Bob = 900 }, 1000) == false)
-    assert(addon.ThankVerdict(ok, { Bob = 100 }, 1000) == true)
+    assert(addon.ThankVerdict(ok, { Bob = 950 }, 1000) == false)
+    assert(addon.ThankVerdict(ok, { Bob = 900 }, 1000) == true)
 end)
 test("off until turned on", function()
     buffs = {}; Aura()
@@ -54,11 +54,31 @@ test("a stranger's new buff is thanked once; what I already had and my group's a
     assert(#emotes == 0)
     buffs[#buffs + 1] = Buff("Mark of the Wild", "nameplate1"); Aura()
     assert(#emotes == 1 and emotes[1] == "THANK nameplate1", tostring(emotes[1]))
+    now = now + 30
     buffs[#buffs + 1] = Buff("Thorns", "nameplate1", 3000, 600); Aura()
     assert(#emotes == 1, "the same person a moment later")
-    now = now + 400
+    now = now + 100
     buffs[1] = Buff("Fortitude", "nameplate1", 4000); Aura()          -- cast again
     assert(#emotes == 2)
+end)
+test("my own words, as a whisper or an emote", function()
+    local sent = {}
+    SendChatMessage = function(text, kind, _, who) sent[#sent + 1] = kind .. " " .. tostring(who) .. " " .. text end
+    addon.HandleExtraCommand(addon, "thank", "how whisper")
+    addon.HandleExtraCommand(addon, "thank", "text Cheers %n, lovely %s (100%)")
+    now = now + 100
+    buffs[#buffs + 1] = Buff("Spirit", "nameplate1"); Aura()
+    assert(sent[1] == "WHISPER Stranger Cheers Stranger, lovely Spirit (100%)", tostring(sent[1]))
+    db.thankHow, db.thankText = "custom", nil
+    now = now + 100
+    buffs[#buffs + 1] = Buff("Kings", "nameplate1"); Aura()
+    assert(sent[2] == "EMOTE nil thanks Stranger for the Kings.", tostring(sent[2]))
+end)
+test("my group is thanked only when I allow it", function()
+    local b = { duration = 1800, name = "Pal", isPlayer = true, inGroup = true }
+    assert(addon.ThankVerdict(b, {}, 1000) == false)
+    db.thankSkipGroup = false
+    assert(addon.ThankVerdict(b, {}, 1000) == true)
 end)
 print(string.format("\n%d passed, %d failed", passed, failed))
 os.exit(failed == 0 and 0 or 1)
