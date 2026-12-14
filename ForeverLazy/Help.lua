@@ -280,6 +280,9 @@ end
 -- What is new
 --------------------------------------------------------------------------------
 local NEW = {
+    { "0.54.1", {
+        "FIXED: THE DAMAGE METER BUTTONS ARE BACK! A narrow chat tab shoved them off the top. Now it is ONE PLAYER, ONE LINE!",
+    } },
     { "0.54.0", {
         "NEW: NEW STYLE BAGS! OHHHH! Categories down the left, click one to see only that! In the bags' ... settings, click Style until it says new!",
         "NEW: LIBRARY BOOKS! All 40, green checks, a count, and the ones you are carrying PULSE GOLD!",

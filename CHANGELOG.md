@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.54.1
+
+### Fixed
+- **THE METER BUTTONS ARE BACK!** In a narrow chat tab the rows wrapped and SHOVED THEM OFF THE TOP! Now it's ONE PLAYER, ONE LINE! OHHHHH!
+
 ## 0.54.0
 
 ### New

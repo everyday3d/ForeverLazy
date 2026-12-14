@@ -136,6 +136,56 @@ local function EnsureFrame()
     return frame
 end
 
+-- How wide a line comes out in the tab's own font, or nil when that cannot be measured. A line wider than the tab wraps onto a
+-- second one, and then the buttons at the top are pushed out of sight.
+local ruler, rulerOn
+local slack, slackWidth, unchecked = 0, nil, false      -- learnt from rows that came out wrapped all the same
+local function TextWidth(text)
+    if not (frame and frame.GetFont and frame.CreateFontString) then return nil end
+    local ok, w = pcall(function()
+        if rulerOn ~= frame or not (ruler and ruler.GetStringWidth and ruler:GetStringWidth()) then ruler, rulerOn = frame:CreateFontString(nil, "ARTWORK", "ChatFontNormal"), frame end
+        local font, size, flags = frame:GetFont()
+        if font then ruler:SetFont(font, size, flags) end
+        -- the pictures in a line (icon, bar) are added up by their own widths: the game's measure comes out short of them
+        local pictures = 0
+        local words = text:gsub("|T[^:|]*:%d+:(%d+)[^|]*|t", function(n) pictures = pictures + tonumber(n); return "" end)
+        ruler:SetText(words)
+        local width = ruler:GetStringWidth() + pictures
+        ruler:Hide()
+        return width
+    end)
+    return ok and tonumber(w) or nil
+end
+local function TabWidth()
+    local w = frame and frame.GetWidth and frame:GetWidth()
+    w = tonumber(w)
+    if w ~= slackWidth then slack, slackWidth = 0, w end                 -- the tab was resized: measure afresh
+    return w and w > 50 and w - 50 - slack or nil      -- (a margin: rows come out wider in the tab than they measure)
+end
+local function Fits(text)
+    local room, w = TabWidth(), TextWidth(text)
+    return not (room and w) or w <= room
+end
+
+-- The sure test is what the game drew: a row on two lines means less room than was thought, so take some away and draw again.
+local function CheckWraps()
+    if not (unchecked and frame and type(frame.visibleLines) == "table") then return end
+    local seen, wrapped = 0, 0
+    pcall(function()
+        for _, line in ipairs(frame.visibleLines) do
+            if line:IsShown() and (line:GetText() or "") ~= "" then
+                seen = seen + 1
+                if (tonumber(line:GetNumLines()) or 1) > 1 then wrapped = wrapped + 1 end
+            end
+        end
+    end)
+    if seen == 0 then return end            -- not drawn yet: look again next time
+    unchecked = false
+    if wrapped > 0 then slack = math.min(160, slack + 16) end
+    local db = DB()
+    if db then db.meterFit = { width = slackWidth, slack = slack, rows = seen, wrapped = wrapped } end     -- (for bug reports)
+end
+
 --------------------------------------------------------------------------------
 -- Reading the game's meter and drawing it
 --------------------------------------------------------------------------------
@@ -306,27 +356,30 @@ local function BuildLines()
     local order = {}
     scroll = math.max(0, math.min(scroll, #rows - maxRows))
     for i = 1, math.min(maxRows, #rows) do order[i] = scroll + i end
+    local more = ""
     if scroll > 0 then
-        lines[1] = lines[1] .. string.format("  |cff888888%d-%d of %d|r", scroll + 1, scroll + #order, #rows)
+        more = string.format("  |cff888888%d-%d of %d|r", scroll + 1, scroll + #order, #rows)
     elseif #rows > maxRows then
-        lines[1] = lines[1] .. string.format("  |cff888888%d players, scroll|r", #rows)
+        more = string.format("  |cff888888%d players, scroll|r", #rows)
+    end
+    if Fits(lines[1] .. more) then
+        lines[1] = lines[1] .. more
+    else                    -- a narrow tab: drop the fight's length before the count
+        lines[1] = string.format("|cffffd100%s|r", metric.label)
+        if Fits(lines[1] .. more) then lines[1] = lines[1] .. more end
     end
     if scroll == 0 and #rows > maxRows then
         for i = maxRows + 1, #rows do
             if rows[i].isLocalPlayer then order[maxRows] = i; break end
         end
     end
+    local cards = {}
     for slot, i in ipairs(order) do
         local src = rows[i]
         local amount = tonumber(src.totalAmount) or 0
         local r, g, b, hex = ClassColour(src.classFilename)
         -- a Details-style bar: the class colour for the share of the top player, a dark track for the rest
-        local BARW = 90
-        local width = (maxAmount and maxAmount > 0) and math.max(2, math.floor(BARW * amount / maxAmount)) or 2
-        local bar = string.format("|TInterface\\Buttons\\WHITE8X8:10:%d:0:0:8:8:0:8:0:8:%d:%d:%d|t", width, r, g, b)
-        if width < BARW then
-            bar = bar .. string.format("|TInterface\\Buttons\\WHITE8X8:10:%d:0:0:8:8:0:8:0:8:50:50:55|t", BARW - width)
-        end
+
         -- the class icon in front
         local icon = ""
         local tc = _G.CLASS_ICON_TCOORDS and src.classFilename and _G.CLASS_ICON_TCOORDS[src.classFilename]
@@ -352,7 +405,37 @@ local function BuildLines()
         local detail
         if per and per > 0 and not isRate then detail = string.format("%s, %d%%", Short(per), pct) else detail = string.format("%d%%", pct) end
         local nameCol = src.isLocalPlayer and "ffffd100" or hex
-        lines[#lines + 1] = string.format("%s%s%d. |cff%s%s|r %s  %s |cff999999(%s)|r", icon, "", i, nameCol, linkName, bar, Short(amount), detail)
+        local head = string.format("%s%d. |cff%s%s|r", icon, i, nameCol, linkName)
+        local tail = string.format("%s |cff999999(%s)|r", Short(amount), detail)
+        cards[#cards + 1] = { head = head, tail = tail, short = Short(amount), amount = amount, r = r, g = g, b = b }
+    end
+    -- One player, one line. Every bar is the same width, so they can be compared: whatever the longest row leaves over.
+    local BARW, room = 90, TabWidth()
+    local function Room(tail)
+        local least
+        for _, c in ipairs(cards) do
+            local used = TextWidth(c.head .. "   " .. (tail and c.tail or c.short))
+            if used then least = math.min(least or 1000, math.floor(room - used - 6)) end
+        end
+        return least
+    end
+    local detailed = true
+    if room then
+        local left = Room(true)
+        if left and left < 60 then detailed, left = false, Room(false) end       -- the bar matters more than the percent
+        if left then BARW = math.min(90, left) end
+    end
+    for _, c in ipairs(cards) do
+        local bar = ""
+        if BARW >= 16 then
+            local width = (maxAmount and maxAmount > 0) and math.max(2, math.floor(BARW * c.amount / maxAmount)) or 2
+            bar = string.format("|TInterface\\Buttons\\WHITE8X8:10:%d:0:0:8:8:0:8:0:8:%d:%d:%d|t", width, c.r, c.g, c.b)
+            if width < BARW then
+                bar = bar .. string.format("|TInterface\\Buttons\\WHITE8X8:10:%d:0:0:8:8:0:8:0:8:50:50:55|t", BARW - width)
+            end
+            bar = bar .. "  "
+        end
+        lines[#lines + 1] = c.head .. " " .. bar .. (detailed and c.tail or c.short)
     end
     if #rows == 0 then lines[#lines + 1] = "|cff888888nothing recorded yet|r" end
     if hiddenCount > 0 then lines[#lines + 1] = string.format("|cff888888(%d hidden while you fight)|r", hiddenCount) end
@@ -364,7 +447,10 @@ local function BuildLines()
     local short = { dps = "DPS", damage = "Damage", hps = "HPS", healing = "Healing" }
     local showing = short[db.meterMetric or "dps"] or metric.label
     local drop = "|Haddon:flmeter:menu|h|cff7fd4ff[" .. showing .. " |TInterface\\ChatFrame\\UI-ChatIcon-ScrollDown-Up:14:14|t]|r|h"
-    table.insert(lines, 1, drop .. "  " .. Choice("current", "This fight") .. "  " .. Choice("overall", "Everything") .. "   |Haddon:flmeter:reset|h|cffff7777[Reset]|r|h")
+    local reset = "|Haddon:flmeter:reset|h|cffff7777[Reset]|r|h"
+    local top = drop .. "  " .. Choice("current", "This fight") .. "  " .. Choice("overall", "Everything") .. "   " .. reset
+    if not Fits(top) then top = drop .. " " .. Choice("current", "Fight") .. " " .. Choice("overall", "All") .. " " .. reset end
+    table.insert(lines, 1, top)
     return lines
 end
 
@@ -376,6 +462,7 @@ local function Draw(lines, note)
     local key = (lines and table.concat(lines, "\n") or "") .. "|" .. tostring(note)
     if key == lastDrawn then return end
     lastDrawn = key
+    unchecked = true
     -- a chat frame can go bad under us (closed while we draw): never let that throw
     local ok = pcall(function()
         if f.Clear then f:Clear() elseif f.ClearAllMessages then f:ClearAllMessages() end
@@ -394,6 +481,7 @@ local function Refresh()
     local db = DB()
     if not db or db.meterOn ~= true then return end
     if hovering then return end
+    CheckWraps()
     local lines, why = BuildLines()
     if lines then
         lastLines = lines
