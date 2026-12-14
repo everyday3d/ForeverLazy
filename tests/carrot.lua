@@ -103,10 +103,10 @@ end)
 test("with Forever Lazy installed the compass leaves it to Forever Lazy", function()
     Fresh()
     foreverLazy, mounted = true, true
-    Load("ForeverLazyCompass").CarrotStep()
+    Load("TrueNorth").CarrotStep()
     assert(worn[14] == TRINKET)
     foreverLazy = false
-    Load("ForeverLazyCompass").CarrotStep()
+    Load("TrueNorth").CarrotStep()
     assert(worn[14] == CARROT)
 end)
 

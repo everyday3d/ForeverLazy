@@ -37,6 +37,7 @@ end
 
 local WHERE = {
     ForeverLazy = "curseforge.com/wow/addons/foreverlazy",
+    TrueNorth = "curseforge.com/wow/addons/truenorth",
 }
 
 function addon.UpdateLines()

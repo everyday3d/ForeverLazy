@@ -44,7 +44,7 @@ local function Start(opt)
     local g = { frames = {}, named = {}, said = {}, log = {}, objectives = {}, done = {}, later = {} }
     CreateFrame = function(_, name) local f = Frame(); g.frames[#g.frames + 1] = f; if name then g.named[name] = f end return f end
     UIParent = Frame()
-    ForeverLazyCompassDB, ForeverLazyCompass, TomTom, Questie, QuestieLoader, ForeverLazyDB = opt.saved, nil, opt.tomtom, opt.questie, opt.loader, nil
+    ForeverLazyCompassDB, TrueNorthDB, ForeverLazyCompass, TomTom, Questie, QuestieLoader, ForeverLazyDB = opt.saved, nil, nil, opt.tomtom, opt.questie, opt.loader, nil
     LibStub = function(name) return name == "HereBeDragons-2.0" and HBD or PINS end
     DEFAULT_CHAT_FRAME = { AddMessage = function(_, m) g.said[#g.said + 1] = m end }
     SlashCmdList = {}
@@ -70,15 +70,15 @@ local function Start(opt)
     C_SuperTrack, C_DeathInfo = nil, nil
     Settings = nil
     local ns = {}
-    for line in io.lines("ForeverLazyCompass/ForeverLazyCompass.toc") do
+    for line in io.lines("TrueNorth/TrueNorth.toc") do
         line = line:gsub("%s+$", "")
-        if line:match("%.lua$") then assert(loadfile("ForeverLazyCompass/" .. line:gsub("\\", "/")))("ForeverLazyCompass", ns) end
+        if line:match("%.lua$") then assert(loadfile("TrueNorth/" .. line:gsub("\\", "/")))("TrueNorth", ns) end
     end
     g.ns, g.addon = ns, ns.addon
     function g.Event(event, arg)
         for _, f in ipairs(g.frames) do if f.scripts.OnEvent then f.scripts.OnEvent(f, event, arg) end end
     end
-    g.Event("ADDON_LOADED", "ForeverLazyCompass")
+    g.Event("ADDON_LOADED", "TrueNorth")
     g.Event("PLAYER_LOGIN")
     function g.Draw()
         g.addon.Update(1)
@@ -163,7 +163,7 @@ test("only my top quest gets a skull: the others are thin ticks, a hand-in keeps
         list[i] = { instance = 1, x = (i - 3) * 20, y = 100, title = "Quest " .. i, line = "Things: 0/5", done = i == 4, id = i }
     end
     g.addon.Quests.TargetsNow = function() return list end
-    ForeverLazyCompassDB.compassPill = false          -- the ticks are the plain bar's
+    TrueNorthDB.compassPill = false          -- the ticks are the plain bar's
     local bar = g.Draw()
     eq(g.Shown(), 5)
     local skulls, ticks, asks = 0, 0, 0
@@ -185,12 +185,12 @@ end)
 test("pins: by command, on both maps, removed again", function()
     local g = Start()
     g.addon.Command("pin 45 60 herbs")
-    local p = ForeverLazyCompassDB.pins[1]
+    local p = TrueNorthDB.pins[1]
     eq(p.name, "herbs"); eq(p.map, 1429); eq(pinCount.world, 1); eq(pinCount.mini, 1)
-    g.addon.Command("pin"); eq(#ForeverLazyCompassDB.pins, 2); eq(ForeverLazyCompassDB.pins[2].zx, 0.25)
-    g.addon.Command("pin 450 60"); eq(#ForeverLazyCompassDB.pins, 2, "a pin off the map")
-    g.addon.Pins.Remove(p); eq(#ForeverLazyCompassDB.pins, 1)
-    g.addon.Command("pins clear"); eq(#ForeverLazyCompassDB.pins, 0); eq(pinCount.world, 0)
+    g.addon.Command("pin"); eq(#TrueNorthDB.pins, 2); eq(TrueNorthDB.pins[2].zx, 0.25)
+    g.addon.Command("pin 450 60"); eq(#TrueNorthDB.pins, 2, "a pin off the map")
+    g.addon.Pins.Remove(p); eq(#TrueNorthDB.pins, 1)
+    g.addon.Command("pins clear"); eq(#TrueNorthDB.pins, 0); eq(pinCount.world, 0)
 end)
 
 test("alt-click on the world map makes a pin, a plain click does not", function()
@@ -200,9 +200,9 @@ test("alt-click on the world map makes a pin, a plain click does not", function(
     local alt = false
     IsAltKeyDown = function() return alt end
     local g = Start()
-    canvas.hooks.OnMouseUp(canvas, "LeftButton"); eq(#ForeverLazyCompassDB.pins, 0)
+    canvas.hooks.OnMouseUp(canvas, "LeftButton"); eq(#TrueNorthDB.pins, 0)
     alt = true
-    canvas.hooks.OnMouseUp(canvas, "LeftButton"); eq(#ForeverLazyCompassDB.pins, 1); eq(ForeverLazyCompassDB.pins[1].zy, 0.4)
+    canvas.hooks.OnMouseUp(canvas, "LeftButton"); eq(#TrueNorthDB.pins, 1); eq(TrueNorthDB.pins[1].zy, 0.4)
     WorldMapFrame, IsAltKeyDown = nil, nil
 end)
 
@@ -211,7 +211,7 @@ test("my group is marked by initial, and can be switched off", function()
     units.party1 = { name = "Faulker", x = 0, y = 50 }
     local sources = g.addon.Collect(0, 0, 1, 500)
     eq(#sources, 1); eq(sources[1][5], "F"); eq(sources[1][4][1], 0.2)
-    ForeverLazyCompassDB.showParty = false
+    TrueNorthDB.showParty = false
     eq(#(g.addon.Collect(0, 0, 1, 501)), 0)
 end)
 
@@ -224,7 +224,7 @@ test("as a ghost only my body shows", function()
     g.ghost = true
     g.Draw()
     eq(g.Shown(), 1)
-    assert(g.named.ForeverLazyCompass_Bar.markers[1].icon.texture:find("ForeverLazyCompass\\media\\tombstone", 1, true), "its own tombstone")
+    assert(g.named.ForeverLazyCompass_Bar.markers[1].icon.texture:find("TrueNorth\\media\\tombstone", 1, true), "its own tombstone")
 end)
 
 --------------------------------------------------------------------------------
@@ -302,13 +302,13 @@ test("Questie's TomTom buttons make one pin, and take it away again", function()
     local w = TomTom:AddWaypoint(1429, 0.4, 0.5, { title = "Ogtinc", from = "Questie" })
     eq(w[1], 1429); eq(w[2], 0.4); eq(w[3], 0.5); eq(w.title, "Ogtinc"); eq(w.from, "Questie")
     TomTom:AddWaypoint(1429, 0.6, 0.5, { title = "Another", from = "Questie" })
-    eq(#ForeverLazyCompassDB.pins, 2, "mine and Questie's latest")
+    eq(#TrueNorthDB.pins, 2, "mine and Questie's latest")
     -- after a reload Questie hands back a saved copy, not the same table
     TomTom:RemoveWaypoint({ 1429, 0.6, 0.5, title = "Another", from = "Questie" })
-    eq(#ForeverLazyCompassDB.pins, 1); eq(ForeverLazyCompassDB.pins[1].name, "mine")
+    eq(#TrueNorthDB.pins, 1); eq(TrueNorthDB.pins[1].name, "mine")
     eq(TomTom:AddWaypoint(1429, 0.1, 0.1, { title = "someone else" }), nil)
-    eq(#ForeverLazyCompassDB.pins, 1, "another addon made a pin through the stand-in")
-    ForeverLazyCompassDB.questieButtons = false; g.addon.Questie.Buttons(); eq(TomTom, nil)
+    eq(#TrueNorthDB.pins, 1, "another addon made a pin through the stand-in")
+    TrueNorthDB.questieButtons = false; g.addon.Questie.Buttons(); eq(TomTom, nil)
 end)
 
 test("a real TomTom is left alone", function()
@@ -316,7 +316,7 @@ test("a real TomTom is left alone", function()
     local q = FakeQuestie(true)
     local g = Start({ questie = q.global, loader = q.loader, tomtom = real })
     eq(TomTom, real)
-    ForeverLazyCompassDB.questieButtons = false; g.addon.Questie.Buttons(); eq(TomTom, real)
+    TrueNorthDB.questieButtons = false; g.addon.Questie.Buttons(); eq(TomTom, real)
 end)
 
 --------------------------------------------------------------------------------
@@ -337,11 +337,11 @@ test("one bar: the other addon's markers lead, my quest markers stay off", funct
     local sources, target = g.addon.Collect(0, 0, 1, 500)
     eq(sources[1][7].who, "Your partner"); eq(#sources, 2, "partner once, plus my pin"); eq(sources[2][7].name, "herbs")
     eq(target.name, "Plan stop")
-    eq(ForeverLazyCompassDB.compassScale, 1.4); eq(ForeverLazyCompassDB.compassDirections, false); eq(ForeverLazyCompassDB.units, "m")
-    eq(ForeverLazyCompassDB.pos.compass.point, "CENTER"); eq(ForeverLazyCompassDB.compassHideCombat, true)
-    ForeverLazyCompassDB.compassScale = 1
+    eq(TrueNorthDB.compassScale, 1.4); eq(TrueNorthDB.compassDirections, false); eq(TrueNorthDB.units, "m")
+    eq(TrueNorthDB.pos.compass.point, "CENTER"); eq(TrueNorthDB.compassHideCombat, true)
+    TrueNorthDB.compassScale = 1
     ForeverLazyCompass.Register("ForeverLazy", { Settings = function() imported = imported + 1; return { compassScale = 2 } end })
-    eq(ForeverLazyCompassDB.compassScale, 1, "settings are taken over once")
+    eq(TrueNorthDB.compassScale, 1, "settings are taken over once")
     eq(imported, 1)
 end)
 
@@ -362,8 +362,8 @@ test("the menu, the commands and the settings page work", function()
     local bar = g.Draw()
     bar.scripts.OnMouseUp(bar, "RightButton")
     assert(items and #items >= 10, "no menu")
-    items[5].fn(); eq(ForeverLazyCompassDB.compassPill, false)          -- on to start with, so the menu turns it off
-    items[9].fn(); eq(ForeverLazyCompassDB.showParty, false)
+    items[5].fn(); eq(TrueNorthDB.compassPill, false)          -- on to start with, so the menu turns it off
+    items[9].fn(); eq(TrueNorthDB.showParty, false)
     g.addon.Command("off"); g.Draw(); eq(bar.shown, false)
     g.addon.Command(""); g.Draw(); eq(bar.shown, true)
     g.addon.Command("debug"); g.addon.Command("help"); g.addon.Command("pins")
@@ -391,7 +391,7 @@ test("Forever Lazy's own hand-off code works with the bar", function()
     local sources, target = g.addon.Collect(0, 0, 1, 700)
     eq(#sources, 1, "its next stop only: no second set of quest markers"); eq(sources[1][7].who, "Next stop")
     eq(target.name, "Plan stop"); eq(target.detail, "talk to them")
-    eq(ForeverLazyCompassDB.compassScale, 1.2); eq(ForeverLazyCompassDB.pos.compass.x, 1); eq(ForeverLazyCompassDB.compassDirections, false)
+    eq(TrueNorthDB.compassScale, 1.2); eq(TrueNorthDB.pos.compass.x, 1); eq(TrueNorthDB.compassDirections, false)
     g.Draw(); eq(g.Shown(), 1)
     for _, m in ipairs(g.said) do assert(not m:find("failed", 1, true), m) end
     -- a next stop on another continent: the quests that are here get their markers back
@@ -403,6 +403,21 @@ test("Forever Lazy's own hand-off code works with the bar", function()
     stop.instance = 1
     g.addon.Collect(0, 0, 1, 900)
     assert(provider.covers.quests == true)
+end)
+
+test("the move from ForeverLazy Compass: pins and settings come over once, though the old folder loads after me", function()
+    local g = Start()                                   -- the old folder has not loaded yet: fresh settings
+    local mine = TrueNorthDB
+    ForeverLazyCompassDB = { compassScale = 1.3, pins = { { name = "old pin", map = 1429, zx = 0.5, zy = 0.5 } }, pos = {} }
+    g.Event("ADDON_LOADED", "ForeverLazyCompass")
+    assert(TrueNorthDB == mine, "the same table, so nothing holds a stale one")
+    eq(mine.compassScale, 1.3); eq(mine.pins[1].name, "old pin"); eq(mine.moved, true)
+    eq(mine.compassBar, true, "new settings keep their defaults")
+    mine.compassScale = 0.9
+    g.Event("ADDON_LOADED", "ForeverLazyCompass")
+    eq(mine.compassScale, 0.9, "not a second time")
+    g = Start({ saved = { compassScale = 1.2 } })       -- the old folder loaded first
+    eq(TrueNorthDB.compassScale, 1.2)
 end)
 
 print(string.format("\n%d passed, %d failed", passed, failed))

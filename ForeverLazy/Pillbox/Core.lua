@@ -6,6 +6,7 @@
 --   /pillbox test [n]      preview with n sample players (5, 10, 25, 40); /pillbox test off
 --   /pillbox lock          lock the frames in place, or let them be dragged again
 --   /pillbox reset         put the frames back in the middle
+--   /pillbox swing         the melee swing timer on or off
 --   /pillbox check         say which values this client hides from addons
 local ADDON, host = ...
 host.Pillbox = host.Pillbox or { embedded = true, host = host }
@@ -42,6 +43,7 @@ local DEFAULTS = {
     target = true, targettarget = true, targetDebuffs = true, targetBuffs = true, targetDispel = true, hideGameTarget = true,
     targetX = 90, targetY = -140, totX = 340, totY = -152,
     -- the extras, off to start with
+    swing = false, swingX = -100, swingY = -205,
     missingBuffs = false, targetCast = false, combo = false, pet = false, resComing = false, energyTick = false,
     petBuffs = true, petDebuffs = true, petFlip = false, petX = -330, petY = -232, hideGamePet = true,
     spots = { border = "dispel", center = "debuff", topleft = "aggro", topright = "mark", bottomleft = "leader", bottomright = "ready" },
@@ -429,7 +431,7 @@ local function Command(text)
         if F.Apply then F.Apply() end
     elseif cmd == "reset" then
         for _, size in ipairs(F.SIZES) do db.sizes[size].x, db.sizes[size].y = DEFAULTS.sizes[size].x, DEFAULTS.sizes[size].y end
-        for _, k in ipairs({ "playerX", "playerY", "targetX", "targetY", "totX", "totY", "petX", "petY" }) do db[k] = DEFAULTS[k] end
+        for _, k in ipairs({ "playerX", "playerY", "targetX", "targetY", "totX", "totY", "petX", "petY", "swingX", "swingY" }) do db[k] = DEFAULTS[k] end
         if F.Apply then F.Apply() end
     elseif cmd == "skin" then
         local found, names = nil, {}
@@ -444,6 +446,10 @@ local function Command(text)
         else
             F.Print("skin: " .. F.SkinName(db.skin) .. ". /pillbox skin <" .. table.concat(names, "|") .. ">")
         end
+    elseif cmd == "swing" then
+        db.swing = not db.swing
+        if F.Swing then F.Swing.Preview() end
+        if not db.swing then F.Print("swing timer off") end
     elseif cmd == "check" then
         Check()
     elseif cmd == "heals" then

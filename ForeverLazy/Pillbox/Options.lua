@@ -5,7 +5,7 @@ host.Pillbox = host.Pillbox or { embedded = true, host = host }
 local ns = host.Pillbox
 local F = ns.F
 
-local WIDTH, HEIGHT = 820, 752
+local WIDTH, HEIGHT = 820, 776
 local win, body, panel     -- my own window, everything on it, and the page in the game's AddOns options
 
 -- the size profile the steppers work on
@@ -197,12 +197,14 @@ local function Build()
     extras:SetText("Extras")
     y = y - 28
     for _, row in ipairs({
+        { "Swing timer (melee)", "swing", "A bar that fills between your auto attacks, with a second one for an off hand. It shows while you are swinging; drag it where you like. The game has a swing timer of its own: switch that off if you see two." },
         { "Missing class buffs on party and raid squares", "missingBuffs", "A small icon along the bottom of a square for each long buff (Fortitude, Intellect, Mark of the Wild, a blessing) that player lacks and someone in your group can cast. Hidden while the game keeps buff names from addons." },
         { "Target's cast bar", "targetCast", "What your target is casting or channelling fills their mana bar, with the spell's name." },
         { "Combo points on the target", "combo", "Five pips on the target frame for rogues, and druids in cat form. It also puts the game's own away; after unticking, /reload to get those back." },
         { "Pet frame, with a hunter pet's mood", "pet", "A small frame for your pet, with a face showing how happy a hunter pet is. After unticking, /reload to get the game's pet frame back." },
     }) do
-        widgets[#widgets + 1] = Check(body, row[1], row[2], y, nil, nil, nil, row[3])
+        local after = row[2] == "swing" and function() if F.Swing then F.Swing.Preview() end end or nil
+        widgets[#widgets + 1] = Check(body, row[1], row[2], y, after, nil, nil, row[3])
         y = y - 24
     end
 

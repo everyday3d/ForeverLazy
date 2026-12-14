@@ -6,7 +6,7 @@ param([string]$Install)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 $from = Join-Path $root 'ForeverLazy'
-$to = Join-Path $root 'ForeverLazyCompass'
+$to = Join-Path $root 'TrueNorth'
 $shared = @(
     'UpdateCheck.lua', 'Thanks.lua', 'CompassExtras.lua', 'CompassBar.lua', 'Data.lua', 'Carrot.lua',
     'data\Quests.lua', 'data\Npcs.lua', 'data\Objects.lua', 'data\Items.lua', 'data\Zones.lua',
@@ -26,9 +26,9 @@ foreach ($item in $shared) {
     }
 }
 Copy-Item (Join-Path $root 'LICENSE') (Join-Path $to 'LICENSE') -Force
-"shared files copied into ForeverLazyCompass"
+"shared files copied into TrueNorth"
 if ($Install) {
-    $dest = Join-Path $Install 'ForeverLazyCompass'
+    $dest = Join-Path $Install 'TrueNorth'
     if (-not (Test-Path $dest)) { [void](New-Item -ItemType Directory -Force $dest) }
     Copy-Item (Join-Path $to '*') $dest -Recurse -Force
     "installed to $dest"

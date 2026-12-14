@@ -12,7 +12,7 @@ local Print = addon.Print
 
 local function DB() return addon.GetDB() end
 
-local CMD = ADDON == "ForeverLazyCompass" and "/fc thank" or "/lazy thank"
+local CMD = ADDON == "TrueNorth" and "/fc thank" or "/lazy thank"
 local HOWS = { "emote", "custom", "whisper" }
 local HOW_NAMES = { emote = "/thank", custom = "my own emote", whisper = "a whisper" }
 local WORDS = { custom = "thanks %n for the %s.", whisper = "Thanks for the %s, %n!" }

@@ -3,12 +3,12 @@
 local ADDON, ns = ...
 
 local SLASH = {
-    ForeverLazy = "FOREVERLAZY", ForeverLazyBlessings = "FOREVERLAZYBLESSINGS", ForeverLazyCompass = "FOREVERLAZYCOMPASS",
+    ForeverLazy = "FOREVERLAZY", ForeverLazyBlessings = "FOREVERLAZYBLESSINGS", ForeverLazyCompass = "FOREVERLAZYCOMPASS", TrueNorth = "FOREVERLAZYCOMPASS",
     LazyBags = "LAZYBAGS", LazyRider = "LAZYRIDER", LazyShaman = "LAZYSHAMAN", PillboxUF = "PILLBOXUF", Tipple = "TIPPLE",
     BragBook = "BRAGBOOK", Cubbyhole = "CUBBYHOLE", Deepster = "DEEPSTER",
 }
 
-local OWN_DEBUG = { ForeverLazyBlessings = true, ForeverLazyCompass = true, LazyBags = true, Deepster = true }
+local OWN_DEBUG = { ForeverLazyBlessings = true, ForeverLazyCompass = true, TrueNorth = true, LazyBags = true, Deepster = true }
 
 local errors = {}
 local function Note(text)

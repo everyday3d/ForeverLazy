@@ -280,6 +280,10 @@ end
 -- What is new
 --------------------------------------------------------------------------------
 local NEW = {
+    { "0.56.0", {
+        "NEW: a SWING TIMER for MELEE! OHHHH! Tick it in the Pillbox frames' options (Extras), or type /pillbox swing! Full game restart first!",
+        "CHANGED: gets along with the renamed TRUENORTH compass!",
+    } },
     { "0.55.0", {
         "NEW: the THANK-YOU got a glow-up! /thank, your own emote or a whisper, and it tells you who buffed you!",
         "CHANGED: waits 60 seconds before thanking the same person, skips buffs under 60 seconds. Both are sliders!",

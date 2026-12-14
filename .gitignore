@@ -8,17 +8,17 @@ Thumbs.db
 ForeverLazy/media/custom/
 
 # ForeverLazyCompass: copies of shared files, made by tools/sync_compass.ps1
-ForeverLazyCompass/Thanks.lua
-ForeverLazyCompass/CompassExtras.lua
-ForeverLazyCompass/CompassBar.lua
-ForeverLazyCompass/Data.lua
-ForeverLazyCompass/Carrot.lua
-ForeverLazyCompass/data/
-ForeverLazyCompass/media/tombstone.tga
-ForeverLazyCompass/libs/LibStub/
-ForeverLazyCompass/libs/CallbackHandler-1.0/
-ForeverLazyCompass/libs/HereBeDragons/
-ForeverLazyCompass/LICENSE
+TrueNorth/Thanks.lua
+TrueNorth/CompassExtras.lua
+TrueNorth/CompassBar.lua
+TrueNorth/Data.lua
+TrueNorth/Carrot.lua
+TrueNorth/data/
+TrueNorth/media/tombstone.tga
+TrueNorth/libs/LibStub/
+TrueNorth/libs/CallbackHandler-1.0/
+TrueNorth/libs/HereBeDragons/
+TrueNorth/LICENSE
 
 # ForeverLazy Blessings: copies of shared files, made by tools/sync_blessings.ps1
 ForeverLazyBlessings/Look.lua
@@ -49,7 +49,7 @@ LazyShaman/libs/LibStub/
 LazyShaman/libs/CallbackHandler-1.0/
 LazyShaman/libs/HereBeDragons/
 LazyShaman/LICENSE
-ForeverLazyCompass/UpdateCheck.lua
+TrueNorth/UpdateCheck.lua
 
 # LazyRider: copies of shared files, made by tools/sync_rider.ps1
 LazyRider/Carrot.lua

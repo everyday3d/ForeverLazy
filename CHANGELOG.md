@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.56.0
+
+Fully restart the game after updating (this version adds a new file).
+
+### New
+- **A SWING TIMER FOR MELEE!** OHHHHH! A bar that FILLS between your auto attacks, and one more for your OFF HAND! With the Pillbox frames on, tick **Swing timer (melee)** under Extras, or type **/pillbox swing**. Drag it where you want it! AAAAHHHHH!
+
+### Changed
+- Gets along with the **TRUENORTH** compass in its new folder!
+
 ## 0.55.0
 
 ### New

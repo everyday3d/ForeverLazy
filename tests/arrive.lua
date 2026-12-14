@@ -21,7 +21,7 @@ local db = {}
 local addon = { GetDB = function() return db end, Print = function() end }
 local ns = { L = function(s) return s end, addon = addon, data = {}, api = {} }
 assert(loadfile("ForeverLazy/CompassExtras.lua"))("ForeverLazy", ns)
-assert(loadfile("ForeverLazyCompass/Pins.lua"))("ForeverLazyCompass", ns)
+assert(loadfile("TrueNorth/Pins.lua"))("ForeverLazyCompass", ns)
 db.pins = {}
 
 local passed, failed = 0, 0
