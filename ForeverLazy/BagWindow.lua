@@ -42,7 +42,73 @@ local atBank = false                 -- shared by both windows
 local function ByCat() local db = addon.GetDB(); return not (db and db.bagsByCategory == false) end
 -- the row of text tabs at the top (All, Quest, Equipment...): off by default, the sections in the window already name the kinds
 local function TabsOn() local db = addon.GetDB(); return db and db.bagsTabs == true end
+-- the named category list down the left: on in LazyBags unless switched off, a choice in Forever Lazy. tests/bagsidebar.lua
+local function SideOn()
+    local db = addon.GetDB()
+    if not db then return false end
+    if db.bagsSide == nil then return ADDON == "LazyBags" and db.bagsTabs ~= true end
+    return db.bagsSide == true
+end
+local SIDE_W, SIDE_ROW = 176, 22
+local SIDE_ICONS = {
+    all = "INV_Misc_Bag_08", new = "INV_Misc_Note_01", travel = "INV_Misc_Rune_01", quest = "INV_Misc_Book_09", library = "INV_Misc_Book_11",
+    open = "INV_Box_01", shard = "INV_Misc_Gem_Amethyst_02", trinket = "INV_Jewelry_Talisman_07", weapon = "INV_Sword_04",
+    armor = "INV_Chest_Chain", elixir = "INV_Potion_32", scroll = "INV_Scroll_01", cloth = "INV_Fabric_Linen_01",
+    leather = "INV_Misc_LeatherScrap_03", metal = "INV_Ore_Copper_01", meat = "INV_Misc_Food_14", herb = "INV_Misc_Herb_01",
+    enchant = "INV_Enchant_DustStrange", element = "INV_Elemental_Primal_Fire", parts = "INV_Misc_Gear_02",
+    food = "INV_Drink_07", potion = "INV_Potion_54", bandage = "INV_Misc_Bandage_Frostweave_Heavy", use = "INV_Potion_93",
+    trade = "INV_Misc_Bag_09", reagent = "INV_Misc_Dust_02", recipe = "INV_Scroll_03", gem = "INV_Misc_Gem_01",
+    ammo = "INV_Ammo_Arrow_01", bags = "INV_Misc_Bag_10", key = "INV_Misc_Key_03", misc = "INV_Misc_Gear_01",
+    junk = "INV_Misc_Bone_01", custom = "INV_Misc_Note_06",
+}
 local NUMBAGS = NUM_BAG_SLOTS or 4
+
+-- the library books handed in at the Stormwind mage tower (to Garion Wendell or Jennea Cannon): the game does not mark them
+-- as quest items until their quest is taken, so they are listed here: { item, hand-in quest, name }
+local LIBRARY = {
+    { 215824, 79953, "A Ludite's Guide to Caring for Your Demonic Pet" },
+    { 220352, 81955, "A Mind of Metal" },
+    { 228135, 84398, "A Study of the Light" },
+    { 215816, 79949, "A Web of Lies: Debunking Myths and Legends" },
+    { 209847, 78145, "Arcanic Systems Manual" },
+    { 203754, 79091, "Archmage Antonidas: The Unabridged Autobiography" },
+    { 203755, 79092, "Archmage Theocritus' Research Journal" },
+    { 210177, 79096, "Ataeric: On Arcane Curiosities" },
+    { 213165, 79535, "Basilisks: Should Petrification be Feared?" },
+    { 208800, 79097, "Baxtan: On Destructive Magics" },
+    { 209845, 78142, "Bewitchments and Glamours" },
+    { 220353, 81956, "Conjurer's Codex" },
+    { 209849, 78147, "Crimes Against Anatomy" },
+    { 215815, 79948, "Defensive Magics 101" },
+    { 215817, 79950, "Demons and You" },
+    { 220348, 81952, "Everyday Etiquette" },
+    { 209851, 78149, "Fury of the Land" },
+    { 215683, 79947, "Geomancy: The Stone-Cold Truth" },
+    { 209848, 78146, "Goaz Scrolls" },
+    { 228136, 84399, "Ka-Boom!" },
+    { 220346, 81949, "Legends of the Tidesages" },
+    { 228133, 84396, "Magma or Lava?" },
+    { 215820, 79951, "Mummies: A Guide to the Unsavory Undead" },
+    { 209843, 78124, "Nar'thalas Almanac" },
+    { 228141, 84402, "Necromancy 101" },
+    { 228134, 84397, "Northern Kalimdor - A Comprehensive Guide" },
+    { 208860, 79093, "Rumi of Gnomeregan: The Collected Works" },
+    { 209850, 78148, "Runes of the Sorcerer-Kings" },
+    { 215822, 79952, "RwlRwlRwlRwl!" },
+    { 220345, 81947, "Sanguine Sorcery" },
+    { 228140, 84401, "Scourge: Undead Menace or Misunderstood?" },
+    { 209846, 78143, "Secrets of the Dreamers" },
+    { 220349, 81953, "Stonewrought Design" },
+    { 208185, 79095, "The Apothecary's Metaphysical Primer" },
+    { 209844, 78127, "The Dalaran Digest" },
+    { 228138, 84400, "The Knight and the Lady" },
+    { 207972, 79094, "The Lessons of Ta'zo" },
+    { 220347, 81951, "The Liminal and the Arcane" },
+    { 228132, 84395, "Undead Potatoes" },
+    { 220350, 81954, "Venomous Journeys" },
+}
+local BOOKS = {}
+for _, e in ipairs(LIBRARY) do BOOKS[e[1]] = true end
 
 --------------------------------------------------------------------------------
 -- My own categories and folded headings (both windows use them). tests/bagcats.lua
@@ -212,14 +278,26 @@ local CATS = {
     { key = "new",     text = "New" },          -- must stay the first section
     { key = "travel",  text = "Travel" },
     { key = "quest",   text = "Quest" },
+    { key = "library", text = "Library books" },
     { key = "open",    text = "Open me" },
     { key = "shard",   text = "Soul Shards" },
     { key = "trinket", text = "Trinkets" },
-    { key = "gear",    text = "Equipment" },
+    { key = "weapon",  text = "Weapons" },
+    { key = "armor",   text = "Armor" },
     { key = "food",    text = "Food & drink" },
     { key = "potion",  text = "Potions" },
+    { key = "elixir",  text = "Elixirs & flasks" },
+    { key = "scroll",  text = "Scrolls" },
     { key = "bandage", text = "Bandages" },
     { key = "use",     text = "Consumables" },
+    { key = "cloth",   text = "Cloth" },
+    { key = "leather", text = "Leather" },
+    { key = "metal",   text = "Metal & stone" },
+    { key = "meat",    text = "Meat & cooking" },
+    { key = "herb",    text = "Herbs" },
+    { key = "enchant", text = "Enchanting" },
+    { key = "element", text = "Elemental" },
+    { key = "parts",   text = "Parts & explosives" },
     { key = "trade",   text = "Trade goods" },
     { key = "reagent", text = "Reagents" },
     { key = "recipe",  text = "Recipes" },
@@ -435,14 +513,22 @@ local function BuildNow()
         function() if DB().bagsItemLevel == false then DB().bagsItemLevel = nil else DB().bagsItemLevel = false end end)
     Row(8, function() return "Layout: " .. (ByCat() and "by category" or "bag order") end,
         function() DB().bagsByCategory = ByCat() and false or nil end)
-    Row(9, function() return "Category tabs on top: " .. (TabsOn() and "on" or "off") end,
-        function() DB().bagsTabs = (not TabsOn()) or nil end)
+    -- new style: the category list down the left. Old style: the window as it was, with tabs on top if wanted
+    Row(9, function() return "Style: " .. (SideOn() and "new" or "old") end,
+        function() DB().bagsSide = not SideOn(); catFilter = nil end)
     Row(10, function() return "New item glow: " .. ((DB().bagsNewGlow == true) and "on" or "off") end,
         function() DB().bagsNewGlow = DB().bagsNewGlow ~= true end)
     Row(11, function() return "New section: " .. ((DB().bagsNewSection ~= false) and "on" or "off") end,
         function() if DB().bagsNewSection == false then DB().bagsNewSection = nil else DB().bagsNewSection = false end end)
     Row(12, function() return "Add a category..." end, function() panel:Hide(); AskName() end)
-    panel:SetSize(210, 8 + 12 * 26 + 26)
+    Row(13, function() return "Old style tabs on top: " .. (TabsOn() and "on" or "off") end,
+        function()
+            local tabs = not TabsOn()
+            DB().bagsTabs = tabs or nil
+            if tabs then DB().bagsSide = false end          -- tabs belong to the old style
+            catFilter = nil
+        end)
+    panel:SetSize(210, 8 + 13 * 26 + 26)
     local note = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     note:SetPoint("BOTTOM", 0, 6)
     note:SetWidth(190)
@@ -510,6 +596,166 @@ local function BuildNow()
         prevCat = b
     end
     PaintTabs()
+
+    -- the named list down the left: click one to see only that kind; drop an item on one of mine to file it there
+    local side = CreateFrame("Frame", nil, frame, "BackdropTemplate")
+    side:SetPoint("TOPLEFT", 8, -52)
+    side:SetWidth(SIDE_W - 8)
+    side:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8" })
+    side:SetBackdropColor(0, 0, 0, 0.75)          -- solid enough to read over a busy world
+    side:Hide()
+    frame.side, frame.sideRows = side, {}
+    local function PickSide(row)
+        local held = CursorItem()
+        if held then
+            local name = row.key:match("^custom:(.+)$")
+            addon.BagCatPut(held, name)
+            if ClearCursor then ClearCursor() end
+            return
+        end
+        catFilter = (row.key ~= "all") and row.key or nil
+        layoutNeeded = true
+        frame.scroll:SetVerticalScroll(0)
+        if InCombatLockdown() then Print(L("the bags re-arrange when the fight is over")) end
+        Refresh()
+    end
+    frame.SideRow = function(i)
+        local row = frame.sideRows[i]
+        if row then return row end
+        row = CreateFrame("Button", nil, side)
+        row:SetSize(SIDE_W - 14, SIDE_ROW)
+        row:SetPoint("TOPLEFT", 3, -3 - (i - 1) * SIDE_ROW)
+        row.back = row:CreateTexture(nil, "BACKGROUND")
+        row.back:SetAllPoints()
+        row.back:SetColorTexture(0.2, 0.84, 0.75, 0.22)
+        row.icon = row:CreateTexture(nil, "ARTWORK")
+        row.icon:SetSize(16, 16)
+        row.icon:SetPoint("LEFT", 4, 0)
+        row.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+        row.count = row:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+        row.count:SetPoint("RIGHT", -4, 0)
+        row.label = row:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+        row.count:SetTextColor(0.65, 0.74, 0.80)
+        row.label:SetShadowColor(0, 0, 0, 1)
+        row.label:SetShadowOffset(1, -1)
+        row.label:SetPoint("LEFT", 25, 0)
+        row.label:SetPoint("RIGHT", row.count, "LEFT", -4, 0)
+        row.label:SetJustifyH("LEFT")
+        row.label:SetWordWrap(false)
+        row:SetScript("OnClick", PickSide)
+        row:SetScript("OnReceiveDrag", PickSide)
+        frame.sideRows[i] = row
+        return row
+    end
+    -- picking Library books: every book there is, ticked once handed in (by this character)
+    local function HandedIn(quest)
+        local f = (C_QuestLog and C_QuestLog.IsQuestFlaggedCompleted) or IsQuestFlaggedCompleted
+        if not f then return false end
+        local ok, done = pcall(f, quest)
+        return ok and done == true
+    end
+    local function BooksDone()
+        local n = 0
+        for _, e in ipairs(LIBRARY) do if HandedIn(e[2]) then n = n + 1 end end
+        return n
+    end
+    local bookRows, bookTitle = {}, nil
+    frame.HideBooks = function()
+        for _, row in ipairs(bookRows) do row:Hide() end
+        if bookTitle then bookTitle:Hide() end
+    end
+    -- under the books I carry; returns the new height and width of what is in the window
+    frame.DrawBooks = function(y, width, carried)
+        local ROW = 18
+        local across = (width >= 520) and 2 or 1          -- the window keeps its size: the list fits it, and scrolls
+        local COL = math.floor(width / across)
+        if not bookTitle then
+            bookTitle = frame.body:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        end
+        bookTitle:ClearAllPoints()
+        bookTitle:SetPoint("TOPLEFT", 2, -(y + 2))
+        bookTitle:SetText(string.format(L("%d / %d completed"), BooksDone(), #LIBRARY))
+        bookTitle:Show()
+        y = y + 22
+        local half = math.ceil(#LIBRARY / across)
+        for i, e in ipairs(LIBRARY) do
+            local row = bookRows[i]
+            if not row then
+                row = CreateFrame("Button", nil, frame.body)
+
+                -- a gold glow that breathes behind a book waiting to be handed in
+                row.glow = row:CreateTexture(nil, "BACKGROUND")
+                row.glow:SetAllPoints()
+                row.glow:SetColorTexture(1, 0.78, 0.15, 0.4)
+                if row.glow.CreateAnimationGroup then
+                    row.pulse = row.glow:CreateAnimationGroup()
+                    local fade = row.pulse:CreateAnimation("Alpha")
+                    fade:SetFromAlpha(1); fade:SetToAlpha(0.15); fade:SetDuration(0.7)
+                    row.pulse:SetLooping("BOUNCE")
+                end
+                row.tick = row:CreateTexture(nil, "ARTWORK")
+                row.tick:SetSize(14, 14)
+                row.tick:SetPoint("LEFT", 0, 0)
+                row.tick:SetTexture("Interface\\RaidFrame\\ReadyCheck-Ready")
+                row.label = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+                row.label:SetPoint("LEFT", 18, 0)
+                row.label:SetPoint("RIGHT", 0, 0)
+                row.label:SetJustifyH("LEFT")
+                row.label:SetWordWrap(false)
+                row:SetScript("OnEnter", function(self)
+                    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+                    GameTooltip:SetText(self.title)
+                    GameTooltip:AddLine(self.state, 1, 1, 1)
+                    GameTooltip:Show()
+                end)
+                row:SetScript("OnLeave", function() GameTooltip:Hide() end)
+                bookRows[i] = row
+            end
+            row:SetSize(COL - 8, ROW)
+            local done, have = HandedIn(e[2]), carried[e[1]]
+            row.book, row.title = e[1], e[3]
+            row.state = done and L("Handed in") or have and L("In your bags: take it to the librarian") or L("Not found yet")
+            row.tick:SetShown(done)
+            local waiting = have and not done and true or false
+            row.glow:SetShown(waiting)
+            if row.pulse then if waiting then row.pulse:Play() else row.pulse:Stop() end end
+            row.label:SetText(e[3])
+            if done then row.label:SetTextColor(0.45, 0.9, 0.45)
+            elseif have then row.label:SetTextColor(1, 0.82, 0.2)
+            else row.label:SetTextColor(0.72, 0.76, 0.82) end
+            row:ClearAllPoints()
+            row:SetPoint("TOPLEFT", (i > half) and COL or 0, -(y + ((i - 1) % half) * ROW))
+            row:Show()
+        end
+        return y + half * ROW + 4
+    end
+
+    -- draws the list: All, New, my own categories, then every other kind I am carrying. Returns how tall it is.
+    frame.DrawSide = function(have, total)
+        local n = 0
+        local function Add(key, text, count, icon)
+            n = n + 1
+            local row = frame.SideRow(n)
+            row.key = key
+            row.icon:SetTexture("Interface\\Icons\\" .. (SIDE_ICONS[icon or key] or SIDE_ICONS.misc))
+            row.label:SetText(text)
+            row.count:SetText(tostring(count))
+            local on = key == (catFilter or "all")
+            row.back:SetShown(on)
+            row:Show()
+        end
+        Add("all", L("All"), total)
+        if have.new then Add("new", L("New"), have.new) end
+        for _, name in ipairs(addon.BagCatNames()) do Add("custom:" .. name, name, have["custom:" .. name] or 0, "custom") end
+        for _, c in ipairs(CATS) do
+            if c.key == "library" then Add(c.key, L(c.text), BooksDone() .. "/" .. #LIBRARY)          -- always there: it is a checklist
+            elseif c.key ~= "all" and c.key ~= "new" and have[c.key] then Add(c.key, L(c.text), have[c.key]) end
+        end
+        for i = n + 1, #frame.sideRows do frame.sideRows[i]:Hide() end
+        local h = n * SIDE_ROW + 6
+        side:SetHeight(h)
+        return h
+    end
 
     -- one button per bag slot: shows the bag I have on, click hides what is in it, drop a bag on it to swap
     frame.bagBtns = {}
@@ -817,6 +1063,60 @@ for _, c in ipairs(CATS) do if c.key ~= "all" then SECTIONS[#SECTIONS + 1] = c e
 local headers = {}
 local HideHeaders, LayoutCategories
 
+-- Some items are only marked "Consumable" or "Trade Goods" by type: then what the item itself says decides. Kept per item.
+local said = {}
+local scanTip
+local function TipText(e)
+    local lines = {}
+    if C_TooltipInfo and C_TooltipInfo.GetHyperlink and e.info.hyperlink then
+        local ok, data = pcall(C_TooltipInfo.GetHyperlink, e.info.hyperlink)
+        for _, l in ipairs(ok and type(data) == "table" and data.lines or {}) do lines[#lines + 1] = l.leftText end
+    elseif e.info.hyperlink then
+        if scanTip == nil then
+            local ok, tip = pcall(CreateFrame, "GameTooltip", "ForeverLazyBagScan" .. GN, nil, "GameTooltipTemplate")
+            scanTip = ok and tip or false
+        end
+        if scanTip and scanTip.SetOwner then
+            scanTip:SetOwner(UIParent, "ANCHOR_NONE")
+            pcall(scanTip.SetHyperlink, scanTip, e.info.hyperlink)
+            for i = 2, (scanTip.NumLines and scanTip:NumLines()) or 0 do
+                local fs = _G["ForeverLazyBagScan" .. GN .. "TextLeft" .. i]
+                lines[#lines + 1] = fs and fs:GetText() or nil
+            end
+        end
+    end
+    return table.concat(lines, "\n"):lower()
+end
+local function ItemName(e)
+    return tostring(e.info.itemName or (e.info.hyperlink and GetItemInfo and GetItemInfo(e.info.hyperlink)) or ""):lower()
+end
+local function ReadConsumable(e)
+    local name, tip = ItemName(e), TipText(e)
+    if tip:find("while eating", 1, true) or tip:find("while drinking", 1, true) then return "food" end
+    if name:find("bandage", 1, true) then return "bandage" end
+    if name:find("^scroll of") then return "scroll" end
+    if name:find("elixir", 1, true) or name:find("flask of", 1, true) then return "elixir" end
+    if name:find("potion", 1, true) then return "potion" end
+    return nil, tip ~= ""
+end
+local function ReadTradeGood(e)
+    local name = ItemName(e)
+    if name:find("cloth$") or name:find("^bolt of") then return "cloth" end
+    if name:find("leather$") or name:find("hide$") then return "leather" end
+    if name:find(" ore$") or name:find(" bar$") or name:find(" stone$") then return "metal" end
+    return nil, name ~= ""
+end
+local function FromWords(e, read, fallback)
+    local id = e.info.itemID
+    if id and said[id] then return said[id] end
+    local key, sure = read(e)
+    if id and (key or sure) then said[id] = key or fallback end
+    return key or fallback
+end
+local CONSUMABLE = { [1] = "potion", [2] = "elixir", [3] = "elixir", [4] = "scroll", [5] = "food", [7] = "bandage" }
+local TRADE = { [1] = "parts", [2] = "parts", [3] = "parts", [5] = "cloth", [6] = "leather", [7] = "metal", [8] = "meat",
+                [9] = "herb", [10] = "element", [12] = "enchant" }
+
 CategoryOf = function(e)
     local info = e.info
     if info and info.quality == 0 then return "junk" end          -- grey things are always junk, new or filed or not
@@ -824,6 +1124,7 @@ CategoryOf = function(e)
     if own then return "custom:" .. own end          -- where I put it beats everything
     if info and addon.ItemIsRecent and e.bag >= 0 and e.bag <= NUMBAGS + (NUM_REAGENTBAG_SLOTS or 0) and addon.ItemIsRecent(info.itemID) then return "new" end
     if info and (info.itemID == 6948 or info.itemName == "Hearthstone") then return "travel" end
+    if BOOKS[info.itemID] then return "library" end
     if C_Container and C_Container.GetContainerItemQuestInfo then
         local ok, qi = pcall(C_Container.GetContainerItemQuestInfo, e.bag, e.slot)
         if ok and type(qi) == "table" and (qi.isQuestItem or (qi.questID and qi.questID > 0)) then return "quest" end
@@ -848,14 +1149,10 @@ CategoryOf = function(e)
         Print(L("bag sections: could not read the item type of ") .. tostring(info.hyperlink or info.itemID) .. " (id " .. tostring(info.itemID) .. ")")
     end
     if equipLoc == "INVTYPE_TRINKET" then return "trinket" end
-    if classId == 2 or classId == 4 then return "gear" end
-    if classId == 0 then
-        if subId == 5 then return "food" end
-        if subId == 1 or subId == 2 or subId == 3 then return "potion" end
-        if subId == 7 then return "bandage" end
-        return "use"
-    end
-    if classId == 7 then return "trade" end
+    if classId == 2 then return "weapon" end
+    if classId == 4 then return "armor" end
+    if classId == 0 then return CONSUMABLE[subId] or FromWords(e, ReadConsumable, "use") end
+    if classId == 7 then return TRADE[subId] or FromWords(e, ReadTradeGood, "trade") end
     if classId == 5 then return "reagent" end
     if classId == 9 then return "recipe" end
     if classId == 3 then return "gem" end
@@ -993,6 +1290,18 @@ LayoutCategories = function(entries, cols)
         end)
         return g
     end
+    -- one kind picked from the list on the left: that section and nothing else
+    if catFilter and SideOn() and not isBank then
+        for _, e in ipairs(entries) do e.b:Hide() end
+        local name = catFilter:match("^custom:(.+)$")
+        local text = name
+        for _, s in ipairs(SECTIONS) do if s.key == catFilter then text = s.text end end
+        local list = groups[catFilter] or {}
+        Section(catFilter, tostring(text) .. " (" .. #list .. ")", Sorted(list), nil, name)
+        HideHeaders(hdr)
+        if addButton then addButton:Hide() end
+        return y
+    end
     -- empty slots first: one row is enough to drop things into
     Section("free", "Free (" .. #free .. ")", free, cols)
     local function Kind(s)
@@ -1029,6 +1338,8 @@ Refresh = function(contentOnly)
     local newSz = (DB() and DB().bagsItemSize) or 37
     if newSz ~= SZ then SZ = newSz; layoutNeeded = true end
     local mine = view.char == nil
+    local sideHeight = 0                -- 0 = no list on the left
+    frame.HideBooks()
     local hiddenBags = (DB() and DB().bagsHidden) or {}
     for _, bb in ipairs(frame.bagBtns) do
         local inv = BagSlotID(bb.bag)
@@ -1118,18 +1429,21 @@ Refresh = function(contentOnly)
         end
         -- a category tab only exists while you carry something of that kind
         local have = {}
-        for _, e in ipairs(entries) do if e.info then local k = CategoryOf(e); have[k] = (have[k] or 0) + 1 end end
-        if catFilter and not have[catFilter] then
+        local total = 0
+        for _, e in ipairs(entries) do if e.info then local k = CategoryOf(e); have[k] = (have[k] or 0) + 1; total = total + 1 end end
+        local listed = SideOn() and not isBank
+        local mineCat = catFilter and catFilter:match("^custom:(.+)$")          -- my own stay pickable when empty
+        if catFilter and not have[catFilter] and not (listed and (catFilter == "library" or (mineCat and FindCat(mineCat)))) then
             catFilter = nil
             for _, e in ipairs(entries) do UpdateButton(e.b, e.bag, e.slot) end
         end
-        if not TabsOn() and catFilter then
+        if not TabsOn() and not listed and catFilter then
             catFilter = nil                                           -- a filter nobody can see must not hide items
             for _, e in ipairs(entries) do UpdateButton(e.b, e.bag, e.slot) end
         end
         local prevTab
         for _, tb in ipairs(frame.cats) do
-            local show = TabsOn() and (tb.key == "all" or have[tb.key])
+            local show = TabsOn() and not listed and (tb.key == "all" or have[tb.key])
             tb:SetShown(show and true or false)
             if show then
                 tb:ClearAllPoints()
@@ -1140,15 +1454,22 @@ Refresh = function(contentOnly)
             tb.label:SetTextColor(on and 1 or 0.65, on and 0.82 or 0.65, on and 0.2 or 0.7)
             tb.line:SetShown(on)
         end
+        sideHeight = listed and frame.DrawSide(have, total) or 0
         local bodyHeight
-        if byCat and canLayout then
+        if (byCat or (listed and catFilter)) and canLayout then
             bodyHeight = LayoutCategories(entries, cols)
         else
             if not byCat then HideHeaders(0) end
             bodyHeight = math.ceil(math.max(idx, 1) / cols) * (SZ + GAP)
         end
         if canLayout then layoutNeeded = false end
-        frame.body:SetSize(cols * (SZ + GAP), math.max(bodyHeight or 0, SZ))
+        local bodyWidth = cols * (SZ + GAP)
+        if listed and catFilter == "library" and canLayout then
+            local carried = {}
+            for _, e in ipairs(entries) do if e.info and e.info.itemID then carried[e.info.itemID] = true end end
+            bodyHeight = frame.DrawBooks(bodyHeight or 0, bodyWidth, carried)
+        end
+        frame.body:SetSize(bodyWidth, math.max(bodyHeight or 0, SZ))
         -- the game's count when it gave one for every bag (it also covers slots the buttons do not show)
         if apiOk and slotsTotal > 0 then free = math.min(apiFree, slotsTotal) end
         frame.free:SetText(string.format("%d / %d free", free, slotsTotal))
@@ -1166,15 +1487,21 @@ Refresh = function(contentOnly)
         frame.sort:Hide()
     end
 
+    frame.side:SetShown(sideHeight > 0)
     if not InCombatLockdown() then
         -- at most about 60% of the screen tall; anything more scrolls
-        local top = TabsOn() and 76 or 54                         -- room above the items: the title bar, and the tab row when it is on
+        local sideW = sideHeight > 0 and SIDE_W or 0
+        local top = (TabsOn() and sideW == 0) and 76 or 54                         -- room above the items: the title bar, and the tab row when it is on
         local maxH = math.max(120, math.floor((UIParent:GetHeight() * 0.6) / (frame:GetScale() or 1)) - (top + 28))
         local viewH = math.min(frame.body:GetHeight(), maxH)
+        if sideW > 0 then
+            if not catFilter then frame.allH = math.max(viewH, sideHeight)
+            else viewH = math.min(math.max(frame.allH or 0, sideHeight), maxH) end
+        end
         frame.scroll:ClearAllPoints()
-        frame.scroll:SetPoint("TOPLEFT", 10, -top)
+        frame.scroll:SetPoint("TOPLEFT", 10 + sideW, -top)
         frame.scroll:SetSize(frame.body:GetWidth() + 6, viewH)
-        frame:SetSize(math.max(frame.body:GetWidth() + 26, 360), viewH + top + 28)
+        frame:SetSize(math.max(frame.body:GetWidth() + 26 + sideW, 360), math.max(viewH, sideHeight) + top + 28)
         if frame.scroll:GetVerticalScroll() > math.max(0, frame.body:GetHeight() - viewH) then
             frame.scroll:SetVerticalScroll(math.max(0, frame.body:GetHeight() - viewH))
         end

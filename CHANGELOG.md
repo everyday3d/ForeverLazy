@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.54.0
+
+### New
+- **NEW STYLE BAGS!** OHHHHH! A NAMED LIST of categories down the left, each with its count! Click one and see ONLY THAT! Turn it on: in the bag window's `...` settings, click **Style** until it says **new**!
+- **LIBRARY BOOKS!** All 40 for the Stormwind librarians! GREEN CHECK on the ones you handed in, "12 / 40 completed", and the ones sitting in your bags PULSE GOLD!
+- **SCROLL THE DAMAGE METER!** Mouse wheel! SEE EVERYBODY!
+- **METER BUTTONS!** Pick damage or healing from the drop-down, **This fight** or **Everything**, and **Reset** right there at the top! It asks first!
+
+### Changed
+- **ITEMS GO WHERE THEY BELONG!** Food, potions, elixirs, scrolls, bandages, cloth, leather, metal, herbs, enchanting and MORE! AAAAHHHHH!
+- **FRESH LEVELLING ROUTE** from Polestar 0.5.0.1! MORE QUESTS! YEAHHHH!
+
 ## 0.53.3
 
 ### Changed

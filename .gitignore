@@ -54,3 +54,9 @@ ForeverLazyCompass/UpdateCheck.lua
 LazyRider/Carrot.lua
 LazyRider/UpdateCheck.lua
 LazyRider/LICENSE
+
+# Deepster: copies of shared files, made by tools/sync_deepster.ps1
+Deepster/Look.lua
+Deepster/UpdateCheck.lua
+Deepster/Meter.lua
+Deepster/LICENSE

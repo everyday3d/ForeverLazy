@@ -1626,7 +1626,7 @@ local function BuildControls(parent)
         { "dps", "Damage per second" }, { "damage", "Damage done" }, { "healing", "Healing done" }, { "taken", "Damage taken" },
         { "hps", "Healing per second" }, { "interrupts", "Interrupts" }, { "deaths", "Deaths" } })
     Radio(content, "Fight:", "meterSegment", { { "current", "This fight" }, { "overall", "Everything since the last reset" } })
-    Slider(content, L("Players listed"), 3, 20, 1, "%d", function() return DB().meterRows or 8 end, function(v) DB().meterRows = v end)
+    Slider(content, L("Players shown at once"), 3, 20, 1, "%d", function() return DB().meterRows or 8 end, function(v) DB().meterRows = v end)
     Check(content, L("Live bars while I fight (a window over the Meter tab; the numbers are hidden from addons in a fight, so this is a try)"), 16,
         function() return DB().meterLive == true end, function(v) DB().meterLive = v or nil; if not v and addon.MeterLiveOff then addon.MeterLiveOff() end end)
     Header(content, "My waypoints")

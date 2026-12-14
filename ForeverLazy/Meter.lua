@@ -11,6 +11,8 @@
 local ADDON, ns = ...
 local L = ns.L
 local addon = ns.addon
+if addon.meterQuiet then return end       -- (standalone Deepster, when Forever Lazy is installed too)
+local NAMES = addon.meterNames or "ForeverLazy_"
 local function LookPanel(f) if addon.Look then addon.Look.Panel(f) end end
 local api = ns.api
 local Print = addon.Print
@@ -55,7 +57,7 @@ local function FindTab()
 end
 
 local function MakeFallback()
-    local f = CreateFrame("ScrollingMessageFrame", "ForeverLazy_MeterWindow", UIParent)
+    local f = CreateFrame("ScrollingMessageFrame", NAMES .. "MeterWindow", UIParent)
     f:SetSize(340, 200)
     f:SetPoint("BOTTOMLEFT", 20, 200)
     f:SetFontObject(ChatFontNormal or GameFontHighlight)
@@ -166,6 +168,7 @@ end
 --------------------------------------------------------------------------------
 local hovering = false      -- the mouse is on a name: do not redraw under it
 local hoverSince = 0       -- when the hover started (a hover whose "leave" never came must not freeze the meter)
+local scroll = 0            -- how many players are scrolled past at the top of the list (mouse wheel)
 local rowInfo = {}          -- link number -> { guid, creatureID, name, class, amount, total, st, mt }
 
 local function SpellLabel(id)
@@ -181,7 +184,7 @@ local function SpellLabel(id)
 end
 
 local function ShowRowTooltip(owner, link)
-    local n = tonumber(tostring(link):match("^flmeter:(%d+)"))
+    local n = tonumber(tostring(link):match("^addon:flmeter:(%d+)"))
     local r = n and rowInfo[n]
     if not r then GameTooltip:Hide(); return end              -- that list has been replaced since: nothing stale on show
     GameTooltip:SetOwner(owner, "ANCHOR_CURSOR")
@@ -233,10 +236,23 @@ local function HookTooltips(f)
     hooked[f] = true
     if f.SetHyperlinksEnabled then pcall(f.SetHyperlinksEnabled, f, true) end
     pcall(f.HookScript, f, "OnHyperlinkEnter", function(self, link)
-        if tostring(link):find("^flmeter:") then hovering = true; hoverSince = GetTime(); pcall(ShowRowTooltip, self, link) end
+        if tostring(link):find("^addon:flmeter:%d") then hovering = true; hoverSince = GetTime(); pcall(ShowRowTooltip, self, link) end
     end)
     pcall(f.HookScript, f, "OnHyperlinkLeave", function(self, link)
-        if tostring(link):find("^flmeter:") then hovering = false; GameTooltip:Hide() end
+        if tostring(link):find("^addon:flmeter:") then hovering = false; GameTooltip:Hide() end
+    end)
+    -- the choices under the list: this fight, or everything since the last reset
+    pcall(f.HookScript, f, "OnHyperlinkClick", function(_, link)
+        local segment = tostring(link):match("^addon:flmeter:show:(%a+)")
+        if segment and addon.MeterShow then addon.MeterShow(segment) end
+        if tostring(link) == "addon:flmeter:reset" and addon.MeterAskReset then addon.MeterAskReset() end
+        if tostring(link) == "addon:flmeter:menu" and addon.MeterMenu then addon.MeterMenu() end
+    end)
+    -- the mouse wheel moves through the players; the choices and the heading stay where they are
+    if f.EnableMouseWheel then pcall(f.EnableMouseWheel, f, true) end
+    pcall(f.HookScript, f, "OnMouseWheel", function(self, delta)
+        if addon.MeterScroll then addon.MeterScroll(delta > 0 and -1 or 1) end
+        if self.ScrollToBottom then self:ScrollToBottom() end       -- the game's own scrolling must not move the picture
     end)
     -- a leave that never arrived (the mouse left the whole tab): hide the tooltip when the mouse is no longer over it
     pcall(f.HookScript, f, "OnUpdate", function(self)
@@ -280,12 +296,22 @@ local function BuildLines()
     local dur = (not IsSecret(s.durationSeconds)) and tonumber(s.durationSeconds) or 0
     local lines = { string.format("|cffffd100%s|r  |cff888888%s, %d:%02d|r", metric.label, seg, math.floor(dur / 60), math.floor(dur % 60)) }
     local maxRows = math.min(20, math.max(3, tonumber(db.meterRows) or 8))
+    -- never more than the tab can show, or the choices at the top would be pushed out of sight
+    local height, size = frame and frame.GetHeight and frame:GetHeight(), nil
+    if frame and frame.GetFont then local _, s2 = frame:GetFont(); size = tonumber(s2) end
+    if tonumber(height) and size and size > 0 then maxRows = math.min(maxRows, math.max(1, math.floor(height / (size + 1)) - 2)) end
     -- the tooltip rows belong to THIS list only (an old list's players must never show under a new list's names)
     for k in pairs(rowInfo) do rowInfo[k] = nil end
     -- the players to list: the top ones, and me at the bottom when I am further down (like Details)
     local order = {}
-    for i = 1, math.min(maxRows, #rows) do order[i] = i end
-    if #rows > maxRows then
+    scroll = math.max(0, math.min(scroll, #rows - maxRows))
+    for i = 1, math.min(maxRows, #rows) do order[i] = scroll + i end
+    if scroll > 0 then
+        lines[1] = lines[1] .. string.format("  |cff888888%d-%d of %d|r", scroll + 1, scroll + #order, #rows)
+    elseif #rows > maxRows then
+        lines[1] = lines[1] .. string.format("  |cff888888%d players, scroll|r", #rows)
+    end
+    if scroll == 0 and #rows > maxRows then
         for i = maxRows + 1, #rows do
             if rows[i].isLocalPlayer then order[maxRows] = i; break end
         end
@@ -321,7 +347,7 @@ local function BuildLines()
                 class = src.classFilename, amount = amount, total = total, per = per, label = metric.label,
                 st = (db.meterSegment == "overall") and Enum.DamageMeterSessionType.Overall or Enum.DamageMeterSessionType.Current,
                 mt = Enum.DamageMeterType[metric.enum] }
-            linkName = string.format("|Hflmeter:%d|h%s|h", i, name)
+            linkName = string.format("|Haddon:flmeter:%d|h%s|h", i, name)
         end
         local detail
         if per and per > 0 and not isRate then detail = string.format("%s, %d%%", Short(per), pct) else detail = string.format("%d%%", pct) end
@@ -330,6 +356,15 @@ local function BuildLines()
     end
     if #rows == 0 then lines[#lines + 1] = "|cff888888nothing recorded yet|r" end
     if hiddenCount > 0 then lines[#lines + 1] = string.format("|cff888888(%d hidden while you fight)|r", hiddenCount) end
+    local function Choice(segment, words)
+        local on = ((db.meterSegment == "overall") and "overall" or "current") == segment
+        return string.format("|Haddon:flmeter:show:%s|h|cff%s[%s]|r|h", segment, on and "ffd100" or "888888", words)
+    end
+    -- the choices sit at the top, above the heading: what to show is a drop-down, then which fight
+    local short = { dps = "DPS", damage = "Damage", hps = "HPS", healing = "Healing" }
+    local showing = short[db.meterMetric or "dps"] or metric.label
+    local drop = "|Haddon:flmeter:menu|h|cff7fd4ff[" .. showing .. " |TInterface\\ChatFrame\\UI-ChatIcon-ScrollDown-Up:14:14|t]|r|h"
+    table.insert(lines, 1, drop .. "  " .. Choice("current", "This fight") .. "  " .. Choice("overall", "Everything") .. "   |Haddon:flmeter:reset|h|cffff7777[Reset]|r|h")
     return lines
 end
 
@@ -348,7 +383,7 @@ local function Draw(lines, note)
             for _, l in ipairs(lines) do f:AddMessage(l, 1, 1, 1) end
             if note then f:AddMessage("|cff888888" .. note .. "|r", 1, 1, 1) end
         else
-            f:AddMessage("|cffffd100Forever Lazy meter|r", 1, 1, 1)
+            f:AddMessage(L("|cffffd100Forever Lazy meter|r"), 1, 1, 1)
             f:AddMessage("|cff888888" .. tostring(note or "waiting") .. "|r", 1, 1, 1)
         end
     end)
@@ -383,7 +418,7 @@ local liveWhy = "not tried yet"
 local function LiveFrame()
     if live then return live end
     if not frame then return nil end
-    local f = CreateFrame("Frame", "ForeverLazy_MeterLive", frame)
+    local f = CreateFrame("Frame", NAMES .. "MeterLive", frame)
     f:SetPoint("TOPLEFT", frame, "TOPLEFT", -2, 4)
     f:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 2, -4)
     f:EnableMouse(false)
@@ -545,6 +580,113 @@ ev:SetScript("OnUpdate", function(_, dt)
     if db and db.meterOn == true then pcall(Refresh) end
 end)
 
+function addon.MeterScroll(by)
+    scroll = math.max(0, scroll + by)
+    hovering = false
+    if GameTooltip then GameTooltip:Hide() end
+    Refresh()
+end
+
+-- picked by clicking it in the tab
+function addon.MeterShow(segment)
+    local db = DB()
+    if not db or (segment ~= "current" and segment ~= "overall") then return end
+    db.meterSegment = segment
+    scroll = 0
+    hovering, lastDrawn, lastLines = false, nil, nil
+    if GameTooltip then GameTooltip:Hide() end
+    Refresh()
+    if addon.RefreshOptions then addon.RefreshOptions() end
+end
+
+function addon.MeterReset()
+    if C_DamageMeter and C_DamageMeter.ResetAllCombatSessions then
+        pcall(C_DamageMeter.ResetAllCombatSessions)
+        hovering, lastDrawn, lastLines = false, nil, nil
+        if GameTooltip then GameTooltip:Hide() end
+        Print(L("the game's damage meter data was cleared"))
+        Refresh()
+    else
+        Print(L("this client has no damage meter to reset"))
+    end
+end
+
+-- the drop-down under the first choice in the tab: damage or healing, total or per second
+local DROP = { { "damage", "Damage done" }, { "dps", "Damage per second" }, { "healing", "Healing done" }, { "hps", "Healing per second" } }
+local menu
+
+function addon.MeterPick(key)
+    local db = DB()
+    if not db or not METRICS[key] then return end
+    db.meterMetric = key
+    scroll = 0
+    hovering, lastDrawn, lastLines = false, nil, nil
+    if menu then menu:Hide() end
+    Refresh()
+    if addon.RefreshOptions then addon.RefreshOptions() end
+end
+
+local function BuildMenu()
+    local f = CreateFrame("Frame", NAMES .. "MeterMenu", UIParent)
+    f:SetSize(190, #DROP * 22 + 12)
+    f:SetFrameStrata("FULLSCREEN_DIALOG")
+    f:SetClampedToScreen(true)
+    f:EnableMouse(true)
+    local bg = f:CreateTexture(nil, "BACKGROUND")
+    bg:SetAllPoints(); bg:SetColorTexture(0.06, 0.09, 0.14, 0.96)
+    f.rows = {}
+    for i, choice in ipairs(DROP) do
+        local b = CreateFrame("Button", nil, f)
+        b:SetSize(178, 22)
+        b:SetPoint("TOPLEFT", 6, -6 - (i - 1) * 22)
+        local lit = b:CreateTexture(nil, "HIGHLIGHT")
+        lit:SetAllPoints(); lit:SetColorTexture(1, 1, 1, 0.12)
+        local text = b:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+        text:SetPoint("LEFT", 8, 0)
+        text:SetText(choice[2])
+        b:SetScript("OnClick", function() addon.MeterPick(choice[1]) end)
+        f.rows[i] = { text = text, key = choice[1] }
+    end
+    -- goes away by itself once the mouse has been off it for a moment
+    local away = 0
+    f:SetScript("OnShow", function() away = 0 end)
+    f:SetScript("OnUpdate", function(self, dt)
+        if self:IsMouseOver() then away = 0 else away = away + dt; if away > 2 then self:Hide() end end
+    end)
+    f:Hide()
+    return f
+end
+
+function addon.MeterMenu()
+    local db = DB()
+    if not db then return end
+    menu = menu or BuildMenu()
+    if menu:IsShown() then menu:Hide(); return end
+    for _, row in ipairs(menu.rows) do
+        local on = (db.meterMetric or "dps") == row.key
+        row.text:SetTextColor(1, on and 0.82 or 1, on and 0 or 1)
+    end
+    local x, y = 0, 0
+    if GetCursorPosition then x, y = GetCursorPosition() end
+    local scale = (UIParent.GetEffectiveScale and UIParent:GetEffectiveScale()) or 1
+    menu:ClearAllPoints()
+    menu:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", x / scale - 20, y / scale - 8)
+    menu:Show()
+end
+
+-- clicking Reset in the tab asks first: there is no getting the numbers back
+local ASK = NAMES .. "METER_RESET"
+if StaticPopupDialogs then
+    StaticPopupDialogs[ASK] = {
+        text = L("Are you sure you want to reset the damage meter? All its numbers will be cleared."),
+        button1 = YES or "Yes",
+        button2 = NO or "No",
+        OnAccept = function() addon.MeterReset() end,
+        timeout = 0, whileDead = true, hideOnEscape = true, preferredIndex = 3,
+    }
+end
+function addon.MeterAskReset() if StaticPopup_Show then StaticPopup_Show(ASK) end end
+
 --------------------------------------------------------------------------------
 -- On, off, and the commands
 --------------------------------------------------------------------------------
@@ -559,7 +701,7 @@ function addon.MeterSet(on)
         Refresh()
     else
         if frame and not usingTab then frame:Hide() end
-        if frame and usingTab and frame.Clear then frame:Clear(); frame:AddMessage("|cff888888Forever Lazy meter is off (/lazy meter)|r", 1, 1, 1) end
+        if frame and usingTab and frame.Clear then frame:Clear(); frame:AddMessage(L("|cff888888Forever Lazy meter is off (/lazy meter)|r"), 1, 1, 1) end
         Print(L("the damage meter is off"))
     end
     if addon.RefreshOptions then addon.RefreshOptions() end

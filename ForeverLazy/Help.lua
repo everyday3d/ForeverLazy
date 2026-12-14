@@ -280,6 +280,13 @@ end
 -- What is new
 --------------------------------------------------------------------------------
 local NEW = {
+    { "0.54.0", {
+        "NEW: NEW STYLE BAGS! OHHHH! Categories down the left, click one to see only that! In the bags' ... settings, click Style until it says new!",
+        "NEW: LIBRARY BOOKS! All 40, green checks, a count, and the ones you are carrying PULSE GOLD!",
+        "NEW: the damage meter SCROLLS with the mouse wheel, and has its buttons right at the top!",
+        "CHANGED: items are filed by what they ARE: food, potions, cloth, herbs and MORE!",
+        "CHANGED: FRESH levelling route from Polestar 0.5.0.1!",
+    } },
     { "0.53.3", {
         "CHANGED: our action bars (LazyBars) are now marked experimental. They have known bugs and you may see errors.",
         "CHANGED: if you had them on, they are switched off once. You can turn them back on in the options.",

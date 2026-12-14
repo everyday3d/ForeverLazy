@@ -57,6 +57,21 @@ test("on its own it takes the bag keys, and its commands speak of /lb", function
     assert(heard("/lb opens your bags"))
 end)
 
+test("faster auto loot is on to start with, an older install gets it once, and unticking it sticks", function()
+    local addon = Load(false)
+    assert(addon.GetDB().fastLoot == true, "on in a new install")
+    SlashCmdList.LAZYBAGS("fastloot off")
+    assert(addon.GetDB().fastLoot == nil)
+    addon.InitDB()
+    assert(addon.GetDB().fastLoot == nil, "a later login must not turn it back on")
+    local db = addon.GetDB()
+    db.fastLootSet, db.fastLoot = nil, nil          -- how an install from before this looks
+    addon.InitDB()
+    assert(addon.GetDB().fastLoot == true, "an older install gets it once")
+    addon.GetDB().fastLoot = nil
+    addon.InitDB()
+    assert(addon.GetDB().fastLoot == nil, "and then it is theirs")
+end)
 test("a newer version heard from someone turns the arrow on; junk, older and hidden ones do not", function()
     _G.C_AddOns = nil
     _G.GetTime = function() return 1000 end
