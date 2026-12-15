@@ -3,12 +3,12 @@
 local ADDON, ns = ...
 
 local SLASH = {
-    ForeverLazy = "FOREVERLAZY", ForeverLazyBlessings = "FOREVERLAZYBLESSINGS", ForeverLazyCompass = "FOREVERLAZYCOMPASS", TrueNorth = "FOREVERLAZYCOMPASS",
+    ForeverLazy = "FOREVERLAZY", ForeverLazyBlessings = "FOREVERLAZYBLESSINGS", Pallyative = "FOREVERLAZYBLESSINGS", ForeverLazyCompass = "FOREVERLAZYCOMPASS", TrueNorth = "FOREVERLAZYCOMPASS",
     LazyBags = "LAZYBAGS", LazyRider = "LAZYRIDER", LazyShaman = "LAZYSHAMAN", PillboxUF = "PILLBOXUF", Tipple = "TIPPLE",
     BragBook = "BRAGBOOK", Cubbyhole = "CUBBYHOLE", Deepster = "DEEPSTER",
 }
 
-local OWN_DEBUG = { ForeverLazyBlessings = true, ForeverLazyCompass = true, TrueNorth = true, LazyBags = true, Deepster = true }
+local OWN_DEBUG = { ForeverLazyBlessings = true, Pallyative = true, ForeverLazyCompass = true, TrueNorth = true, LazyBags = true, Deepster = true }
 
 local errors = {}
 local function Note(text)
@@ -48,6 +48,29 @@ local function Report()
     for _, e in ipairs(errors) do Say("error (x" .. e.times .. "): " .. e.text) end
 end
 
+-- After an update, what changed, in chat, once. The words are the "X-Whats-New" line of the .toc:
+-- "version | one thing | another". A line left over from an older version says nothing.
+local function WhatsNew()
+    local meta = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
+    if not meta then return end
+    local version, news = meta(ADDON, "Version"), meta(ADDON, "X-Whats-New")
+    if not (version and news) then return end
+    local items = {}
+    for item in (news .. " | "):gmatch("(.-) | ") do items[#items + 1] = item end
+    if table.remove(items, 1) ~= version then return end
+    local key = ADDON .. "Seen"                  -- a saved variable named in the .toc
+    if _G[key] == version then return end
+    _G[key] = version
+    local head = "|cff33d6c0" .. (meta(ADDON, "Title") or ADDON) .. " v" .. version .. " - What's new|r - "
+    local function Tell()
+        for _, item in ipairs(items) do
+            if DEFAULT_CHAT_FRAME then DEFAULT_CHAT_FRAME:AddMessage(head .. item) else print(head .. item) end
+        end
+    end
+    -- after the login chatter, so it is not scrolled straight off
+    if C_Timer and C_Timer.After then C_Timer.After(6, Tell) else Tell() end
+end
+
 local events = CreateFrame("Frame")
 pcall(events.RegisterEvent, events, "PLAYER_LOGIN")
 pcall(events.RegisterEvent, events, "ADDON_ACTION_BLOCKED")
@@ -57,6 +80,7 @@ events:SetScript("OnEvent", function(_, event, who, what)
         if who == ADDON then Note("the game blocked " .. tostring(what)) end
         return
     end
+    WhatsNew()
     local key = SLASH[ADDON]
     local old = key and SlashCmdList and SlashCmdList[key]
     if not old then return end

@@ -5,7 +5,7 @@ host.Pillbox = host.Pillbox or { embedded = true, host = host }
 local ns = host.Pillbox
 local F = ns.F
 
-local WIDTH, HEIGHT = 820, 776
+local WIDTH, HEIGHT = 820, 800
 local win, body, panel     -- my own window, everything on it, and the page in the game's AddOns options
 
 -- the size profile the steppers work on
@@ -207,6 +207,19 @@ local function Build()
         widgets[#widgets + 1] = Check(body, row[1], row[2], y, after, nil, nil, row[3])
         y = y - 24
     end
+
+    -- the mana call-out, with the level it speaks up below on a button beside it
+    widgets[#widgets + 1] = Check(body, "Tell my party when I'm low on mana", "manaCall", y, nil, nil, nil,
+        "In a five man party, out of combat: says so when a fight leaves you low or you sit to drink, and says go once you are back to 90%. It speaks by itself.")
+    local level = Button(body, "", 80, function(_, which)
+        local db = F.DB()
+        db.manaCallAt = F.Mana.NextLevel(db.manaCallAt, which == "RightButton")
+        Changed()
+    end)
+    level:SetPoint("TOPLEFT", 330, y - 1)
+    Tip(level, "Low means below", "Click for the next level, right-click to go back.")
+    widgets[#widgets + 1] = { Refresh = function() level:SetText("Below " .. (F.DB().manaCallAt or 60) .. "%") end }
+    y = y - 24
 
     local skin = Button(body, "", 220, function(_, which)
         local db = F.DB()

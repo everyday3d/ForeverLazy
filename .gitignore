@@ -20,15 +20,15 @@ TrueNorth/libs/CallbackHandler-1.0/
 TrueNorth/libs/HereBeDragons/
 TrueNorth/LICENSE
 
-# ForeverLazy Blessings: copies of shared files, made by tools/sync_blessings.ps1
-ForeverLazyBlessings/Look.lua
-ForeverLazyBlessings/UpdateCheck.lua
-ForeverLazyBlessings/Blessings.lua
-ForeverLazyBlessings/Report.lua
-ForeverLazyBlessings/libs/LibStub/
-ForeverLazyBlessings/libs/CallbackHandler-1.0/
-ForeverLazyBlessings/libs/AceComm-3.0/
-ForeverLazyBlessings/LICENSE
+# Pallyative: copies of shared files, made by tools/sync_blessings.ps1
+Pallyative/Look.lua
+Pallyative/UpdateCheck.lua
+Pallyative/Blessings.lua
+Pallyative/Report.lua
+Pallyative/libs/LibStub/
+Pallyative/libs/CallbackHandler-1.0/
+Pallyative/libs/AceComm-3.0/
+Pallyative/LICENSE
 
 # LazyBags: copies of shared files, made by tools/sync_bags.ps1
 LazyBags/Look.lua

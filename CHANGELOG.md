@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.57.0
+
+Fully restart the game after updating (this version adds a new file).
+
+### New
+- **FRESH QUEST DATA!** OHHHHH! Rebuilt from **QuestieDB 1.1.15**: 20 new quests and 158 new items!
+- **HEALERS! A MANA CALL-OUT!** With the Pillbox frames on, tick **Tell my party when I'm low on mana** and it TELLS them, all by ITSELF! AAAAHHHHH!
+- **WHAT'S NEW, RIGHT THERE IN CHAT!** Update, log in, and it TELLS you what changed! ONCE!
+
 ## 0.56.0
 
 Fully restart the game after updating (this version adds a new file).

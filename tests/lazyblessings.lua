@@ -1,4 +1,4 @@
--- ForeverLazy Blessings on its own and beside Forever Lazy (no game needed): lua tests/lazyblessings.lua
+-- Pallyative on its own and beside Forever Lazy (no game needed): lua tests/lazyblessings.lua
 -- Needs the shared files: tools\sync_blessings.ps1
 local now = 1000
 GetTime = function() return now end
@@ -52,13 +52,13 @@ LibStub = function(name) if name == "AceComm-3.0" then return comm end end
 
 local function Load()
     frames, made, sent, said = {}, {}, {}, {}
-    ForeverLazyBlessingsDB = nil
+    ForeverLazyBlessingsDB, PallyativeDB = nil, nil
     local ns = {}
     for _, file in ipairs({ "Core.lua", "Report.lua", "Blessings.lua", "Options.lua" }) do
-        assert(loadfile("ForeverLazyBlessings/" .. file))("ForeverLazyBlessings", ns)
+        assert(loadfile("Pallyative/" .. file))("Pallyative", ns)
     end
     for _, f in ipairs(made) do
-        if f.scripts.OnEvent then pcall(f.scripts.OnEvent, f, "ADDON_LOADED", "ForeverLazyBlessings") end
+        if f.scripts.OnEvent then pcall(f.scripts.OnEvent, f, "ADDON_LOADED", "Pallyative") end
     end
     return ns.addon
 end
@@ -71,7 +71,7 @@ end
 
 test("the shared blessing file is the same as Forever Lazy's (run tools\\sync_blessings.ps1)", function()
     for _, f in ipairs({ "Blessings.lua", "Report.lua" }) do
-        local a, b = io.open("ForeverLazy/" .. f, "rb"), io.open("ForeverLazyBlessings/" .. f, "rb")
+        local a, b = io.open("ForeverLazy/" .. f, "rb"), io.open("Pallyative/" .. f, "rb")
         assert(a:read("a") == b:read("a"), f); a:close(); b:close()
     end
 end)

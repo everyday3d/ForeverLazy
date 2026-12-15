@@ -1,11 +1,12 @@
 ## Interface: 16001
 ## Title: Forever Lazy
 ## Notes: Never think about where to go next. Arrows, an XP-weighted quest route planner, quest-chain guides, class quests, dungeons and library books for WoW Forever.
-## Version: 0.56.0
+## Version: 0.57.0
+## X-Whats-New: 0.57.0 | FRESH quest data from QuestieDB 1.1.15! OHHHHH! | Healers: a MANA CALL-OUT for your party! Tick it in the Pillbox frames' options (Extras)!
 ## Author: everyday3d
 ## License: GPL-3.0-or-later
 ## X-Website: https://github.com/everyday3d/ForeverLazy
-## SavedVariables: ForeverLazyDB, LRXPTDB, ForeverLazyPillboxDB, ForeverLazyRecipesDB
+## SavedVariables: ForeverLazyDB, LRXPTDB, ForeverLazyPillboxDB, ForeverLazyRecipesDB, ForeverLazySeen
 ## OptionalDeps: Questie, QuestieDB, TomTom, ForeverLazyCompass, TrueNorth, Masque
 
 Debug.lua
@@ -134,6 +135,7 @@ Pillbox\Face.lua
 Pillbox\Raid.lua
 Pillbox\Units.lua
 Pillbox\Swing.lua
+Pillbox\Mana.lua
 Pillbox\Options.lua
 BarSkins.lua
 BarExtras.lua

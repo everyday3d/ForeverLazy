@@ -7,6 +7,7 @@
 --   /pillbox lock          lock the frames in place, or let them be dragged again
 --   /pillbox reset         put the frames back in the middle
 --   /pillbox swing         the melee swing timer on or off
+--   /pillbox mana          tell the party about low mana, on or off
 --   /pillbox check         say which values this client hides from addons
 local ADDON, host = ...
 host.Pillbox = host.Pillbox or { embedded = true, host = host }
@@ -44,6 +45,7 @@ local DEFAULTS = {
     targetX = 90, targetY = -140, totX = 340, totY = -152,
     -- the extras, off to start with
     swing = false, swingX = -100, swingY = -205,
+    manaCall = false, manaCallAt = 60,
     missingBuffs = false, targetCast = false, combo = false, pet = false, resComing = false, energyTick = false,
     petBuffs = true, petDebuffs = true, petFlip = false, petX = -330, petY = -232, hideGamePet = true,
     spots = { border = "dispel", center = "debuff", topleft = "aggro", topright = "mark", bottomleft = "leader", bottomright = "ready" },
@@ -450,6 +452,9 @@ local function Command(text)
         db.swing = not db.swing
         if F.Swing then F.Swing.Preview() end
         if not db.swing then F.Print("swing timer off") end
+    elseif cmd == "mana" then
+        db.manaCall = not db.manaCall
+        F.Print(db.manaCall and ("mana call-out on: your party is told when you are below " .. (db.manaCallAt or 60) .. "%") or "mana call-out off")
     elseif cmd == "check" then
         Check()
     elseif cmd == "heals" then

@@ -280,6 +280,11 @@ end
 -- What is new
 --------------------------------------------------------------------------------
 local NEW = {
+    { "0.57.0", {
+        "NEW: FRESH quest data from QuestieDB 1.1.15! OHHHH!",
+        "NEW: a MANA CALL-OUT for healers! Tick it in the Pillbox frames' options (Extras), or type /pillbox mana! Full game restart first!",
+        "After an update, what changed shows up right in your chat, ONCE!",
+    } },
     { "0.56.0", {
         "NEW: a SWING TIMER for MELEE! OHHHH! Tick it in the Pillbox frames' options (Extras), or type /pillbox swing! Full game restart first!",
         "CHANGED: gets along with the renamed TRUENORTH compass!",
