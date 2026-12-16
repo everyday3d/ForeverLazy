@@ -646,6 +646,7 @@ local function Cast(f)
     if f.spec.key == "player" then wanted = db.playerCast ~= false else wanted = db.targetCast == true and not Placing(f) end
     if wanted then name, start, finish, channel = Casting(f.spec.unit) end
     if not Has(name) then cast.finish = nil; cast:Hide(); return end
+    if f.spec.key == "target" and F.Kick then F.Kick.Show(cast, channel) end
     cast.name:SetText(name)
     cast.time:SetText("")
     cast.channel, cast.finish = channel, nil
@@ -683,7 +684,8 @@ end
 
 for _, e in ipairs({ "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_STOP", "UNIT_SPELLCAST_FAILED", "UNIT_SPELLCAST_INTERRUPTED",
                      "UNIT_SPELLCAST_DELAYED", "UNIT_SPELLCAST_SUCCEEDED", "UNIT_SPELLCAST_CHANNEL_START",
-                     "UNIT_SPELLCAST_CHANNEL_UPDATE", "UNIT_SPELLCAST_CHANNEL_STOP" }) do
+                     "UNIT_SPELLCAST_CHANNEL_UPDATE", "UNIT_SPELLCAST_CHANNEL_STOP",
+                     "UNIT_SPELLCAST_INTERRUPTIBLE", "UNIT_SPELLCAST_NOT_INTERRUPTIBLE" }) do
     F.On(e, function(_, unit)
         local f = (unit == "player" or unit == "target") and frames[unit]
         if f then Cast(f) end

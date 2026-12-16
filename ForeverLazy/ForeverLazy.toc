@@ -1,8 +1,8 @@
 ## Interface: 16001
 ## Title: Forever Lazy
 ## Notes: Never think about where to go next. Arrows, an XP-weighted quest route planner, quest-chain guides, class quests, dungeons and library books for WoW Forever.
-## Version: 0.57.1
-## X-Whats-New: 0.57.1 | New commands to check the mana call-out: /pillbox mana why and /pillbox mana test.
+## Version: 0.58.0
+## X-Whats-New: 0.58.0 | YOUR INTERRUPT on the target's cast bar! Tick it in the Pillbox options! | The MANA CALL-OUT works now!
 ## Author: everyday3d
 ## License: GPL-3.0-or-later
 ## X-Website: https://github.com/everyday3d/ForeverLazy
@@ -134,6 +134,7 @@ Pillbox\Core.lua
 Pillbox\Face.lua
 Pillbox\Raid.lua
 Pillbox\Units.lua
+Pillbox\Kick.lua
 Pillbox\Swing.lua
 Pillbox\Mana.lua
 Pillbox\Options.lua

@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.58.0
+
+Fully restart the game after updating (this version adds a new file).
+
+### New
+- **YOUR INTERRUPT, RIGHT THERE!** OHHHHH! With the Pillbox frames on, tick the **target's cast bar** and **My interrupt on that cast bar**: your spell shows up when the cast can be STOPPED!
+- **PICK YOUR MANA SPELL!** The button under the call-out tick box says which spell means LOW!
+
+### Fixed
+- **THE MANA CALL-OUT WORKS NOW!** It sat there QUIET because the game HIDES your mana number! Now it goes by whether you can still AFFORD your big heal! AAAAHHHHH!
+
 ## 0.57.1
 
 ### New

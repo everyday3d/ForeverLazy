@@ -44,7 +44,7 @@ local auras = {}
 C_UnitAuras = { GetAuraDataByIndex = function(u, i) return auras[u] and auras[u][i] end }
 SlashCmdList = {}
 local ns = {}
-for _, file in ipairs({ "Core", "Face", "Raid", "Units", "Options" }) do
+for _, file in ipairs({ "Core", "Face", "Raid", "Units", "Kick", "Mana", "Options" }) do
     assert(loadfile("PillboxUF/" .. file .. ".lua"))("PillboxUF", ns)
 end
 local F = ns.F
@@ -739,7 +739,7 @@ test("every option says what it does when hovered", function()
         return f
     end
     local ns2 = {}
-    for _, file in ipairs({ "Core", "Face", "Raid", "Units", "Options" }) do assert(loadfile("PillboxUF/" .. file .. ".lua"))("PillboxUF", ns2) end
+    for _, file in ipairs({ "Core", "Face", "Raid", "Units", "Kick", "Mana", "Options" }) do assert(loadfile("PillboxUF/" .. file .. ".lua"))("PillboxUF", ns2) end
     ns2.F.ToggleOptions()
     CreateFrame = real
     local checks = 0
@@ -766,7 +766,7 @@ test("inside Forever Lazy it does nothing until its option is on, and keeps its 
         C_AddOns = { IsAddOnLoaded = function() return standalone end }
         SlashCmdList.PILLBOXUF, made.PillboxUF_OptionsPanel, made.PillboxUFAnchor, ForeverLazyPillboxDB = nil, nil, nil, nil
         local ns2 = { embedded = true, host = { addon = { GetDB = function() return { pillbox = option } end } } }
-        for _, file in ipairs({ "Core", "Face", "Raid", "Units", "Options" }) do assert(loadfile("PillboxUF/" .. file .. ".lua"))("ForeverLazy", ns2) end
+        for _, file in ipairs({ "Core", "Face", "Raid", "Units", "Kick", "Mana", "Options" }) do assert(loadfile("PillboxUF/" .. file .. ".lua"))("ForeverLazy", ns2) end
         CreateFrame = real
         registered.scripts.OnEvent(registered, "PLAYER_LOGIN")
         registered.scripts.OnEvent(registered, "GROUP_ROSTER_UPDATE")
@@ -788,7 +788,7 @@ test("inside Forever Lazy it does nothing until its option is on, and keeps its 
     local real = CreateFrame
     CreateFrame = function(kind, name, ...) local fr = real(kind, name, ...); if not late and not name then late = fr end return fr end
     SlashCmdList.PILLBOXUF = nil
-    for _, file in ipairs({ "Core", "Face", "Raid", "Units", "Options" }) do assert(loadfile("PillboxUF/" .. file .. ".lua"))("ForeverLazy", ns3) end
+    for _, file in ipairs({ "Core", "Face", "Raid", "Units", "Kick", "Mana", "Options" }) do assert(loadfile("PillboxUF/" .. file .. ".lua"))("ForeverLazy", ns3) end
     CreateFrame = real
     late.scripts.OnEvent(late, "PLAYER_LOGIN"); assert(ns3.F.running == nil and not SlashCmdList.PILLBOXUF)
     db = { pillbox = true }

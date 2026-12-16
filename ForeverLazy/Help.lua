@@ -280,6 +280,10 @@ end
 -- What is new
 --------------------------------------------------------------------------------
 local NEW = {
+    { "0.58.0", {
+        "NEW: your INTERRUPT on the target's cast bar! Tick it in the Pillbox frames' options! Full game restart first!",
+        "FIXED: the mana call-out speaks now! It goes by your big heal, or the spell you pick!",
+    } },
     { "0.57.1", {
         "NEW: /pillbox mana why says why the mana call-out stayed quiet, and /pillbox mana test sends a test line to your party.",
     } },

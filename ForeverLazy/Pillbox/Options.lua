@@ -5,7 +5,7 @@ host.Pillbox = host.Pillbox or { embedded = true, host = host }
 local ns = host.Pillbox
 local F = ns.F
 
-local WIDTH, HEIGHT = 820, 800
+local WIDTH, HEIGHT = 820, 852
 local win, body, panel     -- my own window, everything on it, and the page in the game's AddOns options
 
 -- the size profile the steppers work on
@@ -200,6 +200,7 @@ local function Build()
         { "Swing timer (melee)", "swing", "A bar that fills between your auto attacks, with a second one for an off hand. It shows while you are swinging; drag it where you like. The game has a swing timer of its own: switch that off if you see two." },
         { "Missing class buffs on party and raid squares", "missingBuffs", "A small icon along the bottom of a square for each long buff (Fortitude, Intellect, Mark of the Wild, a blessing) that player lacks and someone in your group can cast. Hidden while the game keeps buff names from addons." },
         { "Target's cast bar", "targetCast", "What your target is casting or channelling fills their mana bar, with the spell's name." },
+        { "My interrupt on that cast bar", "interrupt", "Tick the target's cast bar too. Your class's interrupt shows beside the bar when the cast can be stopped, with its cooldown on it. For a paladin that is Hammer of Justice, left out on raid bosses." },
         { "Combo points on the target", "combo", "Five pips on the target frame for rogues, and druids in cat form. It also puts the game's own away; after unticking, /reload to get those back." },
         { "Pet frame, with a hunter pet's mood", "pet", "A small frame for your pet, with a face showing how happy a hunter pet is. After unticking, /reload to get the game's pet frame back." },
     }) do
@@ -208,18 +209,21 @@ local function Build()
         y = y - 24
     end
 
-    -- the mana call-out, with the level it speaks up below on a button beside it
+    -- the mana call-out
     widgets[#widgets + 1] = Check(body, "Tell my party when I'm low on mana", "manaCall", y, nil, nil, nil,
-        "In a five man party, out of combat: says so when a fight leaves you low or you sit to drink, and says go once you are back to 90%. It speaks by itself.")
-    local level = Button(body, "", 80, function(_, which)
-        local db = F.DB()
-        db.manaCallAt = F.Mana.NextLevel(db.manaCallAt, which == "RightButton")
+        "In a five man party, out of combat: says so when you sit to drink, or when a fight leaves you short of mana for the spell picked below, and says go when you stop drinking.")
+    y = y - 24
+    local spell = Button(body, "", 260, function(_, which)
+        F.Mana.NextSpell(which == "RightButton")
         Changed()
     end)
-    level:SetPoint("TOPLEFT", 330, y - 1)
-    Tip(level, "Low means below", "Click for the next level, right-click to go back.")
-    widgets[#widgets + 1] = { Refresh = function() level:SetText("Below " .. (F.DB().manaCallAt or 60) .. "%") end }
-    y = y - 24
+    spell:SetPoint("TOPLEFT", 40, y - 1)
+    Tip(spell, "Low means short of mana for this", "Click for your next spell, right-click to go back. A dearer spell warns you sooner. Kept for each class.")
+    widgets[#widgets + 1] = { Refresh = function()
+        local yard = F.Mana.Yardstick()
+        spell:SetText(yard and ("Low: " .. yard.name .. " (" .. yard.percent .. "%)") or "Low: pick a spell")
+    end }
+    y = y - 26
 
     local skin = Button(body, "", 220, function(_, which)
         local db = F.DB()
