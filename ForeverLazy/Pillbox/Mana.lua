@@ -31,6 +31,17 @@ local function Channel()
     if IsInGroup and IsInGroup() then return "PARTY" end
 end
 
+local last                        -- what happened the last time I might have spoken, for /pillbox mana why
+
+-- kept in the saved settings, newest last, so it can still be read after logging out
+local function Note(what)
+    last = what
+    local db = F.DB()
+    db.manaLog = db.manaLog or {}
+    table.insert(db.manaLog, (date and (date("%d %b %H:%M:%S") .. "  ") or "") .. what)
+    while #db.manaLog > 20 do table.remove(db.manaLog, 1) end
+end
+
 local function Say(line)
     local channel = Channel()
     if not channel then return false end
@@ -41,10 +52,48 @@ end
 
 local function Low(words)
     local db = F.DB()
-    if not db.manaCall or told or Fighting() or Dead() then return end
+    if not db.manaCall then return end
+    local at = db.manaCallAt or 60
     local percent = Mana.Percent()
-    if not percent or percent >= (db.manaCallAt or 60) then return end
-    if Say(string.format(words, percent)) then told = true end
+    local quiet = told and "I already said wait, and owe them a go first"
+        or Fighting() and "you were still in combat"
+        or Dead() and "you were dead"
+        or not percent and "the game would not say how much mana you have"
+        or percent >= at and string.format("you had %d%% mana, and I only speak below %d%%", percent, at)
+        or not Channel() and "you were not in a five man party"
+    if quiet then Note("stayed quiet: " .. quiet); return end
+    local line = string.format(words, percent)
+    if Say(line) then told = true; Note("sent to the party: " .. line)
+    else Note("the game refused the party message") end
+end
+
+-- the game drops a blocked message without an error, and only says so through this event
+function Mana.Blocked(who, what)
+    if who ~= ADDON or not tostring(what):find("SendChatMessage") then return end
+    told = false
+    Note("the game BLOCKED the party message")
+    F.Print("the game blocked my party message")
+end
+
+-- /pillbox mana test: sends from a timer, the same way the real call-out does
+function Mana.Test()
+    if not Channel() then F.Print("join a five man party first"); return end
+    F.Print("sending a test line to your party in 2 seconds")
+    local function Send()
+        Note("test: asked the game to send")
+        if not Say("Mana call-out test, ignore me") then Note("test: the game refused it") end
+    end
+    if C_Timer and C_Timer.After then C_Timer.After(2, Send) else Send() end
+end
+
+-- /pillbox mana why
+function Mana.Why()
+    local db, percent = F.DB(), Mana.Percent()
+    F.Print("mana call-out is " .. (db.manaCall and "on" or "OFF") .. ", speaks below " .. (db.manaCallAt or 60) .. "%")
+    F.Print("your mana now: " .. (percent and (percent .. "%") or "the game will not say") .. ", party chat: " .. (Channel() or "none"))
+    F.Print("last time: " .. (last or "no fight ending or drink seen since you logged in"))
+    local log = db.manaLog or {}
+    for i = math.max(1, #log - 4), #log do F.Print("  " .. log[i]) end
 end
 
 function Mana.Drinking() Low("Drinking, hold up (%d%% mana)") end
@@ -80,6 +129,8 @@ function Mana.NextLevel(at, back)
     return LEVELS[(i - 1 + (back and -1 or 1)) % #LEVELS + 1]
 end
 
+F.On("ADDON_ACTION_BLOCKED", function(_, who, what) Mana.Blocked(who, what) end)
+F.On("ADDON_ACTION_FORBIDDEN", function(_, who, what) Mana.Blocked(who, what) end)
 F.On("UNIT_SPELLCAST_SUCCEEDED", function(_, unit, _, spellId) if unit == "player" then Mana.Cast(spellId) end end)
 -- a moment after the fight, so a drink started straight away is what gets said
 F.On("PLAYER_REGEN_ENABLED", function()

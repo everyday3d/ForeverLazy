@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.57.1
+
+### New
+- **Mana call-out checks** (Pillbox frames): `/pillbox mana why` says why it stayed quiet, and `/pillbox mana test` sends a test line to your party.
+- The last attempts are kept, and you are told if the game blocks the message.
+
 ## 0.57.0
 
 Fully restart the game after updating (this version adds a new file).

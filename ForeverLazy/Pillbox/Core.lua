@@ -452,6 +452,10 @@ local function Command(text)
         db.swing = not db.swing
         if F.Swing then F.Swing.Preview() end
         if not db.swing then F.Print("swing timer off") end
+    elseif cmd == "mana" and rest == "why" and F.Mana then
+        F.Mana.Why()
+    elseif cmd == "mana" and rest == "test" and F.Mana then
+        F.Mana.Test()
     elseif cmd == "mana" then
         db.manaCall = not db.manaCall
         F.Print(db.manaCall and ("mana call-out on: your party is told when you are below " .. (db.manaCallAt or 60) .. "%") or "mana call-out off")

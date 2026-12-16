@@ -280,6 +280,9 @@ end
 -- What is new
 --------------------------------------------------------------------------------
 local NEW = {
+    { "0.57.1", {
+        "NEW: /pillbox mana why says why the mana call-out stayed quiet, and /pillbox mana test sends a test line to your party.",
+    } },
     { "0.57.0", {
         "NEW: FRESH quest data from QuestieDB 1.1.15! OHHHH!",
         "NEW: a MANA CALL-OUT for healers! Tick it in the Pillbox frames' options (Extras), or type /pillbox mana! Full game restart first!",
