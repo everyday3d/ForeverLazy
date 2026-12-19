@@ -90,6 +90,7 @@ end
 -- Talking to another Heyo (quiet addon messages, ignored by people without it)
 --------------------------------------------------------------------------------
 function addon.SendMsg(name, payload)
+    if Store.IsBN(name) then return end   -- Battle.net chats carry plain text only
     if C_ChatInfo and C_ChatInfo.SendAddonMessage and name and name ~= "" then
         pcall(C_ChatInfo.SendAddonMessage, Typing.PREFIX, payload, "WHISPER", name)
     end
@@ -97,9 +98,11 @@ end
 
 -- Battle.net friends who are online in this game: a plain whisper to their character reaches them
 local bnet
+local byChar = {}   -- character -> the Battle.net chat of the friend who plays it
 function addon.BNetFriends()
     if bnet then return bnet end
     local out = {}
+    byChar = {}
     pcall(function()
         if not (C_BattleNet and C_BattleNet.GetFriendAccountInfo and BNGetNumFriends) then return end
         local me, myRealm = Me(), GetRealmName and GetRealmName() or ""
@@ -107,18 +110,78 @@ function addon.BNetFriends()
         for i = 1, n do
             local info = C_BattleNet.GetFriendAccountInfo(i)
             local g = info and info.gameAccountInfo
+            if info and info.accountName and info.accountName ~= "" and g and g.isOnline and not (g.clientProgram == "WoW" and g.characterName and g.characterName ~= "") then
+                -- online but not in WoW (the app, another game): reachable through Battle.net
+                out[#out + 1] = { name = "bn:" .. info.accountName, who = info.accountName, tag = info.battleTag, note = info.note, text = g.richPresence or g.clientProgram, bnOnly = true }
+            end
             if g and g.isOnline and g.clientProgram == "WoW" and g.characterName and g.characterName ~= "" and g.characterName ~= me then
                 local realm = g.realmName or ""
                 local name = g.characterName
                 if realm ~= "" and realm ~= myRealm then name = name .. "-" .. realm:gsub("%s", "") end
-                out[#out + 1] = { name = name, class = g.classFile, who = info.accountName, tag = info.battleTag, level = g.characterLevel,
+                local acct = info.accountName
+                if acct and acct ~= "" then byChar[Store.Key(g.characterName)] = "bn:" .. acct; name = "bn:" .. acct end
+                out[#out + 1] = { name = name, character = g.characterName, class = g.classFile, who = info.accountName, tag = info.battleTag, level = g.characterLevel,
                     className = g.className, realm = realm, zone = g.areaName, faction = g.factionName, note = info.note, text = g.richPresence }
             end
         end
     end)
-    table.sort(out, function(a, b) return a.name:lower() < b.name:lower() end)
+    table.sort(out, function(a, b) return Store.Short(a.name):lower() < Store.Short(b.name):lower() end)
+    -- Battle.net chats are named after the character the friend is playing (kept when they log off)
+    pcall(function()
+        if not (C_BattleNet and C_BattleNet.GetFriendAccountInfo and BNGetNumFriends and addon.GetDB) then return end
+        local d = addon.GetDB()
+        for i = 1, BNGetNumFriends() do
+            local info = C_BattleNet.GetFriendAccountInfo(i)
+            local g = info and info.gameAccountInfo
+            if info and info.accountName and g and g.isOnline and g.clientProgram == "WoW" and g.characterName and g.characterName ~= "" then
+                local bkey = Store.Key("bn:" .. info.accountName)
+                local ckey = Store.Key(g.characterName)
+                -- an older chat with this friend's character joins their Battle.net chat
+                if d.chats and d.chats[ckey] and not d.chats[ckey].group then
+                    local bc = Store.Chat(d, "bn:" .. info.accountName, true)
+                    bc.bn = true
+                    if Store.Merge(d, ckey, bkey) and addon.UI then addon.UI.Changed(nil, false) end
+                end
+                local c = Store.Chat(d, "bn:" .. info.accountName)
+                if c then c.char = g.characterName; c.class = g.classFile or c.class end
+            end
+        end
+    end)
     bnet = out
     return out
+end
+-- what is known about the Battle.net friend behind a chat (a Battle.net chat, or the character row of a friend who is in WoW)
+function addon.FriendInfo(name)
+    local key = Store.Key(name)
+    for _, f in ipairs(addon.BNetFriends()) do
+        if Store.Key(f.name) == key then return f end
+    end
+    if Store.IsBN(name) then
+        local want, found = Store.Short(name):lower(), nil
+        pcall(function()
+            for i = 1, (BNGetNumFriends and BNGetNumFriends() or 0) do
+                local info = C_BattleNet.GetFriendAccountInfo(i)
+                if info and (info.accountName or ""):lower() == want then
+                    local g = info.gameAccountInfo or {}
+                    found = { name = name, who = info.accountName, tag = info.battleTag, note = info.note, offline = not g.isOnline }
+                    if g.isOnline and g.clientProgram == "WoW" and g.characterName and g.characterName ~= "" then
+                        found.character = g.characterName; found.level = g.characterLevel; found.className = g.className
+                        found.zone = g.areaName; found.realm = g.realmName; found.faction = g.factionName
+                    elseif g.isOnline then
+                        found.bnOnly = true; found.text = g.richPresence or g.clientProgram
+                    end
+                    return
+                end
+            end
+        end)
+        return found
+    end
+end
+-- one chat per person: a friend's character whispers join their Battle.net chat
+function addon.Canon(name)
+    if not name or Store.IsBN(name) then return name end
+    addon.BNetFriends()
+    return byChar[Store.Key(name)] or name
 end
 function addon.BNetChanged() bnet = nil; if addon.UI then addon.UI.Changed(nil, false) end end
 
@@ -199,9 +262,11 @@ end
 
 local function OnWhisper(text, sender, guid)
     local d = addon.GetDB()
+    sender = addon.Canon(sender)
     local key = Store.Key(sender)
     local c, m = Store.Add(d, sender, text, false, Now(), { class = ClassOf(guid) })
     if not c then return end
+    if Store.IsBN(sender) then c.bn = true; bnet = nil; addon.BNetFriends() end   -- name the chat after the character
     Store.ApplyPending(c, m)
     Typing.Note(typingState, key, false, 0)
     local quiet = Notify(c, sender, true)
@@ -212,8 +277,53 @@ local function OnWhisper(text, sender, guid)
     end
 end
 
+-- Battle.net whispers: the game hands them over by account id, with a name that can be hidden behind a code
+local function BnAccount(id)
+    if not id then return nil end
+    local ok, info = pcall(function() return C_BattleNet and C_BattleNet.GetAccountInfoByID and C_BattleNet.GetAccountInfoByID(id) end)
+    if ok and info then return info end
+end
+local function BnName(id, sender)
+    local info = BnAccount(id)
+    local n = info and info.accountName
+    if not n or n == "" then n = info and info.battleTag and info.battleTag:gsub("#.*$", "") end
+    if not n or n == "" then n = tostring(sender or "?"):gsub("|K.-|k", ""):gsub("|[kK]", "") end
+    return "bn:" .. n, info
+end
+function addon.BnIdFor(name)
+    local want = Store.Short(name):lower()
+    local found
+    pcall(function()
+        for i = 1, (BNGetNumFriends and BNGetNumFriends() or 0) do
+            local info = C_BattleNet.GetFriendAccountInfo(i)
+            if info and ((info.accountName or ""):lower() == want or ((info.battleTag or ""):gsub("#.*$", ""):lower() == want)) then found = info.bnetAccountID; return end
+        end
+    end)
+    return found
+end
+
+local function OnBnWhisper(text, sender, id)
+    local d = addon.GetDB()
+    local name, info = BnName(id, sender)
+    local c = Store.Add(d, name, text, false, Now(), nil)
+    if not c then return end
+    c.bn = true
+    bnet = nil; addon.BNetFriends()   -- re-read the friend list so the chat shows the character they are on now
+    Notify(c, name, false)
+end
+
+local function OnBnSent(text, sender, id)
+    local d = addon.GetDB()
+    local name = BnName(id, sender)
+    local c = Store.Sent(d, name, text, Now())
+    if not c then return end
+    c.bn = true
+    if addon.UI then addon.UI.Changed(Store.Key(name), true) end
+end
+
 local function OnSent(text, target)
     local d = addon.GetDB()
+    target = addon.Canon(target)
     local c = Store.Sent(d, target, text, Now())
     if not c then return end
     if addon.UI then addon.UI.Changed(Store.Key(target), true) end
@@ -236,6 +346,20 @@ local function Filter() return addon.GetDB().opts.hide end
 
 -- send a whisper (it shows as "sending" until the game says it went)
 function addon.Send(name, text, quoted)
+    name = addon.Canon(name)
+    if Store.IsBN(name) and text and text ~= "" then
+        local d = addon.GetDB()
+        local c, m = Store.Pending(d, name, text, Now())
+        c.bn = true
+        local id = addon.BnIdFor(name)
+        if id and BNSendWhisper and pcall(BNSendWhisper, id, text) then
+            if addon.UI then addon.UI.Changed(Store.Key(name), true); addon.UI.Effect(text, Store.Key(name)) end
+        else
+            m.status = "failed"
+            if addon.UI then addon.UI.Changed(Store.Key(name), true) end
+        end
+        return c, m
+    end
     if not (SendChatMessage and name and text and text ~= "") then return end
     addon.TypingOut(name, false)
     addon.Hello(name)
@@ -594,12 +718,12 @@ SLASH_HEYO2 = "/hey"
 if SlashCmdList then SlashCmdList["HEYO"] = Command end
 
 local events = CreateFrame("Frame")
-for _, e in ipairs({ "ADDON_LOADED", "PLAYER_LOGIN", "CHAT_MSG_WHISPER", "CHAT_MSG_WHISPER_INFORM", "CHAT_MSG_ADDON",
+for _, e in ipairs({ "ADDON_LOADED", "PLAYER_LOGIN", "CHAT_MSG_WHISPER", "CHAT_MSG_WHISPER_INFORM", "CHAT_MSG_BN_WHISPER", "CHAT_MSG_BN_WHISPER_INFORM", "CHAT_MSG_ADDON",
     "CHAT_MSG_SYSTEM", "CHAT_MSG_AFK", "CHAT_MSG_DND", "GUILD_ROSTER_UPDATE", "BN_FRIEND_ACCOUNT_ONLINE",
     "BN_FRIEND_ACCOUNT_OFFLINE", "BN_FRIEND_INFO_CHANGED" }) do
     pcall(events.RegisterEvent, events, e)
 end
-events:SetScript("OnEvent", function(_, event, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12)
+events:SetScript("OnEvent", function(_, event, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13)
     if Off() then return end
     if event == "ADDON_LOADED" then
         if a1 == ADDON then addon.InitDB() end
@@ -609,14 +733,18 @@ events:SetScript("OnEvent", function(_, event, a1, a2, a3, a4, a5, a6, a7, a8, a
         if ChatFrame_AddMessageEventFilter then
             ChatFrame_AddMessageEventFilter("CHAT_MSG_WHISPER", Filter)
             ChatFrame_AddMessageEventFilter("CHAT_MSG_WHISPER_INFORM", Filter)
+            ChatFrame_AddMessageEventFilter("CHAT_MSG_BN_WHISPER", Filter)
+            ChatFrame_AddMessageEventFilter("CHAT_MSG_BN_WHISPER_INFORM", Filter)
         end
         -- starting a whisper (/w, clicking a name, R to reply) opens the Heyo chat instead of the game's chat box
         if hooksecurefunc and ChatEdit_UpdateHeader and ChatEdit_DeactivateChat then
             hooksecurefunc("ChatEdit_UpdateHeader", function(eb)
                 if not (addon.Opt("hide") and addon.UI and eb and eb.GetAttribute) then return end
-                if eb:GetAttribute("chatType") ~= "WHISPER" then return end
+                local ct = eb:GetAttribute("chatType")
+                if ct ~= "WHISPER" and ct ~= "BN_WHISPER" then return end
                 local t = eb:GetAttribute("tellTarget")
                 if not t or t == "" then return end
+                if ct == "BN_WHISPER" then t = "bn:" .. tostring(t):gsub("|K.-|k", ""):gsub("|[kK]", "") end
                 if C_Timer and C_Timer.After then
                     C_Timer.After(0, function() ChatEdit_DeactivateChat(eb); addon.UI.Open(t) end)
                 end
@@ -629,10 +757,10 @@ events:SetScript("OnEvent", function(_, event, a1, a2, a3, a4, a5, a6, a7, a8, a
                 if not (addon.Opt("hide") and addon.UI and eb and eb.GetText) or eb.heyoBusy then return end
                 local name
                 local text = eb:GetText() or ""
-                if eb.GetAttribute and eb:GetAttribute("chatType") == "WHISPER" and text == "" then
+                if eb.GetAttribute and (eb:GetAttribute("chatType") == "WHISPER" or eb:GetAttribute("chatType") == "BN_WHISPER") and text == "" then
                     -- the game turns "/w " into whisper mode with an empty box (and a name once one is typed)
                     local t = eb:GetAttribute("tellTarget")
-                    if t and t ~= "" then name = t end
+                    if t and t ~= "" then name = (eb:GetAttribute("chatType") == "BN_WHISPER") and ("bn:" .. tostring(t)) or t end
                 else
                     local cmd, rest = text:match("^/(%a+)%s(.*)$")
                     if not (cmd and WHISPER[cmd:lower()]) then return end
@@ -668,6 +796,10 @@ events:SetScript("OnEvent", function(_, event, a1, a2, a3, a4, a5, a6, a7, a8, a
         OnWhisper(a1, a2, a12)
     elseif event == "CHAT_MSG_WHISPER_INFORM" then
         OnSent(a1, a2)
+    elseif event == "CHAT_MSG_BN_WHISPER" then
+        OnBnWhisper(a1, a2, a13)
+    elseif event == "CHAT_MSG_BN_WHISPER_INFORM" then
+        OnBnSent(a1, a2, a13)
     elseif event == "CHAT_MSG_ADDON" then
         OnAddon(a1, a2, a3, a4)
     elseif event == "CHAT_MSG_SYSTEM" then

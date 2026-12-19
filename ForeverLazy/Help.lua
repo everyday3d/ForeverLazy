@@ -280,6 +280,10 @@ end
 -- What is new
 --------------------------------------------------------------------------------
 local NEW = {
+    { "0.60.2", {
+        "NEW: HEYO TAKES BATTLE.NET WHISPERS! OHHHH! They get their own chat, your replies go through Battle.net, and each friend is ONE chat named after the character he plays.",
+        "NEW: hover a friend in Heyo to see his Battle.net name, his character, level, class and zone.",
+    } },
     { "0.60.1", {
         "NEW: HEYO TEXT SIZE! OHHHH! Make the messages as big or small as you like with the Options button in Heyo, or /heyo size 10 to 20.",
         "FIXED: typing /w opens Heyo now, with a space after /w or after the name.",

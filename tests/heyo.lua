@@ -637,5 +637,53 @@ test("quest links get the yellow ! in front, once, and the colour stays with the
     assert(Store.QuestIcon("no links here") == "no links here" and Store.QuestIcon(nil) == nil)
     assert(Store.QuestIcon("|Hitem:1:0|h[Sword]|h") == "|Hitem:1:0|h[Sword]|h")
 end)
+test("Battle.net whispers get their own chat, send through Battle.net, and stay out of the game's chat", function()
+    assert(Store.Key("bn:Ramirez1974") == "bn:ramirez1974" and Store.Short("bn:Ramirez1974") == "Ramirez1974")
+    assert(Store.Key("Ramirez1974") ~= Store.Key("bn:Ramirez1974"), "a character and a Battle.net friend never mix")
+    C_BattleNet = { GetAccountInfoByID = function(id) return { accountName = "Ramirez1974", battleTag = "Ram#1234", bnetAccountID = id } end,
+                    GetFriendAccountInfo = function() return { accountName = "Ramirez1974", battleTag = "Ram#1234", bnetAccountID = 77 } end }
+    BNGetNumFriends = function() return 1 end
+    local sentBn = {}
+    BNSendWhisper = function(id, text) sentBn[#sentBn + 1] = { id, text } end
+    local before = #sentChat
+    Fire("CHAT_MSG_BN_WHISPER", "hello from bnet", "|Kq1|k", nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, 77)
+    local c = HeyoDB.chats["bn:ramirez1974"]
+    assert(c and c.bn and #c.msgs == 1 and c.msgs[1].text == "hello from bnet" and c.unread == 1)
+    assert(Store.Display(c) == "Ramirez1974")
+    local rc, m = ns.addon.Send("bn:Ramirez1974", "hi back")
+    assert(#sentBn == 1 and sentBn[1][1] == 77 and sentBn[1][2] == "hi back", "goes out through BNSendWhisper")
+    assert(#sentChat == before, "no plain whisper and no addon message for a Battle.net chat")
+    assert(m.status == "sending")
+    Fire("CHAT_MSG_BN_WHISPER_INFORM", "hi back", "|Kq1|k", nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, 77)
+    assert(m.status == "sent")
+    BNGetNumFriends = function() return 0 end
+    local _, m2 = ns.addon.Send("bn:Ramirez1974", "anyone?")
+    assert(m2.status == "failed", "a friend who is not found marks it failed")
+end)
+test("a Battle.net friend's character and their Battle.net chat are one chat", function()
+    C_BattleNet = { GetFriendAccountInfo = function() return { accountName = "Quillfriend", battleTag = "Q#1", bnetAccountID = 5,
+        gameAccountInfo = { isOnline = true, clientProgram = "WoW", characterName = "Quilly", realmName = "", classFile = "MAGE" } } end,
+        GetAccountInfoByID = function(id) return { accountName = "Quillfriend" } end }
+    BNGetNumFriends = function() return 1 end
+    ns.addon.BNetChanged()
+    assert(ns.addon.Canon("Quilly") == "bn:Quillfriend" and ns.addon.Canon("Someone") == "Someone")
+    Fire("CHAT_MSG_WHISPER", "psst", "Quilly", nil, nil, nil, nil, nil, nil, nil, nil, nil, playerGuid)
+    assert(HeyoDB.chats["bn:quillfriend"] and #HeyoDB.chats["bn:quillfriend"].msgs == 1, "the whisper joined the Battle.net chat")
+    assert(not HeyoDB.chats["quilly"], "no second chat for the character")
+    assert(Store.Display(HeyoDB.chats["bn:quillfriend"]) == "Quilly", "named after the character")
+end)
+test("an older chat with a friend's character is folded into the Battle.net chat", function()
+    local d = HeyoDB
+    d.chats["quilly"] = { key = "quilly", name = "Quilly", msgs = { { t = 5, h = "aaaaaaaa", text = "old one", out = false }, { t = 50, h = "bbbbbbbb", text = "old two", out = true, status = "sent" } }, unread = 2, last = 50, draft = "" }
+    d.chats["bn:quillfriend"].msgs[#d.chats["bn:quillfriend"].msgs + 1] = { t = 20, h = "cccccccc", text = "newer", out = false }
+    ns.addon.BNetChanged(); ns.addon.BNetFriends()
+    assert(not d.chats["quilly"], "old chat gone")
+    local c = d.chats["bn:quillfriend"]
+    local texts = {}
+    for _, m in ipairs(c.msgs) do texts[#texts + 1] = m.text end
+    local joined = table.concat(texts, ",")
+    assert(joined:find("old one,", 1, true) == 1 and joined:find("old two", 1, true), joined)
+    assert(c.unread >= 2)
+end)
 print(string.format("%d passed, %d failed", passed, failed))
 os.exit(failed == 0 and 0 or 1)

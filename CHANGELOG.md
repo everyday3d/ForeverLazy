@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.60.2
+
+### New
+- **HEYO TAKES BATTLE.NET WHISPERS!** OHHHHH! They get their own chat, your replies go through Battle.net, and they stay out of the game's chat.
+- **ONE CHAT PER FRIEND!** A friend's chat is named after the character he plays, his character's whispers join it, and older chats with that character are folded into it.
+- Hover a friend in Heyo to see his Battle.net name, his character, level, class and zone.
+
 ## 0.60.1
 
 ### New

@@ -295,7 +295,7 @@ function RefreshList()
             local k = Store.Key(f.name)
             if not have[k] and (q == "" or k:find(q, 1, true)) then
                 have[k] = true
-                list[#list + 1] = { key = k, name = f.name, class = f.class, pseudo = true, msgs = {}, info = f }
+                list[#list + 1] = { key = k, name = f.name, class = f.class, pseudo = true, msgs = {}, info = f, bn = Store.IsBN(f.name) or nil, char = f.character }
             end
         end
     end
@@ -321,11 +321,12 @@ function RefreshList()
             r.count:SetPoint("CENTER", r.badge, "CENTER")
             r:SetScript("OnEnter", function(self)
                 if self.key ~= selected then Tint(self.bg, { 1, 1, 1 }, 0.06) end
-                local i = self.pseudo and self.info
+                local i = self.info or (addon.FriendInfo and addon.FriendInfo(self.pname))
                 if i and GameTooltip then
                     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
                     GameTooltip:AddLine(Store.Short(self.pname), 0.96, 0.78, 0.38)
                     if i.who and i.who ~= "" then GameTooltip:AddLine("Battle.net: " .. i.who .. ((i.tag and i.tag ~= "") and (" (" .. i.tag .. ")") or ""), 0.9, 0.9, 0.9) end
+                    if i.character and i.character ~= "" then GameTooltip:AddLine("Playing " .. i.character, 0.4, 0.85, 0.78) end
                     local line = {}
                     if i.level then line[#line + 1] = "Level " .. i.level end
                     if i.className and i.className ~= "" then line[#line + 1] = i.className end
@@ -336,13 +337,15 @@ function RefreshList()
                     if i.faction and i.faction ~= "" then rf[#rf + 1] = i.faction end
                     if #rf > 0 then GameTooltip:AddLine(table.concat(rf, ", "), 0.6, 0.6, 0.7) end
                     if i.note and i.note ~= "" then GameTooltip:AddLine("Note: " .. i.note, 0.6, 0.6, 0.7) end
-                    GameTooltip:AddLine("Click to start a chat", 0.4, 0.85, 0.78)
+                    if i.offline then GameTooltip:AddLine("Offline", 0.6, 0.6, 0.7) end
+                    if i.bnOnly and i.text and i.text ~= "" then GameTooltip:AddLine(i.text, 0.6, 0.6, 0.7) end
+                    if self.pseudo then GameTooltip:AddLine("Click to start a chat", 0.4, 0.85, 0.78) end
                     GameTooltip:Show()
                 end
             end)
             r:SetScript("OnLeave", function(self)
                 if self.key ~= selected then Tint(self.bg, { 1, 1, 1 }, 0) end
-                if self.pseudo and GameTooltip then GameTooltip:Hide() end
+                if GameTooltip and GameTooltip:IsOwned(self) then GameTooltip:Hide() end
             end)
             r:SetScript("OnClick", function(self, button)
                 if self.pseudo then UI.Open(self.pname)
@@ -810,9 +813,11 @@ end
 function UI.Open(name)
     name = tostring(name or ""):gsub("^%s+", ""):gsub("%s+$", "")
     if name == "" then UI.Toggle(); return end
-    name = name:sub(1, 1):upper() .. name:sub(2):lower()
+    name = addon.Canon(name)
+    if not Store.IsBN(name) then name = name:sub(1, 1):upper() .. name:sub(2):lower() end
     win = win or UI.Build()
     local c = Store.Chat(DB(), name, true)
+    if Store.IsBN(name) then c.bn = true end
     if (c.last or 0) == 0 then c.last = addon.Now() end
     win:Show()
     UI.Select(c.key)
@@ -1682,6 +1687,7 @@ local function BuildPop(key)
 end
 
 function UI.Popout(name)
+    name = addon.Canon(name)
     local key = Store.Key(name)
     local c = Chat(key)
     if not c then addon.Print("No chat with " .. tostring(name) .. " yet. /heyo " .. tostring(name) .. " starts one."); return end

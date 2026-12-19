@@ -7,6 +7,15 @@ local ADDON = "Heyo"
 
 ns.WhatsNew = {
     {
+        version = "0.1.6", date = "2026-12-19",
+        changes = {
+            "Battle.net whispers get their own chat in Heyo, and stay out of the game's chat. Your replies go out through Battle.net, so they reach your friend on whichever character he plays.",
+            "Battle.net friends who are online are in your list, even if they are not in WoW. Hover a friend's chat to see his Battle.net name, the character he is playing, level, class, zone and realm.",
+            "One chat per friend: a friend's chat is named after the character he is playing, his character's whispers join it, and older chats with that character are folded into it.",
+            "Battle.net chats are plain text: no typing sign, read receipts or reactions there.",
+        },
+    },
+    {
         version = "0.1.5", date = "2026-12-19",
         changes = {
             "Text size: change it with the Options button (it steps through 11 to 18), or type /heyo size 10 to 20.",

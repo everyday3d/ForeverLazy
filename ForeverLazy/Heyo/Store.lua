@@ -21,11 +21,17 @@ function Store.IsReaction(code) return isReaction[code] == true end
 function Store.IsSticker(code) return isSticker[code] == true end
 
 -- one conversation per person: the realm is left off, so "Nanners" and "Nanners-Realm" are the same chat
+-- a Battle.net chat is named "bn:" and then the account name (so it never mixes with a character of the same name)
+function Store.IsBN(name) return tostring(name or ""):sub(1, 3) == "bn:" end
 function Store.Key(name)
-    return (tostring(name or ""):gsub("%-.*$", ""):lower())
+    name = tostring(name or "")
+    if Store.IsBN(name) then return name:lower() end
+    return (name:gsub("%-.*$", ""):lower())
 end
 function Store.Short(name)
-    return (tostring(name or ""):gsub("%-.*$", ""))
+    name = tostring(name or "")
+    if Store.IsBN(name) then return name:sub(4) end
+    return (name:gsub("%-.*$", ""))
 end
 
 -- a short fingerprint of a message's words: both players can work it out, so it names a message across the wire
@@ -426,7 +432,30 @@ end
 function Store.Display(c)
     if c.group then return c.title or "Group" end
     if c.nick and c.nick ~= "" then return c.nick end
+    if c.bn and c.char and c.char ~= "" then return c.char end   -- a Battle.net friend shows as the character they are playing
     return Store.Short(c.name)
+end
+
+-- fold chat "from" into chat "into" (same person, two chats): messages by time, counts added, the old chat removed
+function Store.Merge(db, fromKey, intoKey)
+    local a, b = db.chats and db.chats[fromKey], db.chats and db.chats[intoKey]
+    if not (a and b) or a == b or a.group or b.group then return false end
+    for _, m in ipairs(a.msgs or {}) do b.msgs[#b.msgs + 1] = m end
+    for i, m in ipairs(b.msgs) do m.__i = i end
+    table.sort(b.msgs, function(x, y) if (x.t or 0) ~= (y.t or 0) then return (x.t or 0) < (y.t or 0) end return x.__i < y.__i end)
+    for _, m in ipairs(b.msgs) do m.__i = nil end
+    b.unread = (b.unread or 0) + (a.unread or 0)
+    b.total = (b.total or 0) + (a.total or 0)
+    b.last = math.max(b.last or 0, a.last or 0)
+    local f1, f2 = a.first or 0, b.first or 0
+    b.first = (f1 > 0 and (f2 == 0 or f1 < f2)) and f1 or b.first
+    if (b.draft or "") == "" then b.draft = a.draft or "" end
+    b.class = b.class or a.class
+    b.nick = b.nick or a.nick
+    b.muted = b.muted or a.muted
+    b.folder = b.folder or a.folder
+    db.chats[fromKey] = nil
+    return true
 end
 
 function Store.Pinned(c)
