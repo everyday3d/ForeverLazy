@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.60.0
+
+Fully restart the game after updating (this version adds new files).
+
+### New
+- **HEYO IS BUILT IN!** OHHHHH! Your whispers become a real messenger: a chat for each person, bubbles, drafts, group chats, quick replies, stickers, Battle.net friends in the list, and blue bubbles for Windows players and green for Mac and Linux, like iMessage. `/heyo` opens it, and typing `/w` opens it too. It is on to start with. Switch it off in the options under Chat (then `/reload`).
+- If you already have the separate **Heyo** addon, that one runs and this copy steps aside.
+
 ## 0.59.0
 
 Fully restart the game after updating (this version adds new files).

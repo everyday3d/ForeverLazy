@@ -304,6 +304,7 @@ local TIPS = {
     ["Highlight your name and these words (with a sound):"] = "Chat lines with your full name or your words stand out and make a sound. Your first name on its own does not count.",
     ["Click a web link to copy it, and a copy button on each window"] = "Lets you copy links and chat text.",
     ["A yellow ! in front of quest links in chat"] = "Puts the game's yellow quest mark before every quest link in chat, so quests stand out. It only changes how chat looks; nothing extra is sent.",
+    ["Heyo: your whispers as a chat app (needs a /reload)"] = "A messenger for your whispers: a chat for each person, bubbles, drafts, group chats, quick replies and stickers, with whispers kept out of the chat box. /heyo opens it. Turning it off needs a /reload. If the separate Heyo addon is installed, that one runs instead.",
     ["Resize chat windows by dragging the bottom-right corner"] = "Drag the corner to size a chat window.",
     ["Input box on top of the chat window"] = "Where you type moves above the chat. Turning it off needs a /reload.",
     ["Chat text never fades"] = "Old chat lines stay visible. Turning it off needs a /reload.",

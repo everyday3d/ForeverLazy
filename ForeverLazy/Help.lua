@@ -280,6 +280,10 @@ end
 -- What is new
 --------------------------------------------------------------------------------
 local NEW = {
+    { "0.60.0", {
+        "NEW: HEYO IS IN FOREVER LAZY NOW! OHHHH! Your whispers become a chat app: a chat for each person, bubbles, drafts, group chats, stickers, and blue and green bubbles like iMessage! /heyo opens it. It is on to start with, and you can switch it off in the options under Chat. Full game restart first!",
+        "If you already use the separate Heyo addon, that one runs and this copy steps aside.",
+    } },
     { "0.59.0", {
         "NEW: the SKILL-UP PLANNER! /lazy skillup, pick a profession and a goal, and get the cheapest way up with a shopping list! Full game restart first!",
         "NEW: a yellow ! in front of quest links in chat! It is in the options under Chat, and you can switch it off.",

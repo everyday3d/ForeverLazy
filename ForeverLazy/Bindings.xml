@@ -5,6 +5,8 @@
 	<Binding name="FOREVERLAZY_PANEL">ForeverLazy_TogglePanel()</Binding>
 	<Binding name="FOREVERLAZY_WAYPOINT">ForeverLazy_DropWaypoint()</Binding>
 	<Binding name="FOREVERLAZY_SPEAK">ForeverLazy_SpeakStep()</Binding>
+	<Binding name="HEYO_TOGGLE" header="HEYO">SlashCmdList["HEYO"]("")</Binding>
+	<Binding name="HEYO_PALETTE">SlashCmdList["HEYO"]("go")</Binding>
 	<Binding name="CLICK ForeverLazy_DropTotems:LeftButton"/>
 	<Binding name="CLICK ForeverLazy_Fish:LeftButton"/>
 	<Binding name="CLICK ForeverLazy_PoleSwap:LeftButton"/>

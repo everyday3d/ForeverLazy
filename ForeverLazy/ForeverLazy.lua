@@ -56,6 +56,14 @@ do
         return ok2 and type(b) == "number" and b > 0 or false
     end
     addon.skillQuiet = Here("Skillbench") or nil
+    -- Heyo (the whisper messenger) is part of this addon and on to start with; it steps aside when switched off in the options
+    -- or when the separate Heyo addon is installed. Answers nil, "option" or "standalone".
+    function addon.HeyoOff()
+        if Here("Heyo") then return "standalone" end
+        local ok, d = pcall(addon.GetDB)
+        if ok and type(d) == "table" and d.heyoOn == false then return "option" end
+        return nil
+    end
 end
 addon.loaded = addon.loaded or {}; addon.loaded["Data.lua"] = ns.data ~= nil
 LibStub("AceComm-3.0"):Embed(addon)

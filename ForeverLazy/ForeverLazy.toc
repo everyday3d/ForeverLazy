@@ -1,12 +1,12 @@
 ## Interface: 16001
 ## Title: Forever Lazy
 ## Notes: Never think about where to go next. Arrows, an XP-weighted quest route planner, quest-chain guides, class quests, dungeons and library books for WoW Forever.
-## Version: 0.59.0
-## X-Whats-New: 0.59.0 | The SKILL-UP PLANNER! /lazy skillup plans any crafting profession! | A yellow ! on quest links in chat! | The button box gets out of the way of OneForAll!
+## Version: 0.60.0
+## X-Whats-New: 0.60.0 | HEYO is built in! Your whispers as a real messenger, on to start with! | Switch it off in the options under Chat.
 ## Author: everyday3d
 ## License: GPL-3.0-or-later
 ## X-Website: https://github.com/everyday3d/ForeverLazy
-## SavedVariables: ForeverLazyDB, LRXPTDB, ForeverLazyPillboxDB, ForeverLazyRecipesDB, ForeverLazySeen
+## SavedVariables: ForeverLazyDB, LRXPTDB, ForeverLazyPillboxDB, ForeverLazyRecipesDB, ForeverLazySeen, HeyoDB
 ## OptionalDeps: Questie, QuestieDB, TomTom, ForeverLazyCompass, TrueNorth, Masque
 
 Debug.lua
@@ -150,3 +150,9 @@ LazyPanel.lua
 LazyChat.lua
 Perf.lua
 Modules.lua
+# Heyo, the whisper messenger (Forever Lazy's own copy; the separate Heyo addon takes over if it is installed)
+Heyo\Store.lua
+Heyo\Typing.lua
+Heyo\WhatsNew.lua
+Heyo\Core.lua
+Heyo\UI.lua

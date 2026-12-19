@@ -1,0 +1,662 @@
+-- Made from Heyo\Core.lua by tools/sync_heyo.ps1: change it there, not here.
+-- Heyo: saved data, the whisper events, what two Heyos tell each other (including group chats), and the /heyo command.
+local HOST, host = ...
+host.Heyo = host.Heyo or { embedded = true, host = host }
+local ns = host.Heyo
+local ADDON = "Heyo"
+
+local addon = {}
+ns.addon = addon
+local Store, Typing = ns.Store, ns.Typing
+
+-- Inside Forever Lazy (ns.embedded) Heyo steps aside when it is switched off in the options, or when the separate Heyo addon is installed.
+-- HeyoOff() is Forever Lazy's answer: nil, "option" or "standalone".
+local function Off()
+    if not ns.embedded then return nil end
+    local h = ns.host and ns.host.addon
+    return h and h.HeyoOff and h.HeyoOff() or nil
+end
+addon.Off = Off
+
+BINDING_HEADER_HEYO = "Heyo"
+BINDING_NAME_HEYO_TOGGLE = "Open Heyo"
+BINDING_NAME_HEYO_PALETTE = "Quick switch to a chat"
+
+local function Say(line)
+    if DEFAULT_CHAT_FRAME then DEFAULT_CHAT_FRAME:AddMessage(line) else print(line) end
+end
+function addon.Print(msg) Say("|cfff5c761Heyo:|r " .. tostring(msg)) end
+
+local db
+local DEFAULTS = {
+    typing = true, receipts = true, colours = true, hide = true, sound = true, banner = true, effects = true,
+    dnd = false, dndCombat = true, dndInstance = false,
+    autoreply = false, autoreplyText = "I'm busy right now. I'll answer you in a bit.",
+}
+function addon.InitDB()
+    HeyoDB = HeyoDB or {}
+    db = HeyoDB
+    db.chats = db.chats or {}
+    db.opts = db.opts or {}
+    db.invites = db.invites or {}
+    for k, v in pairs(DEFAULTS) do if db.opts[k] == nil then db.opts[k] = v end end
+    -- from 0.1.3 whispers stay out of the game's chat (Heyo shows them); once, switch it on for people who had the old default
+    if not db.hideDone then db.hideDone = true; db.opts.hide = true end
+    return db
+end
+function addon.GetDB() return db or addon.InitDB() end
+function addon.Opt(name) return addon.GetDB().opts[name] end
+
+local function Now() return (GetServerTime and GetServerTime()) or time() end
+addon.Now = Now
+local function Me() return UnitName and UnitName("player") or "Me" end
+
+local typingState = {}
+addon.typingState = typingState
+
+--------------------------------------------------------------------------------
+-- Who is writing: a friend or a guildmate gets through a focus mode
+--------------------------------------------------------------------------------
+local guildNames = {}
+local function ReadGuild()
+    if not (GetNumGuildMembers and GetGuildRosterInfo) then return end
+    local seen = {}
+    for i = 1, GetNumGuildMembers() do
+        local name = GetGuildRosterInfo(i)
+        if name then seen[Store.Key(name)] = true end
+    end
+    guildNames = seen
+end
+function addon.IsGuildmate(name) return guildNames[Store.Key(name)] == true end
+function addon.IsFriend(name)
+    if not (C_FriendList and C_FriendList.GetFriendInfo) then return false end
+    local ok, info = pcall(C_FriendList.GetFriendInfo, Store.Short(name))
+    return ok and info ~= nil and info ~= false
+end
+
+-- quiet times: do not disturb, a focus mode, or in combat / in an instance when those are on
+function addon.Quiet(sender)
+    local ctx = {}
+    ctx.combat = InCombatLockdown and InCombatLockdown() and true or false
+    if IsInInstance then
+        local inside, kind = IsInInstance()
+        ctx.instance = inside and (kind == "party" or kind == "raid") or false
+    end
+    if sender then ctx.friend = addon.IsFriend(sender); ctx.guild = addon.IsGuildmate(sender) end
+    return Store.IsQuiet(addon.GetDB().opts, ctx)
+end
+
+--------------------------------------------------------------------------------
+-- Talking to another Heyo (quiet addon messages, ignored by people without it)
+--------------------------------------------------------------------------------
+function addon.SendMsg(name, payload)
+    if C_ChatInfo and C_ChatInfo.SendAddonMessage and name and name ~= "" then
+        pcall(C_ChatInfo.SendAddonMessage, Typing.PREFIX, payload, "WHISPER", name)
+    end
+end
+
+-- Battle.net friends who are online in this game: a plain whisper to their character reaches them
+local bnet
+function addon.BNetFriends()
+    if bnet then return bnet end
+    local out = {}
+    pcall(function()
+        if not (C_BattleNet and C_BattleNet.GetFriendAccountInfo and BNGetNumFriends) then return end
+        local me, myRealm = Me(), GetRealmName and GetRealmName() or ""
+        local n = BNGetNumFriends()
+        for i = 1, n do
+            local info = C_BattleNet.GetFriendAccountInfo(i)
+            local g = info and info.gameAccountInfo
+            if g and g.isOnline and g.clientProgram == "WoW" and g.characterName and g.characterName ~= "" and g.characterName ~= me then
+                local realm = g.realmName or ""
+                local name = g.characterName
+                if realm ~= "" and realm ~= myRealm then name = name .. "-" .. realm:gsub("%s", "") end
+                out[#out + 1] = { name = name, class = g.classFile, who = info.accountName, tag = info.battleTag, level = g.characterLevel,
+                    className = g.className, realm = realm, zone = g.areaName, faction = g.factionName, note = info.note, text = g.richPresence }
+            end
+        end
+    end)
+    table.sort(out, function(a, b) return a.name:lower() < b.name:lower() end)
+    bnet = out
+    return out
+end
+function addon.BNetChanged() bnet = nil; if addon.UI then addon.UI.Changed(nil, false) end end
+
+-- which computer each of us plays on: Windows shows blue, Mac and Linux green (told to each other once per session)
+function addon.MyPlatform()
+    if IsWindowsClient and IsWindowsClient() then return "W" end
+    if IsMacClient and IsMacClient() then return "M" end
+    if IsLinuxClient and IsLinuxClient() then return "L" end
+end
+local hello = {}
+function addon.Hello(name)
+    local p, key = addon.MyPlatform(), Store.Key(name)
+    if not p or hello[key] then return end
+    local c = Store.Chat(addon.GetDB(), name)
+    if c and c.group then return end
+    hello[key] = true
+    addon.SendMsg(name, "P|" .. p)
+end
+
+function addon.TypingOut(name, hasText)
+    if not addon.Opt("typing") then return end
+    local c = Store.Chat(addon.GetDB(), name)
+    if c and c.group then return end
+    local msg = Typing.Out(typingState, Store.Key(name), hasText, GetTime and GetTime() or 0)
+    if msg then addon.SendMsg(name, msg) end
+end
+
+-- tell them I have read what they sent (the fingerprint of their last message)
+function addon.Receipt(c)
+    if not (c and not c.group and addon.Opt("receipts")) then return end
+    for i = #c.msgs, 1, -1 do
+        if not c.msgs[i].out then addon.SendMsg(c.name, "RD|" .. c.msgs[i].h); return end
+    end
+end
+
+function addon.React(c, m, code)
+    if c.group then return end
+    local cur = m.reacts and m.reacts.mine
+    local new = (cur ~= code) and code or nil
+    Store.React(c, m.h, new, "mine")
+    addon.SendMsg(c.name, "R|" .. m.h .. "|" .. (new or "none"))
+end
+
+-- take back one of my messages (their Heyo hides it too)
+function addon.Unsend(c, m)
+    if c.group or not Store.CanUnsend(m, Now()) then return false end
+    Store.Unsend(c, m.h, true)
+    addon.SendMsg(c.name, "U|" .. m.h)
+    return true
+end
+
+--------------------------------------------------------------------------------
+-- Whispers in and out
+--------------------------------------------------------------------------------
+local function ClassOf(guid)
+    if guid and guid ~= "" and GetPlayerInfoByGUID then
+        local ok, _, class = pcall(GetPlayerInfoByGUID, guid)
+        if ok then return class end
+    end
+end
+
+-- a new message arrived in chat c: read it if it is open, else count it and tell me (unless it is a quiet time)
+local function Notify(c, from, wasWhisper)
+    local d = addon.GetDB()
+    local quiet = addon.Quiet(from)
+    local viewing = addon.UI and addon.UI.IsViewing(c.key)
+    if viewing then Store.Read(d, c.name); if wasWhisper then addon.Receipt(c) end end
+    if addon.UI then
+        addon.UI.Changed(c.key, viewing)
+        if viewing then addon.UI.Effect(c.msgs[#c.msgs] and c.msgs[#c.msgs].text, c.key) end
+        if not viewing and not c.muted and not quiet then
+            if d.opts.sound then addon.PlayMessageSound() end
+            if d.opts.banner then addon.UI.Banner(c, c.msgs[#c.msgs] and c.msgs[#c.msgs].text or "") end
+        end
+    end
+    return quiet
+end
+
+local function OnWhisper(text, sender, guid)
+    local d = addon.GetDB()
+    local key = Store.Key(sender)
+    local c, m = Store.Add(d, sender, text, false, Now(), { class = ClassOf(guid) })
+    if not c then return end
+    Store.ApplyPending(c, m)
+    Typing.Note(typingState, key, false, 0)
+    local quiet = Notify(c, sender, true)
+    local ok, reply = Store.ShouldAutoReply(c, Now(), d.opts, quiet)
+    if ok and SendChatMessage then
+        c.autoAt = Now()
+        SendChatMessage(reply, "WHISPER", nil, sender)
+    end
+end
+
+local function OnSent(text, target)
+    local d = addon.GetDB()
+    local c = Store.Sent(d, target, text, Now())
+    if not c then return end
+    if addon.UI then addon.UI.Changed(Store.Key(target), true) end
+end
+
+local function OnSystem(text)
+    local name = Store.NotFound(text)
+    if not name then return end
+    local c = Store.MarkFailed(addon.GetDB(), name)
+    if c and addon.UI then addon.UI.Changed(c.key, true) end
+end
+
+local function OnAway(text, sender)
+    local c = Store.SetAway(addon.GetDB(), sender, text)
+    if c and addon.UI then addon.UI.Changed(c.key, true) end
+end
+
+-- the game's own chat: optionally leave whispers out of it (off unless asked for)
+local function Filter() return addon.GetDB().opts.hide end
+
+-- send a whisper (it shows as "sending" until the game says it went)
+function addon.Send(name, text, quoted)
+    if not (SendChatMessage and name and text and text ~= "") then return end
+    addon.TypingOut(name, false)
+    addon.Hello(name)
+    local d = addon.GetDB()
+    local c, m = Store.Pending(d, name, text, Now())
+    if quoted and c then
+        Store.Quote(c, m.h, quoted, true)
+        addon.SendMsg(name, "Q|" .. m.h .. "|" .. quoted)
+    end
+    SendChatMessage(text, "WHISPER", nil, name)
+    if addon.UI then addon.UI.Changed(Store.Key(name), true); addon.UI.Effect(text, Store.Key(name)) end
+    return c, m
+end
+
+--------------------------------------------------------------------------------
+-- Group chats: each message goes to every member's Heyo as a quiet addon message
+--------------------------------------------------------------------------------
+local GROUP_LIMIT = 230
+
+function addon.SendGroup(c, text)
+    if not (c and c.group and text and text ~= "") then return end
+    text = text:sub(1, GROUP_LIMIT)
+    local mine = Me():lower()
+    for _, who in ipairs(c.group.members) do
+        if who:lower() ~= mine then addon.SendMsg(who, "G|" .. c.group.id .. "|" .. text) end
+    end
+    Store.AddGroup(addon.GetDB(), c.group.id, Me(), text, true, Now())
+    if addon.UI then addon.UI.Changed(c.key, true); addon.UI.Effect(text, c.key) end
+end
+
+-- send to a chat, whatever kind it is
+function addon.SendChat(c, text, quoted)
+    if c.group then return addon.SendGroup(c, text) end
+    return addon.Send(c.name, text, quoted)
+end
+
+function addon.NewGroup(name, members)
+    local clean = Store.CleanGroupName(name)
+    if clean == "" then addon.Print("Give the group a name: /heyo group <name> <member> <member>..."); return end
+    local list, mine, seen = { Me() }, Me():lower(), { [Me():lower()] = true }
+    for _, who in ipairs(members) do
+        local w = Store.Short(who):gsub("[^%w]", "")
+        if w ~= "" and not seen[w:lower()] then seen[w:lower()] = true; list[#list + 1] = w:sub(1, 1):upper() .. w:sub(2):lower() end
+    end
+    if #list < 2 then addon.Print("Add at least one other person to the group."); return end
+    local id = Store.Hash(clean .. tostring(GetTime and GetTime() or 0) .. tostring(Now()) .. Me())
+    local c = Store.NewGroup(addon.GetDB(), id, clean, list, Now())
+    local invite = Store.EncodeInvite(id, clean, list)
+    for _, who in ipairs(list) do if who:lower() ~= mine then addon.SendMsg(who, invite) end end
+    addon.Print("Made the group \"" .. clean .. "\" and sent invites to " .. (#list - 1) .. " " .. (#list == 2 and "person" or "people") .. ". They need Heyo to see it.")
+    if addon.UI then addon.UI.Changed(nil, false) end
+    return c
+end
+
+function addon.LeaveGroup(c)
+    if not (c and c.group) then return end
+    local mine = Me():lower()
+    for _, who in ipairs(c.group.members) do
+        if who:lower() ~= mine then addon.SendMsg(who, "GL|" .. c.group.id) end
+    end
+    Store.Forget(addon.GetDB(), c.name)
+    if addon.UI then addon.UI.Changed(nil, false) end
+end
+
+local function AcceptInvite(inv)
+    local d = addon.GetDB()
+    if Store.Chat(d, Store.GroupKey(inv.id)) then return end
+    Store.NewGroup(d, inv.id, inv.name, inv.members, Now())
+    addon.Print("You joined the group \"" .. inv.name .. "\".")
+    if addon.UI then addon.UI.Changed(nil, false) end
+end
+
+--------------------------------------------------------------------------------
+-- Sharing where I am
+--------------------------------------------------------------------------------
+function addon.MyPlace()
+    if not (C_Map and C_Map.GetBestMapForUnit and C_Map.GetPlayerMapPosition) then return nil end
+    local map = C_Map.GetBestMapForUnit("player")
+    if not map then return nil end
+    local pos = C_Map.GetPlayerMapPosition(map, "player")
+    if not pos then return nil end
+    local x, y = pos:GetXY()
+    if not x or (x == 0 and y == 0) then return nil end
+    return { map = map, x = math.floor(x * 1000 + 0.5), y = math.floor(y * 1000 + 0.5), zone = (GetZoneText and GetZoneText()) or "here" }
+end
+
+function addon.ShareLocation(c)
+    if not c or c.group then addon.Print("Locations can be shared in a whisper chat."); return end
+    local p = addon.MyPlace()
+    if not p then addon.Print("I can't tell where you are right now (try again outside a loading screen)."); return end
+    local text = string.format("I'm in %s (%.1f, %.1f)", p.zone, p.x / 10, p.y / 10)
+    local _, m = addon.Send(c.name, text)
+    if m then
+        m.loc = p
+        addon.SendMsg(c.name, string.format("L|%s|%d|%d|%d|%s", m.h, p.map, p.x, p.y, p.zone:gsub("|", "")))
+    end
+end
+
+-- an arrow to a shared place: TomTom if the player has it, else the game's own map pin
+function addon.GoTo(loc)
+    if type(loc) ~= "table" or type(loc.map) ~= "number" then return end
+    local x, y = loc.x / 1000, loc.y / 1000
+    local name = loc.zone or "Heyo"
+    if _G.TomTom and TomTom.AddWaypoint then
+        pcall(TomTom.AddWaypoint, TomTom, loc.map, x, y, { title = name, persistent = false, minimap = true, world = true })
+        addon.Print("Waypoint set: " .. name .. " (TomTom)")
+        return
+    end
+    if C_Map and C_Map.SetUserWaypoint and UiMapPoint and UiMapPoint.CreateFromCoordinates then
+        local ok = pcall(function()
+            C_Map.SetUserWaypoint(UiMapPoint.CreateFromCoordinates(loc.map, x, y))
+            if C_SuperTrack and C_SuperTrack.SetSuperTrackedUserWaypoint then C_SuperTrack.SetSuperTrackedUserWaypoint(true) end
+        end)
+        if ok then addon.Print("Map pin set: " .. name); return end
+    end
+    addon.Print(string.format("%s: open your map, around %.1f, %.1f", name, x * 100, y * 100))
+end
+
+--------------------------------------------------------------------------------
+-- Send later
+--------------------------------------------------------------------------------
+function addon.CheckLater()
+    local d = addon.GetDB()
+    local due, late = Store.Later.Due(d, Now())
+    for _, j in ipairs(due) do
+        local c = Store.Chat(d, j.name)
+        if c and c.group then addon.SendGroup(c, j.text) else addon.Send(j.name, j.text) end
+    end
+    if late > 0 then addon.Print(late .. " scheduled " .. (late == 1 and "message was" or "messages were") .. " more than an hour late, so I dropped " .. (late == 1 and "it" or "them") .. ".") end
+    if (#due > 0 or late > 0) and addon.UI then addon.UI.Changed(nil, false) end
+end
+
+function addon.Schedule(c, text, minutes)
+    Store.Later.Add(addon.GetDB(), c.name, text, Now() + minutes * 60)
+    addon.Print("Scheduled for " .. Store.Short(c.name) .. " in " .. minutes .. " minutes. Open the + menu to cancel.")
+end
+
+local function StartLater()
+    addon.CheckLater()
+    if C_Timer and C_Timer.NewTicker then C_Timer.NewTicker(10, addon.CheckLater) end
+end
+
+--------------------------------------------------------------------------------
+-- What other Heyos tell me
+--------------------------------------------------------------------------------
+local function OnAddon(prefix, msg, _, sender)
+    if prefix ~= Typing.PREFIX then return end
+    local key = Store.Key(sender)
+    if key == "" or Store.Key(sender) == Me():lower() then return end
+    local d = addon.GetDB()
+    local now = GetTime and GetTime() or 0
+    if msg == "T1" or msg == "T0" then
+        if not d.opts.typing then return end
+        Typing.Note(typingState, key, msg == "T1", now)
+        if addon.UI then addon.UI.TypingChanged(key) end
+        if msg == "T1" and C_Timer and C_Timer.After then
+            C_Timer.After(Typing.HOLD + 0.2, function() if addon.UI then addon.UI.TypingChanged(key) end end)
+        end
+        return
+    end
+    -- groups
+    local gid, gtext = msg:match("^G|(%x+)|(.*)$")
+    if gid then
+        local c = Store.Chat(d, Store.GroupKey(gid))
+        if c and Store.IsMember(c, sender) then
+            local gc = Store.AddGroup(d, gid, sender, gtext, false, Now())
+            if gc then Notify(gc, sender, false) end
+        end
+        return
+    end
+    local plat = msg:match("^P|([WML])$")
+    if plat then
+        local pc = Store.Chat(d, sender)
+        if pc and not pc.group then
+            pc.platform = plat
+            addon.Hello(sender)
+            if addon.UI then addon.UI.Changed(key, addon.UI.IsViewing(key)) end
+        end
+        return
+    end
+    local inv = Store.DecodeInvite(msg)
+    if inv then
+        local invited = false
+        for _, who in ipairs(inv.members) do if who:lower() == Me():lower() then invited = true end end
+        if not invited then return end
+        if Store.Chat(d, sender) or addon.IsFriend(sender) or addon.IsGuildmate(sender) then
+            AcceptInvite(inv)
+        else
+            d.invites[key] = inv
+            addon.Print(Store.Short(sender) .. " invited you to the Heyo group \"" .. inv.name .. "\". Type /heyo join " .. Store.Short(sender) .. " to accept.")
+        end
+        return
+    end
+    local leave = msg:match("^GL|(%x+)$")
+    if leave then
+        local c = Store.Chat(d, Store.GroupKey(leave))
+        if c and Store.IsMember(c, sender) then
+            Store.RemoveMember(c, sender)
+            Store.AddGroup(d, leave, sender, "left the group", false, Now())
+            if addon.UI then addon.UI.Changed(c.key, addon.UI.IsViewing(c.key)) end
+        end
+        return
+    end
+    -- the rest are about a whisper chat
+    local c = Store.Chat(d, sender)
+    if not c then return end
+    local lh, map, x, y, zone = msg:match("^L|(%x+)|(%d+)|(%d+)|(%d+)|?(.*)$")
+    if lh then
+        Store.Locate(c, lh, { map = tonumber(map), x = tonumber(x), y = tonumber(y), zone = zone ~= "" and zone or nil }, false)
+    else
+        local kind, a, b = msg:match("^(%u+)|(%x+)|?(%w*)$")
+        if kind == "R" then
+            Store.React(c, a, Store.IsReaction(b) and b or nil, "theirs")
+        elseif kind == "RD" then
+            Store.Receipt(c, a, Now())
+        elseif kind == "Q" and #b == 8 then
+            Store.Quote(c, a, b, false)
+        elseif kind == "U" then
+            Store.Unsend(c, a, false)
+        else
+            return
+        end
+    end
+    if addon.UI then addon.UI.Changed(key, addon.UI.IsViewing(key)) end
+end
+
+--------------------------------------------------------------------------------
+-- The command
+--------------------------------------------------------------------------------
+-- the message chime (media\message.ogg, made by tools\build_heyo_sound.py); the game's whisper ping if the file is not there yet
+local CHIME = "Interface\\AddOns\\ForeverLazy\\media\\heyo\\message.ogg"
+function addon.PlayMessageSound()
+    if PlaySoundFile then
+        local ok, willPlay = pcall(PlaySoundFile, CHIME, "SFX")
+        if ok and willPlay ~= false then return end
+    end
+    if PlaySound then pcall(PlaySound, (SOUNDKIT and SOUNDKIT.TELL_MESSAGE) or 3081) end
+end
+-- Forever Lazy has an extra whisper ping of its own; with Heyo's sound on it leaves whispers to Heyo, so you never hear two
+function _G.HeyoSoundIsOn() if Off() then return false end local ok, d = pcall(addon.GetDB); return ok and d and d.opts and d.opts.sound == true or false end
+local HELP = "/heyo (or /hey) opens your whispers. Also: <name> to start a chat, new (what's new), go (quick switch), focus <raiding|away|sleeping|trading|dnd|off>, group <name> <member>..., join <name>, pop <name> (a chat in its own small window), dnd, typing, receipts, colours, sound, banner, effects, hide (each on|off), autoreply on|off|<text>, forget <name>, debug"
+
+local function Flag(word, name, onText, offText)
+    local d = addon.GetDB()
+    if word == "on" then d.opts[name] = true elseif word == "off" then d.opts[name] = false
+    else d.opts[name] = not d.opts[name] end
+    addon.Print(d.opts[name] and onText or offText)
+    if addon.UI then addon.UI.OptionsChanged() end
+end
+
+function addon.SetFocus(name)
+    local d = addon.GetDB()
+    local want
+    if name then
+        local low = name:lower()
+        if low == "dnd" then low = "do not disturb" end
+        for _, f in ipairs(Store.FOCUS_ORDER) do if f:lower() == low then want = f end end
+    end
+    d.opts.focus = want
+    d.opts.dnd = false
+    addon.Print(want and ("Focus: " .. want .. ".") or "Focus is off.")
+    if addon.UI then addon.UI.OptionsChanged() end
+    return want
+end
+
+local function Command(msg)
+    local d = addon.GetDB()
+    msg = (msg or ""):gsub("^%s+", ""):gsub("%s+$", "")
+    local word, rest = msg:match("^(%S+)%s*(.-)$")
+    word = (word or ""):lower()
+    if ns.embedded then
+        if word == "debug" then local f = SlashCmdList and SlashCmdList["FOREVERLAZY"]; if f then f("debug") end return end
+        local why = Off()
+        if why then
+            addon.Print(why == "standalone" and "The separate Heyo addon is installed, so it runs instead of this one." or "Heyo is switched off. Turn it on in the Forever Lazy options (Chat), then /reload.")
+            return
+        end
+    end
+    if msg == "" then if addon.UI then addon.UI.Toggle() end return end
+    if word == "help" or msg == "?" then addon.Print(HELP); return end
+    if word == "new" or word == "whatsnew" then if addon.UI then addon.UI.WhatsNew(1) end return end
+    if word == "go" or word == "switch" then if addon.UI then addon.UI.Palette() end return end
+    if word == "typing" then Flag(rest:lower(), "typing", "Others will see when you type to them.", "Others will not see when you type."); return end
+    if word == "colours" or word == "colors" then Flag(rest:lower(), "colours", "Bubbles are blue for Windows and green for Mac and Linux.", "Bubbles keep the plain look."); return end
+    if word == "receipts" then Flag(rest:lower(), "receipts", "Others will see when you have read their whispers.", "Others will not see when you read."); return end
+    if word == "sound" then
+        Flag(rest:lower(), "sound", "A sound plays for new whispers.", "No sound for new whispers.")
+        if addon.GetDB and addon.GetDB().opts.sound then addon.PlayMessageSound() end          -- so you hear what you turned on
+        return
+    end
+    if word == "banner" then Flag(rest:lower(), "banner", "A small pop-up shows new whispers.", "No pop-up for new whispers."); return end
+    if word == "effects" then Flag(rest:lower(), "effects", "Full-window effects are on (gg, <3, lol...).", "Full-window effects are off."); return end
+    if word == "dnd" then
+        local r = rest:lower()
+        if r == "off" then addon.SetFocus(nil) else addon.SetFocus("Do not disturb"); d.opts.dnd = true end
+        return
+    end
+    if word == "focus" then
+        local r = rest:lower()
+        if r == "" or r == "off" or r == "none" then addon.SetFocus(nil) else
+            if not addon.SetFocus(rest) then addon.Print("Focus modes: raiding, away, sleeping, trading, dnd, off.") end
+        end
+        return
+    end
+    if word == "hide" then Flag(rest:lower(), "hide", "Whispers stay out of the game's chat, and starting one opens Heyo. /heyo hide off brings the old way back.", "Whispers show in the game's chat again."); return end
+    if word == "autoreply" then
+        local r = rest:lower()
+        if r == "on" or r == "off" or r == "" then
+            Flag(r, "autoreply", "Auto-reply is on: while you are in quiet time, people get \"" .. d.opts.autoreplyText .. "\" (once every ten minutes).", "Auto-reply is off.")
+        else
+            d.opts.autoreplyText = rest:sub(1, 200); d.opts.autoreply = true
+            addon.Print("Auto-reply is on, and says: " .. d.opts.autoreplyText)
+        end
+        return
+    end
+    if word == "pop" or word == "window" then
+        if rest == "" then addon.Print("Say whose chat to open in its own window: /heyo pop <name>"); return end
+        if addon.UI then addon.UI.Popout(rest) end
+        return
+    end
+    if word == "group" then
+        local name, people = rest:match("^(%S+)%s*(.*)$")
+        if not name then addon.Print("Make a group: /heyo group <name> <member> <member>... (the name is one word; use the New group button for more)"); return end
+        local list = {}
+        for who in people:gmatch("%S+") do list[#list + 1] = who end
+        addon.NewGroup(name, list)
+        return
+    end
+    if word == "join" then
+        local inv = d.invites[Store.Key(rest)]
+        if not inv then addon.Print("No invite from " .. (rest ~= "" and rest or "anyone") .. "."); return end
+        d.invites[Store.Key(rest)] = nil
+        AcceptInvite(inv)
+        return
+    end
+    if word == "forget" then
+        if rest == "" then addon.Print("Say whose chat to forget: /heyo forget <name>"); return end
+        addon.Print(Store.Forget(d, rest) and ("Forgot the chat with " .. rest .. ".") or ("No chat with " .. rest .. "."))
+        if addon.UI then addon.UI.Changed(nil, false) end
+        return
+    end
+    if addon.UI then addon.UI.Open(msg) end
+end
+addon.Command = Command
+
+SLASH_HEYO1 = "/heyo"
+SLASH_HEYO2 = "/hey"
+if SlashCmdList then SlashCmdList["HEYO"] = Command end
+
+local events = CreateFrame("Frame")
+for _, e in ipairs({ "ADDON_LOADED", "PLAYER_LOGIN", "CHAT_MSG_WHISPER", "CHAT_MSG_WHISPER_INFORM", "CHAT_MSG_ADDON",
+    "CHAT_MSG_SYSTEM", "CHAT_MSG_AFK", "CHAT_MSG_DND", "GUILD_ROSTER_UPDATE", "BN_FRIEND_ACCOUNT_ONLINE",
+    "BN_FRIEND_ACCOUNT_OFFLINE", "BN_FRIEND_INFO_CHANGED" }) do
+    pcall(events.RegisterEvent, events, e)
+end
+events:SetScript("OnEvent", function(_, event, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12)
+    if Off() then return end
+    if event == "ADDON_LOADED" then
+        if a1 == ADDON then addon.InitDB() end
+    elseif event == "PLAYER_LOGIN" then
+        addon.InitDB()
+        if C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix then pcall(C_ChatInfo.RegisterAddonMessagePrefix, Typing.PREFIX) end
+        if ChatFrame_AddMessageEventFilter then
+            ChatFrame_AddMessageEventFilter("CHAT_MSG_WHISPER", Filter)
+            ChatFrame_AddMessageEventFilter("CHAT_MSG_WHISPER_INFORM", Filter)
+        end
+        -- starting a whisper (/w, clicking a name, R to reply) opens the Heyo chat instead of the game's chat box
+        if hooksecurefunc and ChatEdit_UpdateHeader and ChatEdit_DeactivateChat then
+            hooksecurefunc("ChatEdit_UpdateHeader", function(eb)
+                if not (addon.Opt("hide") and addon.UI and eb and eb.GetAttribute) then return end
+                if eb:GetAttribute("chatType") ~= "WHISPER" then return end
+                local t = eb:GetAttribute("tellTarget")
+                if not t or t == "" then return end
+                if C_Timer and C_Timer.After then
+                    C_Timer.After(0, function() ChatEdit_DeactivateChat(eb); addon.UI.Open(t) end)
+                end
+            end)
+        end
+        -- typing /w (or /whisper, /tell) opens Heyo too: "/w " opens it ready for a name, "/w Name " opens that chat
+        do
+            local WHISPER = { w = true, whisper = true, tell = true, t = true, send = true }
+            local function Check(eb)
+                if not (addon.Opt("hide") and addon.UI and eb and eb.GetText) or eb.heyoBusy then return end
+                local cmd, rest = (eb:GetText() or ""):match("^/(%a+)%s(.*)$")
+                if not (cmd and WHISPER[cmd:lower()]) then return end
+                local name = rest:match("^(%S+)%s$")
+                if rest ~= "" and not name then return end
+                eb.heyoBusy = true
+                local function Go()
+                    eb.heyoBusy = nil
+                    eb:SetText(""); if ChatEdit_DeactivateChat then ChatEdit_DeactivateChat(eb) end
+                    if name then addon.UI.Open(name) else addon.UI.OpenSearch() end
+                end
+                if C_Timer and C_Timer.After then C_Timer.After(0, Go) else Go() end
+            end
+            if hooksecurefunc and ChatEdit_OnTextChanged then hooksecurefunc("ChatEdit_OnTextChanged", Check) end
+            for i = 1, 20 do
+                local eb = _G["ChatFrame" .. i .. "EditBox"]
+                if eb and eb.HookScript then eb:HookScript("OnTextChanged", Check) end
+            end
+        end        if C_GuildInfo and C_GuildInfo.GuildRoster then pcall(C_GuildInfo.GuildRoster) end
+        if addon.UI then addon.UI.Start() end
+        StartLater()
+        local latest = ns.WhatsNew and ns.WhatsNew[1] and ns.WhatsNew[1].version
+        if latest and not ns.embedded and addon.GetDB().seen ~= latest then
+            addon.GetDB().seen = latest
+            if C_Timer and C_Timer.After and addon.UI then C_Timer.After(4, function() addon.UI.WhatsNew(1) end) end
+        end
+    elseif event == "GUILD_ROSTER_UPDATE" then
+        ReadGuild()
+    elseif event == "BN_FRIEND_ACCOUNT_ONLINE" or event == "BN_FRIEND_ACCOUNT_OFFLINE" or event == "BN_FRIEND_INFO_CHANGED" then
+        addon.BNetChanged()
+    elseif event == "CHAT_MSG_WHISPER" then
+        OnWhisper(a1, a2, a12)
+    elseif event == "CHAT_MSG_WHISPER_INFORM" then
+        OnSent(a1, a2)
+    elseif event == "CHAT_MSG_ADDON" then
+        OnAddon(a1, a2, a3, a4)
+    elseif event == "CHAT_MSG_SYSTEM" then
+        OnSystem(a1)
+    elseif event == "CHAT_MSG_AFK" or event == "CHAT_MSG_DND" then
+        OnAway(a1, a2)
+    end
+end)
