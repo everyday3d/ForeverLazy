@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.59.0
+
+Fully restart the game after updating (this version adds new files).
+
+### New
+- **THE SKILL-UP PLANNER!** OHHHHH! Type `/lazy skillup`, pick a crafting profession and a goal, and it plans the CHEAPEST way up: what to craft, how many (the average, and how many to buy for so you do not run short), and a shopping list you can say in chat or send to Auctionator. It only plans recipes that still give skill-ups, and it buys recipe manuals from vendors when that is the way. The recipe finder says where any recipe is learned, sold or dropped.
+- **A YELLOW ! ON QUEST LINKS!** Quest links in chat get our own gold ! in front of them. It is in the options under Chat, and you can switch it off.
+- If you have the standalone **Skillbench** addon installed, it has the planner, and `/lazy skillup` hands over to it.
+
+### Fixed
+- **FIXED:** with OneForAll collecting your minimap buttons, the button box no longer sits there empty. It steps aside and OneForAll keeps them.
+
 ## 0.58.0
 
 Fully restart the game after updating (this version adds a new file).

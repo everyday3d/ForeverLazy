@@ -309,10 +309,31 @@ local function Highlight(seg, words)
     return table.concat(out), hit
 end
 
+-- our own gold "!" (media\questmark, drawn by tools\build_questmark.ps1) in front of a quest link so it stands out.
+-- Display only: an icon cannot be sent in a message. Safe to run twice on the same text.
+local QICON = "|TInterface\\AddOns\\ForeverLazy\\media\\questmark:0|t"
+function addon.QuestIcon(msg)
+    if type(msg) ~= "string" or not msg:find("|Hquest", 1, true) then return msg end
+    local out, pos = {}, 1
+    while true do
+        local s = msg:find("|Hquest", pos, true)
+        if not s then out[#out + 1] = msg:sub(pos); break end
+        local start = s
+        -- the colour code right in front belongs to the link
+        if s > 10 and msg:sub(s - 10, s - 1):find("^|c%x%x%x%x%x%x%x%x$") then start = s - 10 end
+        out[#out + 1] = msg:sub(pos, start - 1)
+        if msg:sub(math.max(1, start - #QICON - 1), start - 1) ~= QICON .. " " then out[#out + 1] = QICON .. " " end
+        out[#out + 1] = msg:sub(start, s + 5)
+        pos = s + 6
+    end
+    return table.concat(out)
+end
 local lastWordSound = 0
 local function EventFilter(_, event, msg, author, ...)
     if type(msg) ~= "string" or Secret(msg) then return false end
     local changed = msg
+    local qdb = DB()
+    if qdb and qdb.chatQuestIcon ~= false then changed = addon.QuestIcon(changed) end
     if On("chatLinks") then changed = MapPlain(changed, Linkify) end
     if On("chatWordsOn") and event ~= "CHAT_MSG_WHISPER_INFORM" and event ~= "CHAT_MSG_BN_WHISPER_INFORM" then
         if not (type(author) == "string" and not Secret(author) and Base(author) == MyName()) then
@@ -348,7 +369,9 @@ local whisper = CreateFrame("Frame")
 pcall(whisper.RegisterEvent, whisper, "CHAT_MSG_WHISPER")
 pcall(whisper.RegisterEvent, whisper, "CHAT_MSG_BN_WHISPER")
 whisper:SetScript("OnEvent", function()
-    if On("chatWhisperSound") then pcall(PlaySound, (_G.SOUNDKIT and _G.SOUNDKIT.TELL_MESSAGE) or 3081, "Master") end
+    -- Heyo (the whisper messenger) has its own chime: when it is on, it does the sound, not two of us
+    local heyo = _G.HeyoSoundIsOn and _G.HeyoSoundIsOn()
+    if On("chatWhisperSound") and not heyo then pcall(PlaySound, (_G.SOUNDKIT and _G.SOUNDKIT.TELL_MESSAGE) or 3081, "Master") end
 end)
 
 --------------------------------------------------------------------------------

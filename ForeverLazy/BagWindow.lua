@@ -33,7 +33,7 @@ function addon.CoinText(copper)
 end
 local function LookSkin(b) return addon.Look and addon.Look.Skin(b) or b end
 local function LookClose(b) return addon.Look and addon.Look.SkinClose(b) or b end
-if addon.bagsQuiet then return end          -- LazyBags beside Forever Lazy: these bags stay out of the way
+if addon.bagsQuiet then return end          -- Bagtastic beside Forever Lazy: these bags stay out of the way
 local Print = addon.Print
 
 local function DB() return addon.GetDB() end
@@ -42,11 +42,11 @@ local atBank = false                 -- shared by both windows
 local function ByCat() local db = addon.GetDB(); return not (db and db.bagsByCategory == false) end
 -- the row of text tabs at the top (All, Quest, Equipment...): off by default, the sections in the window already name the kinds
 local function TabsOn() local db = addon.GetDB(); return db and db.bagsTabs == true end
--- the named category list down the left: on in LazyBags unless switched off, a choice in Forever Lazy. tests/bagsidebar.lua
+-- the named category list down the left: on in Bagtastic unless switched off, a choice in Forever Lazy. tests/bagsidebar.lua
 local function SideOn()
     local db = addon.GetDB()
     if not db then return false end
-    if db.bagsSide == nil then return ADDON == "LazyBags" and db.bagsTabs ~= true end
+    if db.bagsSide == nil then return ADDON == "Bagtastic" and db.bagsTabs ~= true end
     return db.bagsSide == true
 end
 local SIDE_W, SIDE_ROW = 176, 22
@@ -234,7 +234,7 @@ end
 local nameBox
 local function AskName(itemID)
     if not nameBox then
-        local f = CreateFrame("Frame", "ForeverLazyBagsCatName", UIParent, "BackdropTemplate")
+        local f = CreateFrame("Frame", "ForeverBagtasticCatName", UIParent, "BackdropTemplate")
         f:SetSize(260, 74)
         f:SetPoint("CENTER", 0, 120)
         f:SetFrameStrata("FULLSCREEN_DIALOG")
@@ -256,7 +256,7 @@ local function AskName(itemID)
             f:Hide()
         end)
         f.edit:SetScript("OnEscapePressed", function() f:Hide() end)
-        if UISpecialFrames then do local n = "ForeverLazyBagsCatName"; local sc = securecallfunction or function(fn, ...) return fn(...) end; if _G[n] then sc(rawset, _G, n, _G[n]) end; sc(table.insert, UISpecialFrames, n) end end
+        if UISpecialFrames then do local n = "ForeverBagtasticCatName"; local sc = securecallfunction or function(fn, ...) return fn(...) end; if _G[n] then sc(rawset, _G, n, _G[n]) end; sc(table.insert, UISpecialFrames, n) end end
         nameBox = f
     end
     nameBox.item = itemID
@@ -405,7 +405,7 @@ end
 local BORDER_NAMES = { [-1] = "none", [0] = "all items", [1] = "common and up", [2] = "uncommon and up", [3] = "rare and up" }
 
 local function BuildNow()
-    frame = CreateFrame("Frame", "ForeverLazyBagsFrame" .. GN, UIParent, "BackdropTemplate")
+    frame = CreateFrame("Frame", "ForeverBagtasticFrame" .. GN, UIParent, "BackdropTemplate")
     frame:SetFrameStrata("HIGH")
     frame:SetClampedToScreen(true)
     frame:SetMovable(true)
@@ -423,7 +423,7 @@ local function BuildNow()
         frame:SetPoint("BOTTOMRIGHT", UIParent, "BOTTOMRIGHT", -80, 110)      -- placed beside the bag window each time the bank opens
     elseif pos then frame:SetPoint(pos[1], UIParent, pos[2], pos[3], pos[4]) else frame:SetPoint("BOTTOMRIGHT", UIParent, "BOTTOMRIGHT", -80, 110) end
     frame:SetScale((DB() and DB().bagsScale) or 1)
-    if UISpecialFrames then do local n = "ForeverLazyBagsFrame" .. GN; local sc = securecallfunction or function(fn, ...) return fn(...) end; if _G[n] then sc(rawset, _G, n, _G[n]) end; sc(table.insert, UISpecialFrames, n) end end
+    if UISpecialFrames then do local n = "ForeverBagtasticFrame" .. GN; local sc = securecallfunction or function(fn, ...) return fn(...) end; if _G[n] then sc(rawset, _G, n, _G[n]) end; sc(table.insert, UISpecialFrames, n) end end
     frame:Hide()
     -- closing my bags counts as having looked at what was new
     if not isBank then frame:HookScript("OnHide", function() if addon.AllItemsSeen then addon.AllItemsSeen() end end) end
@@ -550,7 +550,7 @@ local function BuildNow()
     frame.more:SetPoint("TOPRIGHT", -28, -28)
     frame.less:SetPoint("RIGHT", frame.more, "LEFT", -2, 0)
 
-    frame.search = CreateFrame("EditBox", "ForeverLazyBagsSearch" .. GN, frame, "InputBoxTemplate")
+    frame.search = CreateFrame("EditBox", "ForeverBagtasticSearch" .. GN, frame, "InputBoxTemplate")
     frame.search:SetSize(120, 18)
     frame.search:SetAutoFocus(false)
     frame.search:SetPoint("RIGHT", frame.less, "LEFT", -8, 0)
@@ -1513,7 +1513,7 @@ Refresh = function(contentOnly)
     frame.money:SetPoint("BOTTOMRIGHT", -10, 7)
     local copper = GetMoney and GetMoney() or 0
     frame.money:SetText(mine and addon.CoinText(copper) or "")
-    if addon.DecorateBagWindow and not isBank then addon.DecorateBagWindow(frame) end          -- LazyBags: the update arrow
+    if addon.DecorateBagWindow and not isBank then addon.DecorateBagWindow(frame) end          -- Bagtastic: the update arrow
     dirty = false
 end
 

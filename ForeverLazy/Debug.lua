@@ -4,11 +4,11 @@ local ADDON, ns = ...
 
 local SLASH = {
     ForeverLazy = "FOREVERLAZY", ForeverLazyBlessings = "FOREVERLAZYBLESSINGS", Pallyative = "FOREVERLAZYBLESSINGS", ForeverLazyCompass = "FOREVERLAZYCOMPASS", TrueNorth = "FOREVERLAZYCOMPASS",
-    LazyBags = "LAZYBAGS", LazyRider = "LAZYRIDER", LazyShaman = "LAZYSHAMAN", PillboxUF = "PILLBOXUF", Tipple = "TIPPLE",
-    BragBook = "BRAGBOOK", Cubbyhole = "CUBBYHOLE", Deepster = "DEEPSTER",
+    Bagtastic = "BAGTASTIC", LazyRider = "LAZYRIDER", LazyShaman = "LAZYSHAMAN", PillboxUF = "PILLBOXUF", Tipple = "TIPPLE",
+    BragBook = "BRAGBOOK", Cubbyhole = "CUBBYHOLE", Deepster = "DEEPSTER", Skillbench = "SKILLBENCH", Heyo = "HEYO",
 }
 
-local OWN_DEBUG = { ForeverLazyBlessings = true, Pallyative = true, ForeverLazyCompass = true, TrueNorth = true, LazyBags = true, Deepster = true }
+local OWN_DEBUG = { ForeverLazyBlessings = true, Pallyative = true, ForeverLazyCompass = true, TrueNorth = true, Bagtastic = true, Deepster = true, Skillbench = true }
 
 local errors = {}
 local function Note(text)

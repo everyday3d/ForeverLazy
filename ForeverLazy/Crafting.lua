@@ -259,6 +259,7 @@ local function NearestSource(QDB, id)
     end
     return nil
 end
+addon.CraftNearestSource = NearestSource
 
 local function IsVendorSold(QDB, id)
     local v = QDB.QueryItemSingle(id, "vendors")

@@ -54,7 +54,7 @@ test("a newer version from someone else is shown, once, in chat", function()
 end)
 
 test("another addon's version, an older one and my own message change nothing", function()
-    handler(frame, "CHAT_MSG_ADDON", "FLUPD", "LazyBags=9.9.9", "PARTY", "Bob-Realm")
+    handler(frame, "CHAT_MSG_ADDON", "FLUPD", "Bagtastic=9.9.9", "PARTY", "Bob-Realm")
     handler(frame, "CHAT_MSG_ADDON", "FLUPD", "LazyShaman=0.0.9", "PARTY", "Dee-Realm")
     handler(frame, "CHAT_MSG_ADDON", "FLUPD", "LazyShaman=5.0.0", "PARTY", "Me-Realm")
     handler(frame, "CHAT_MSG_ADDON", "OTHER", "LazyShaman=5.0.0", "PARTY", "Eve-Realm")

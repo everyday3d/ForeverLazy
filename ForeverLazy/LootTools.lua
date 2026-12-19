@@ -10,7 +10,7 @@ local L = ns.L
 local addon = ns.addon
 local function LookSkin(b) return addon.Look and addon.Look.Skin(b) or b end
 local function LookClose(b) return addon.Look and addon.Look.SkinClose(b) or b end
-if addon.bagsQuiet then return end          -- LazyBags beside Forever Lazy: these bags stay out of the way
+if addon.bagsQuiet then return end          -- Bagtastic beside Forever Lazy: these bags stay out of the way
 local Print = addon.Print
 
 local function DB() return addon.GetDB() end

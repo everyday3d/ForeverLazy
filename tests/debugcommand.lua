@@ -1,5 +1,5 @@
 -- the shared debug command: every copy is the same file, it answers "debug", and it leaves other words alone
-local dirs = { "LazyRider", "LazyBags", "LazyShaman", "PillboxUF", "Tipple", "BragBook", "Pallyative", "TrueNorth", "Cubbyhole", "Deepster" }
+local dirs = { "LazyRider", "Bagtastic", "LazyShaman", "PillboxUF", "Tipple", "BragBook", "Pallyative", "TrueNorth", "Cubbyhole", "Deepster", "Skillbench", "Heyo" }
 local function Read(path) local f = assert(io.open(path, "rb")); local s = f:read("*a"); f:close(); return s end
 local master = Read("ForeverLazy/Debug.lua"):gsub("\r", "")
 for _, d in ipairs(dirs) do assert(Read(d .. "/Debug.lua"):gsub("\r", "") == master, d .. "/Debug.lua differs") end
@@ -26,7 +26,7 @@ assert(all:find("not mounted") and all:find("broke") and not all:find("not mine"
 cmd("off"); assert(passed[1] == "off")
 print("ok    /rider why reports the reason and its own errors only")
 
-said, passed, cmd = Run("LazyBags", "LAZYBAGS")
+said, passed, cmd = Run("Bagtastic", "BAGTASTIC")
 cmd("debug"); assert(#said > 0 and passed[1] == "debug")
 print("ok    an addon's own debug still runs")
 

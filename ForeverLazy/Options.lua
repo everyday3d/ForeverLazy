@@ -970,6 +970,8 @@ local function BuildControls(parent)
     Label(content, L("|cffffd100How the windows behave|r"))
     y = y - 22
     ChatCheck(L("Click a web link to copy it, and a copy button on each window"), "chatLinks")
+    Check(content, L("A yellow ! in front of quest links in chat"), 16, function() return DB().chatQuestIcon ~= false end,
+        function(v) DB().chatQuestIcon = v and true or false end)
     ChatCheck(L("Resize chat windows by dragging the bottom-right corner"), "chatResize")
     ChatCheck(L("Input box on top of the chat window"), "chatEditTop")
     ChatCheck(L("Chat text never fades"), "chatNoFade")

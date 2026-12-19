@@ -280,6 +280,11 @@ end
 -- What is new
 --------------------------------------------------------------------------------
 local NEW = {
+    { "0.59.0", {
+        "NEW: the SKILL-UP PLANNER! /lazy skillup, pick a profession and a goal, and get the cheapest way up with a shopping list! Full game restart first!",
+        "NEW: a yellow ! in front of quest links in chat! It is in the options under Chat, and you can switch it off.",
+        "FIXED: with OneForAll collecting your minimap buttons, the button box no longer sits there empty.",
+    } },
     { "0.58.0", {
         "NEW: your INTERRUPT on the target's cast bar! Tick it in the Pillbox frames' options! Full game restart first!",
         "FIXED: the mana call-out speaks now! It goes by your big heal, or the spell you pick!",

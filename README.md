@@ -5,7 +5,7 @@
 <p align="center">
   <img alt="Game" src="https://img.shields.io/badge/WoW-Forever-4db8ff?style=for-the-badge">
   <img alt="Interface" src="https://img.shields.io/badge/interface-16001-ffd94d?style=for-the-badge">
-  <img alt="Version" src="https://img.shields.io/badge/version-0.58.0-6bd16b?style=for-the-badge">
+  <img alt="Version" src="https://img.shields.io/badge/version-0.59.0-6bd16b?style=for-the-badge">
   <img alt="License" src="https://img.shields.io/badge/license-GPL--3.0-ff9ad5?style=for-the-badge">
 </p>
 
@@ -29,6 +29,12 @@ It knows your quests, your bags, your professions and the MAP, and its COMPASS p
 Type `/lazy debug` in chat. It prints your version and any errors from this addon since you logged in. Do the thing that goes wrong, then type it. Screenshot the lines and send them with your report.
 
 ---
+
+## What's new in 0.59.0
+
+- **THE SKILL-UP PLANNER:** `/lazy skillup` plans the cheapest way up for any crafting profession, with a shopping list. OHHHHH!
+- **A YELLOW ! ON QUEST LINKS** in chat, with an option to turn it off.
+- **THE BUTTON BOX** steps aside when OneForAll collects your minimap buttons.
 
 ## What's new in 0.58.0
 

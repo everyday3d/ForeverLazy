@@ -100,5 +100,42 @@ test("on a realm without surnames the second answer is a realm and is left off",
     RegionalUniqueNamesEnabled = nil
 end)
 
+test("quest links get the yellow ! in front, once, and the colour stays with the link", function()
+    local I = "|TInterface\\AddOns\\ForeverLazy\\media\\questmark:0|t "
+    local a = "|cffffff00|Hquest:123:5|h[Wolves]|h|r"
+    local q = "|Hquestie:77:GUID|h|cff00ff00[Boars (77)]|r|h"
+    assert(addon.QuestIcon(a) == I .. a, addon.QuestIcon(a))
+    assert(addon.QuestIcon(q) == I .. q)
+    assert(addon.QuestIcon("hi " .. a .. " and " .. q .. "!") == "hi " .. I .. a .. " and " .. I .. q .. "!")
+    assert(addon.QuestIcon(addon.QuestIcon(a)) == I .. a, "twice is the same as once")
+    assert(addon.QuestIcon("no links here") == "no links here" and addon.QuestIcon(nil) == nil)
+    assert(addon.QuestIcon("|Hitem:1:0|h[Sword]|h") == "|Hitem:1:0|h[Sword]|h")
+end)
+test("the chat filter puts the ! on quest links unless it is switched off", function()
+    local link = "|cffffff00|Hquest:9:3|h[Pigs]|h|r"
+    local _, out = filter(nil, "CHAT_MSG_SAY", "look " .. link, "Rexxar Smith")
+    assert(out and out:find("media\\questmark", 1, true))
+    db.chatQuestIcon = false
+    local r = filter(nil, "CHAT_MSG_SAY", "look " .. link, "Rexxar Smith")
+    assert(r == false, "off means untouched")
+    db.chatQuestIcon = nil
+end)
+
+test("Forever Lazy's extra whisper ping leaves the sound to Heyo when Heyo's sound is on", function()
+    local fired
+    for _, f in ipairs(made) do if f.events and f.events.CHAT_MSG_WHISPER and f.scripts.OnEvent then fired = f end end
+    assert(fired, "the whisper frame")
+    db.chatWhisperSound = true
+    local before = sounds
+    fired.scripts.OnEvent(fired, "CHAT_MSG_WHISPER")
+    assert(sounds == before + 1, "alone it pings")
+    _G.HeyoSoundIsOn = function() return true end
+    fired.scripts.OnEvent(fired, "CHAT_MSG_WHISPER")
+    assert(sounds == before + 1, "with Heyo's sound on it stays quiet")
+    _G.HeyoSoundIsOn = function() return false end
+    fired.scripts.OnEvent(fired, "CHAT_MSG_WHISPER")
+    assert(sounds == before + 2, "Heyo's sound off: it pings again")
+    _G.HeyoSoundIsOn = nil; db.chatWhisperSound = nil
+end)
 print(string.format("\n%d passed, %d failed", passed, failed))
 os.exit(failed == 0 and 0 or 1)

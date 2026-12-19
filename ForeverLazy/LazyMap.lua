@@ -591,8 +591,21 @@ end
 
 local function IconLibrary() return LibStub and LibStub("LibDBIcon-1.0", true) end
 
+-- OneForAll can collect the minimap buttons itself (its bar opens from a "1" button): it gets them, this box steps aside
+local function OneForAllHasThem()
+    local c = _G.OneForAllMinimapCollector
+    return c ~= nil and c.IsShown ~= nil and c:IsShown() and true or false
+end
+
 local function Collect()
     if not (box and running and DB().mmBox) then return end
+    if OneForAllHasThem() then
+        for _, b in ipairs(box.buttons) do b.boxX, b.boxY = nil, nil end
+        box.buttons, box.has = {}, {}
+        box.panel:Hide(); box.button:Hide()
+        return
+    end
+    box.button:Show()
     local found = false
     local lib = IconLibrary()
     if lib and lib.GetButtonList then
@@ -722,6 +735,12 @@ local function ApplyBox()
     if C_AddOns and C_AddOns.IsAddOnLoaded and C_AddOns.IsAddOnLoaded("MinimapButtonButton") then
         if not boxTold then Print(L("The button box is staying out of the way while MinimapButtonButton is on.")) end
         boxTold = true
+        return
+    end
+    if OneForAllHasThem() then
+        if not boxTold then Print(L("The button box is staying out of the way while OneForAll collects the minimap buttons.")) end
+        boxTold = true
+        if box then box.button:Hide(); box.panel:Hide() end
         return
     end
     if not box then MakeBox() end

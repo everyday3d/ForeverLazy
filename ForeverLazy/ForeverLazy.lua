@@ -37,6 +37,26 @@ local hbdp = LibStub("HereBeDragons-Pins-2.0", true)
 
 local addon = {}
 ns.addon = addon
+
+-- Skillbench (the standalone tradeskill planner) replaces the planner that used to live here: when it is installed and switched on,
+-- the Skill-Up files below do nothing and /lazy skillup hands over to /sb. (It loads after this addon, so ask the game, not the loaded list.)
+do
+    local function Here(name)
+        local C = C_AddOns
+        local info = C and C.GetAddOnInfo or GetAddOnInfo
+        if not info then return false end
+        local ok, found = pcall(info, name)
+        if not ok or not found then return false end
+        local state = C and C.GetAddOnEnableState
+        if not state then return true end
+        local who = UnitName and UnitName("player")
+        local ok1, a = pcall(state, name, who)
+        if ok1 and type(a) == "number" and a > 0 then return true end
+        local ok2, b = pcall(state, who, name)
+        return ok2 and type(b) == "number" and b > 0 or false
+    end
+    addon.skillQuiet = Here("Skillbench") or nil
+end
 addon.loaded = addon.loaded or {}; addon.loaded["Data.lua"] = ns.data ~= nil
 LibStub("AceComm-3.0"):Embed(addon)
 AceSerializer:Embed(addon)

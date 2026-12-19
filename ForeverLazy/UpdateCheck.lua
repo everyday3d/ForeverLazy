@@ -1,7 +1,7 @@
 -- Which version is running, and whether a newer one is out, for the options page of each of our addons.
 -- An addon cannot ask CurseForge anything, so it learns of a newer version from other players who have one: only the addon's
 -- name and version number travel, as a hidden message to my group, and to my guild once after logging in.
--- Forever Lazy and LazyBags have their own version note (Version.lua) and only borrow the lines for the options.
+-- Forever Lazy and Bagtastic have their own version note (Version.lua) and only borrow the lines for the options.
 --   addon.UpdateNow()                      running version, newer version or nil, who has it
 --   addon.UpdateLines()                    two lines of words for the options
 --   addon.UpdateRow(parent, x, y, width)   the two lines drawn on an options page; returns the height they take
@@ -27,7 +27,7 @@ local function Compare(a, b)
 end
 addon.UpdateCompare = Compare
 
-local builtIn = addon.loaded and addon.loaded["Version.lua"]        -- Forever Lazy and LazyBags keep their own
+local builtIn = addon.loaded and addon.loaded["Version.lua"]        -- Forever Lazy and Bagtastic keep their own
 local newer, from = nil, nil
 
 function addon.UpdateNow()

@@ -5,7 +5,7 @@
 local ADDON, ns = ...
 local L = ns.L
 local addon = ns.addon
-if addon.bagsQuiet then return end          -- LazyBags beside Forever Lazy: these bags stay out of the way
+if addon.bagsQuiet then return end          -- Bagtastic beside Forever Lazy: these bags stay out of the way
 local api = ns.api
 local Print = addon.Print
 

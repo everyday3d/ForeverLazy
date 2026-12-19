@@ -1,8 +1,8 @@
 ## Interface: 16001
 ## Title: Forever Lazy
 ## Notes: Never think about where to go next. Arrows, an XP-weighted quest route planner, quest-chain guides, class quests, dungeons and library books for WoW Forever.
-## Version: 0.58.0
-## X-Whats-New: 0.58.0 | YOUR INTERRUPT on the target's cast bar! Tick it in the Pillbox options! | The MANA CALL-OUT works now!
+## Version: 0.59.0
+## X-Whats-New: 0.59.0 | The SKILL-UP PLANNER! /lazy skillup plans any crafting profession! | A yellow ! on quest links in chat! | The button box gets out of the way of OneForAll!
 ## Author: everyday3d
 ## License: GPL-3.0-or-later
 ## X-Website: https://github.com/everyday3d/ForeverLazy
@@ -53,6 +53,10 @@ PlanWindow.lua
 Journey.lua
 Community.lua
 Crafting.lua
+SkillData.lua
+SkillUp.lua
+SkillSeen.lua
+SkillUpUI.lua
 Inventory.lua
 Hive.lua
 Live.lua
