@@ -280,6 +280,10 @@ end
 -- What is new
 --------------------------------------------------------------------------------
 local NEW = {
+    { "0.60.1", {
+        "NEW: HEYO TEXT SIZE! OHHHH! Make the messages as big or small as you like with the Options button in Heyo, or /heyo size 10 to 20.",
+        "FIXED: typing /w opens Heyo now, with a space after /w or after the name.",
+    } },
     { "0.60.0", {
         "NEW: HEYO IS IN FOREVER LAZY NOW! OHHHH! Your whispers become a chat app: a chat for each person, bubbles, drafts, group chats, stickers, and blue and green bubbles like iMessage! /heyo opens it. It is on to start with, and you can switch it off in the options under Chat. Full game restart first!",
         "If you already use the separate Heyo addon, that one runs and this copy steps aside.",

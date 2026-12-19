@@ -1,8 +1,8 @@
 ## Interface: 16001
 ## Title: Forever Lazy
 ## Notes: Never think about where to go next. Arrows, an XP-weighted quest route planner, quest-chain guides, class quests, dungeons and library books for WoW Forever.
-## Version: 0.60.0
-## X-Whats-New: 0.60.0 | HEYO is built in! Your whispers as a real messenger, on to start with! | Switch it off in the options under Chat.
+## Version: 0.60.1
+## X-Whats-New: 0.60.1 | HEYO gets an adjustable text size, and typing /w opens it!
 ## Author: everyday3d
 ## License: GPL-3.0-or-later
 ## X-Website: https://github.com/everyday3d/ForeverLazy

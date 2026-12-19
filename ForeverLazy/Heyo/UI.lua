@@ -541,6 +541,13 @@ end
 
 -- sets a bubble's words, quote, item card and reactions, and returns its height
 local function Fill(b, m, showTime)
+    do   -- the text size is the user's choice (Options, or /heyo size)
+        local size = tonumber(addon.Opt("textSize")) or 13
+        if b.textSize ~= size then
+            local f, _, fl = b.text:GetFont()
+            if f then b.text:SetFont(f, size, fl); b.textSize = size end
+        end
+    end
     local text = Store.QuestIcon(Store.Stickerize(m.text, 28))
     if m.pinned then text = "|cfff5c761*|r " .. text end
     if m.from and not m.out then text = "|cff67d8c8" .. m.from .. "|r\n" .. text end
@@ -922,6 +929,14 @@ function UI.Build()
                 if selected then UI.Changed(selected, true) end
             end }
         end
+        local SIZES = { 11, 12, 13, 14, 16, 18 }
+        entries[#entries + 1] = { label = "Text size: " .. (tonumber(addon.Opt("textSize")) or 13), fn = function()
+            local cur, nextSize = tonumber(addon.Opt("textSize")) or 13, SIZES[1]
+            for _, s in ipairs(SIZES) do if s > cur then nextSize = s; break end end
+            addon.GetDB().opts.textSize = nextSize
+            UI.OptionsChanged()
+            if selected then UI.Changed(selected, true) end
+        end }
         ShowMenu(self, entries, true)
     end)
     f.options:SetPoint("RIGHT", f.quiet, "LEFT", -6, 0)

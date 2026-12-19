@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.60.1
+
+### New
+- **HEYO TEXT SIZE!** OHHHHH! Make the messages as big or small as you like with the Options button in Heyo, or `/heyo size 10` to `20`.
+
+### Fixed
+- **FIXED:** typing `/w` opens Heyo now, with a space after `/w` or after the name.
+
 ## 0.60.0
 
 Fully restart the game after updating (this version adds new files).

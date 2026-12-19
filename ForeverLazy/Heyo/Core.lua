@@ -29,7 +29,7 @@ function addon.Print(msg) Say("|cfff5c761Heyo:|r " .. tostring(msg)) end
 
 local db
 local DEFAULTS = {
-    typing = true, receipts = true, colours = true, hide = true, sound = true, banner = true, effects = true,
+    typing = true, receipts = true, colours = true, textSize = 13, hide = true, sound = true, banner = true, effects = true,
     dnd = false, dndCombat = true, dndInstance = false,
     autoreply = false, autoreplyText = "I'm busy right now. I'll answer you in a bit.",
 }
@@ -476,7 +476,7 @@ function addon.PlayMessageSound()
 end
 -- Forever Lazy has an extra whisper ping of its own; with Heyo's sound on it leaves whispers to Heyo, so you never hear two
 function _G.HeyoSoundIsOn() if Off() then return false end local ok, d = pcall(addon.GetDB); return ok and d and d.opts and d.opts.sound == true or false end
-local HELP = "/heyo (or /hey) opens your whispers. Also: <name> to start a chat, new (what's new), go (quick switch), focus <raiding|away|sleeping|trading|dnd|off>, group <name> <member>..., join <name>, pop <name> (a chat in its own small window), dnd, typing, receipts, colours, sound, banner, effects, hide (each on|off), autoreply on|off|<text>, forget <name>, debug"
+local HELP = "/heyo (or /hey) opens your whispers. Also: <name> to start a chat, new (what's new), go (quick switch), focus <raiding|away|sleeping|trading|dnd|off>, group <name> <member>..., join <name>, pop <name> (a chat in its own small window), dnd, typing, receipts, colours, size <10 to 20>, sound, banner, effects, hide (each on|off), autoreply on|off|<text>, forget <name>, debug"
 
 local function Flag(word, name, onText, offText)
     local d = addon.GetDB()
@@ -519,6 +519,14 @@ local function Command(msg)
     if word == "new" or word == "whatsnew" then if addon.UI then addon.UI.WhatsNew(1) end return end
     if word == "go" or word == "switch" then if addon.UI then addon.UI.Palette() end return end
     if word == "typing" then Flag(rest:lower(), "typing", "Others will see when you type to them.", "Others will not see when you type."); return end
+    if word == "size" or word == "text" then
+        local n = tonumber(rest)
+        if not n then addon.Print("Text size is " .. tostring(d.opts.textSize or 13) .. ". Set it with /heyo size <10 to 20>."); return end
+        d.opts.textSize = math.max(10, math.min(20, math.floor(n)))
+        addon.Print("Text size is " .. d.opts.textSize .. ".")
+        if addon.UI then addon.UI.OptionsChanged(); addon.UI.Changed(nil, true) end
+        return
+    end
     if word == "colours" or word == "colors" then Flag(rest:lower(), "colours", "Bubbles are blue for Windows and green for Mac and Linux.", "Bubbles keep the plain look."); return end
     if word == "receipts" then Flag(rest:lower(), "receipts", "Others will see when you have read their whispers.", "Others will not see when you read."); return end
     if word == "sound" then
@@ -619,10 +627,18 @@ events:SetScript("OnEvent", function(_, event, a1, a2, a3, a4, a5, a6, a7, a8, a
             local WHISPER = { w = true, whisper = true, tell = true, t = true, send = true }
             local function Check(eb)
                 if not (addon.Opt("hide") and addon.UI and eb and eb.GetText) or eb.heyoBusy then return end
-                local cmd, rest = (eb:GetText() or ""):match("^/(%a+)%s(.*)$")
-                if not (cmd and WHISPER[cmd:lower()]) then return end
-                local name = rest:match("^(%S+)%s$")
-                if rest ~= "" and not name then return end
+                local name
+                local text = eb:GetText() or ""
+                if eb.GetAttribute and eb:GetAttribute("chatType") == "WHISPER" and text == "" then
+                    -- the game turns "/w " into whisper mode with an empty box (and a name once one is typed)
+                    local t = eb:GetAttribute("tellTarget")
+                    if t and t ~= "" then name = t end
+                else
+                    local cmd, rest = text:match("^/(%a+)%s(.*)$")
+                    if not (cmd and WHISPER[cmd:lower()]) then return end
+                    name = rest:match("^(%S+)%s$")
+                    if rest ~= "" and not name then return end
+                end
                 eb.heyoBusy = true
                 local function Go()
                     eb.heyoBusy = nil
