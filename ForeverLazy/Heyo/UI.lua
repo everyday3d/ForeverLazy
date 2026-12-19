@@ -924,7 +924,7 @@ function UI.Build()
     f.options = Chip(f, "Options", 66, false, function(self)
         local list = {
             { "typing", "Typing sign" }, { "receipts", "Read receipts" }, { "sound", "Sound" }, { "banner", "Pop-ups" },
-            { "effects", "Effects" }, { "colours", "Blue / green" }, { "hide", "Hide in chat" },
+            { "effects", "Effects" }, { "colours", "Blue / green" }, { "bnetsync", "Signs to Battle.net friends" }, { "hide", "Hide in chat" },
         }
         local entries = {}
         for _, o in ipairs(list) do

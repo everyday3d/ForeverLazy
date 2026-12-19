@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.60.3
+
+### New
+- **HEYO SHOWS TYPING SIGNS TO BATTLE.NET FRIENDS AGAIN!** OHHHHH! If your friend has Heyo too, you get his typing sign, read receipts and reactions, even in his Battle.net chat.
+- Switch it off with the Options button in Heyo, or `/heyo bnet off`.
+
 ## 0.60.2
 
 ### New

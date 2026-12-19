@@ -280,6 +280,10 @@ end
 -- What is new
 --------------------------------------------------------------------------------
 local NEW = {
+    { "0.60.3", {
+        "NEW: HEYO SHOWS TYPING SIGNS TO BATTLE.NET FRIENDS AGAIN! OHHHH! If your friend has Heyo too, you get his typing sign, read receipts and reactions, even in his Battle.net chat.",
+        "NEW: switch it off with the Options button in Heyo, or /heyo bnet off.",
+    } },
     { "0.60.2", {
         "NEW: HEYO TAKES BATTLE.NET WHISPERS! OHHHH! They get their own chat, your replies go through Battle.net, and each friend is ONE chat named after the character he plays.",
         "NEW: hover a friend in Heyo to see his Battle.net name, his character, level, class and zone.",

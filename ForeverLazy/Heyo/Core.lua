@@ -29,7 +29,7 @@ function addon.Print(msg) Say("|cfff5c761Heyo:|r " .. tostring(msg)) end
 
 local db
 local DEFAULTS = {
-    typing = true, receipts = true, colours = true, textSize = 13, hide = true, sound = true, banner = true, effects = true,
+    typing = true, receipts = true, colours = true, bnetsync = true, textSize = 13, hide = true, sound = true, banner = true, effects = true,
     dnd = false, dndCombat = true, dndInstance = false,
     autoreply = false, autoreplyText = "I'm busy right now. I'll answer you in a bit.",
 }
@@ -89,8 +89,14 @@ end
 --------------------------------------------------------------------------------
 -- Talking to another Heyo (quiet addon messages, ignored by people without it)
 --------------------------------------------------------------------------------
+local charOf = {}   -- Battle.net chat key -> the full name of the character he plays (for Heyo-to-Heyo messages)
 function addon.SendMsg(name, payload)
-    if Store.IsBN(name) then return end   -- Battle.net chats carry plain text only
+    if Store.IsBN(name) then   -- Heyo-to-Heyo messages go to the character he is playing (nothing if he is not in WoW, or if it is switched off)
+        if addon.Opt("bnetsync") == false then return end
+        addon.BNetFriends()
+        name = charOf[Store.Key(name)]
+        if not name then return end
+    end
     if C_ChatInfo and C_ChatInfo.SendAddonMessage and name and name ~= "" then
         pcall(C_ChatInfo.SendAddonMessage, Typing.PREFIX, payload, "WHISPER", name)
     end
@@ -99,10 +105,11 @@ end
 -- Battle.net friends who are online in this game: a plain whisper to their character reaches them
 local bnet
 local byChar = {}   -- character -> the Battle.net chat of the friend who plays it
+
 function addon.BNetFriends()
     if bnet then return bnet end
     local out = {}
-    byChar = {}
+    byChar = {}; charOf = {}
     pcall(function()
         if not (C_BattleNet and C_BattleNet.GetFriendAccountInfo and BNGetNumFriends) then return end
         local me, myRealm = Me(), GetRealmName and GetRealmName() or ""
@@ -119,7 +126,10 @@ function addon.BNetFriends()
                 local name = g.characterName
                 if realm ~= "" and realm ~= myRealm then name = name .. "-" .. realm:gsub("%s", "") end
                 local acct = info.accountName
-                if acct and acct ~= "" then byChar[Store.Key(g.characterName)] = "bn:" .. acct; name = "bn:" .. acct end
+                if acct and acct ~= "" then
+                    byChar[Store.Key(g.characterName)] = "bn:" .. acct; name = "bn:" .. acct
+                    charOf[Store.Key("bn:" .. acct)] = (realm ~= "" and realm ~= myRealm) and (g.characterName .. "-" .. realm:gsub("%s", "")) or g.characterName
+                end
                 out[#out + 1] = { name = name, character = g.characterName, class = g.classFile, who = info.accountName, tag = info.battleTag, level = g.characterLevel,
                     className = g.className, realm = realm, zone = g.areaName, faction = g.factionName, note = info.note, text = g.richPresence }
             end
@@ -262,6 +272,7 @@ end
 
 local function OnWhisper(text, sender, guid)
     local d = addon.GetDB()
+    local raw = sender   -- groups and invites are about the character; whisper-chat messages belong to the friend's chat
     sender = addon.Canon(sender)
     local key = Store.Key(sender)
     local c, m = Store.Add(d, sender, text, false, Now(), { class = ClassOf(guid) })
@@ -507,6 +518,8 @@ end
 --------------------------------------------------------------------------------
 local function OnAddon(prefix, msg, _, sender)
     if prefix ~= Typing.PREFIX then return end
+    local raw = sender   -- groups and invites are about the character; whisper-chat messages belong to the friend's chat
+    sender = addon.Canon(sender)
     local key = Store.Key(sender)
     if key == "" or Store.Key(sender) == Me():lower() then return end
     local d = addon.GetDB()
@@ -523,6 +536,7 @@ local function OnAddon(prefix, msg, _, sender)
     -- groups
     local gid, gtext = msg:match("^G|(%x+)|(.*)$")
     if gid then
+        local sender = raw
         local c = Store.Chat(d, Store.GroupKey(gid))
         if c and Store.IsMember(c, sender) then
             local gc = Store.AddGroup(d, gid, sender, gtext, false, Now())
@@ -542,6 +556,8 @@ local function OnAddon(prefix, msg, _, sender)
     end
     local inv = Store.DecodeInvite(msg)
     if inv then
+        local sender = raw
+        local key = Store.Key(raw)
         local invited = false
         for _, who in ipairs(inv.members) do if who:lower() == Me():lower() then invited = true end end
         if not invited then return end
@@ -555,6 +571,7 @@ local function OnAddon(prefix, msg, _, sender)
     end
     local leave = msg:match("^GL|(%x+)$")
     if leave then
+        local sender = raw
         local c = Store.Chat(d, Store.GroupKey(leave))
         if c and Store.IsMember(c, sender) then
             Store.RemoveMember(c, sender)
@@ -600,7 +617,7 @@ function addon.PlayMessageSound()
 end
 -- Forever Lazy has an extra whisper ping of its own; with Heyo's sound on it leaves whispers to Heyo, so you never hear two
 function _G.HeyoSoundIsOn() if Off() then return false end local ok, d = pcall(addon.GetDB); return ok and d and d.opts and d.opts.sound == true or false end
-local HELP = "/heyo (or /hey) opens your whispers. Also: <name> to start a chat, new (what's new), go (quick switch), focus <raiding|away|sleeping|trading|dnd|off>, group <name> <member>..., join <name>, pop <name> (a chat in its own small window), dnd, typing, receipts, colours, size <10 to 20>, sound, banner, effects, hide (each on|off), autoreply on|off|<text>, forget <name>, debug"
+local HELP = "/heyo (or /hey) opens your whispers. Also: <name> to start a chat, new (what's new), go (quick switch), focus <raiding|away|sleeping|trading|dnd|off>, group <name> <member>..., join <name>, pop <name> (a chat in its own small window), dnd, typing, receipts, colours, bnet, size <10 to 20>, sound, banner, effects, hide (each on|off), autoreply on|off|<text>, forget <name>, debug"
 
 local function Flag(word, name, onText, offText)
     local d = addon.GetDB()
@@ -651,6 +668,7 @@ local function Command(msg)
         if addon.UI then addon.UI.OptionsChanged(); addon.UI.Changed(nil, true) end
         return
     end
+    if word == "bnet" or word == "battlenet" then Flag(rest:lower(), "bnetsync", "Battle.net friends who have Heyo get your typing signs, receipts and reactions.", "Battle.net chats are plain text only."); return end
     if word == "colours" or word == "colors" then Flag(rest:lower(), "colours", "Bubbles are blue for Windows and green for Mac and Linux.", "Bubbles keep the plain look."); return end
     if word == "receipts" then Flag(rest:lower(), "receipts", "Others will see when you have read their whispers.", "Others will not see when you read."); return end
     if word == "sound" then

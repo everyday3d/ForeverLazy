@@ -685,5 +685,20 @@ test("an older chat with a friend's character is folded into the Battle.net chat
     assert(joined:find("old one,", 1, true) == 1 and joined:find("old two", 1, true), joined)
     assert(c.unread >= 2)
 end)
+test("a Battle.net friend who has Heyo still gets typing signs and receipts, through his character", function()
+    HeyoDB.opts.typing = true; HeyoDB.opts.bnetsync = true
+    local before = #sentAddon
+    ns.addon.BNetChanged(); ns.addon.BNetFriends()
+    ns.addon.TypingOut("bn:Quillfriend", true)
+    local last = sentAddon[#sentAddon]
+    assert(#sentAddon > before and last[4] == "Quilly", "the typing message goes to his character")
+    Fire("CHAT_MSG_ADDON", "Heyo", "T1", "WHISPER", "Quilly")
+    assert(Typing.Is(ns.addon.typingState, "bn:quillfriend", GetTime()), "his typing shows on the Battle.net chat")
+    HeyoDB.opts.bnetsync = false
+    local n = #sentAddon
+    ns.addon.SendMsg("bn:Quillfriend", "RD|aaaaaaaa")
+    assert(#sentAddon == n, "nothing goes out while it is off")
+    HeyoDB.opts.bnetsync = true
+end)
 print(string.format("%d passed, %d failed", passed, failed))
 os.exit(failed == 0 and 0 or 1)
