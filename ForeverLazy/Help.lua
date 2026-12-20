@@ -280,6 +280,12 @@ end
 -- What is new
 --------------------------------------------------------------------------------
 local NEW = {
+    { "0.61.0", {
+        "NEW: HEYO LOOKS LIKE IMESSAGE! OHHHH! Round avatars, pinned chats as big circles, tails on the bubbles, big stickers, a typing bubble with three dots, and a round Heyo button.",
+        "NEW: EDIT A MESSAGE you sent, forward it, copy it, or be reminded about it. Rename groups, add people, and @name someone.",
+        "NEW: :skull: and friends for raid icons and faces, hover cards for spells and achievements, alerts when a friend comes online, a colour for each chat, and search through every message.",
+        "Fully restart the game after updating (new pictures).",
+    } },
     { "0.60.3", {
         "NEW: HEYO SHOWS TYPING SIGNS TO BATTLE.NET FRIENDS AGAIN! OHHHH! If your friend has Heyo too, you get his typing sign, read receipts and reactions, even in his Battle.net chat.",
         "NEW: switch it off with the Options button in Heyo, or /heyo bnet off.",

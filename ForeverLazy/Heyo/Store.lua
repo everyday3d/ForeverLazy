@@ -158,6 +158,17 @@ function Store.Forget(db, name)
     if c then db.chats[key] = nil; return true end
 end
 
+-- chats with nothing in them (a name that was opened and never written to) are tidied away
+function Store.PruneEmpty(db, keep)
+    local gone = {}
+    for key, c in pairs(db.chats or {}) do
+        if key ~= keep and not c.group and #(c.msgs or {}) == 0 and (c.draft or "") == "" and not c.pinned and not c.alert
+           and not (c.nick and c.nick ~= "") and Store.Later.Count(db, c.name) == 0 then gone[#gone + 1] = key end
+    end
+    for _, k in ipairs(gone) do db.chats[k] = nil end
+    return gone
+end
+
 function Store.Preview(c)
     local m = c.msgs[#c.msgs]
     if not m then return "" end
@@ -165,6 +176,23 @@ function Store.Preview(c)
     if m.unsent then return "(unsent)" end
     local who = m.out and "You: " or ((c.group and m.from) and (m.from .. ": ") or "")
     return who .. text
+end
+
+-- the newest message that has these words in it (a little of what is around them), or nil
+function Store.MatchSnippet(c, q)
+    q = tostring(q or ""):lower()
+    if q == "" then return nil end
+    for i = #(c.msgs or {}), 1, -1 do
+        local m = c.msgs[i]
+        if not m.unsent then
+            local t = Plain(m.text)
+            local at = t:lower():find(q, 1, true)
+            if at then
+                local a = math.max(1, at - 12)
+                return (a > 1 and "..." or "") .. t:sub(a, at + #q + 24)
+            end
+        end
+    end
 end
 
 -- the sidebar: pinned first, then newest first. filter is "all", "unread" or "drafts"; search matches the name or the last message;
@@ -178,7 +206,7 @@ function Store.List(db, filter, search, folder)
         elseif filter == "drafts" then ok = (c.draft or "") ~= "" end
         if ok and folder and folder ~= "all" then ok = (c.folder or "Other") == folder end
         if ok and search ~= "" then
-            ok = Store.Short(c.name):lower():find(search, 1, true) ~= nil or (c.group and (c.title or ""):lower():find(search, 1, true) ~= nil) or (c.nick or ""):lower():find(search, 1, true) ~= nil or Store.Preview(c):lower():find(search, 1, true) ~= nil
+            ok = Store.Short(c.name):lower():find(search, 1, true) ~= nil or (c.group and (c.title or ""):lower():find(search, 1, true) ~= nil) or (c.nick or ""):lower():find(search, 1, true) ~= nil or Store.MatchSnippet(c, search) ~= nil
         end
         if ok then out[#out + 1] = c end
     end
@@ -373,11 +401,17 @@ Store.SHORTCUTS = {
 }
 Store.SHORTCUT_ORDER = { "omw", "sec", "busy", "invite", "price", "thanks", "loc" }
 
+-- :skull: :star: :love: :wink: ... typed in a message turn into raid icons and faces (the stickers keep their own :words:)
+Store.SHORTCODES = { skull = "{skull}", star = "{star}", x = "{x}", cross = "{x}", square = "{square}", circle = "{circle}", triangle = "{triangle}",
+    diamond = "{diamond}", moon = "{moon}", love = "<3", grin = ":D", wink = ";)", cry = ":(", salute = "o7", tongue = ":P", shock = ":O",
+    laughing = "xD", cat = ":3" }
+
 -- returns the text to send, or nil and the name of the blank that could not be filled
 function Store.Expand(text, ctx)
     text = tostring(text or "")
     local word = text:match("^/(%w+)$")
     if word and Store.SHORTCUTS[word:lower()] then text = Store.SHORTCUTS[word:lower()] end
+    text = text:gsub(":(%w+):", function(code) return Store.SHORTCODES[code:lower()] end)
     local missing
     local out = text:gsub("{(%w+)}", function(field)
         local v = ctx and ctx[field]
@@ -476,6 +510,24 @@ function Store.ApplyPending(c, m)
 end
 
 -- unsend: mine within two minutes (the other side's Heyo is told), or theirs when their Heyo says so
+-- my own message can be fixed for 15 minutes (the other side sees it say "edited")
+function Store.CanEdit(m, now) return m.out and not m.unsent and m.t and now - m.t <= 900 and not m.loc end
+function Store.EditMsg(c, h, text, out)
+    text = tostring(text or "")
+    if text == "" then return nil end
+    for i = #c.msgs, 1, -1 do
+        local m = c.msgs[i]
+        if m.h == h and m.out == out and not m.unsent then m.text = text; m.edited = true; return m end
+    end
+end
+
+-- a message that is only stickers (up to three) shows big, with no bubble
+function Store.OnlyStickers(text)
+    local n = 0
+    local rest = tostring(text or ""):gsub(":(%w+):", function(code) if isSticker[code] then n = n + 1; return "" end end)
+    return n > 0 and n <= 3 and rest:match("^%s*$") ~= nil
+end
+
 function Store.CanUnsend(m, now) return m.out and not m.unsent and m.t and now - m.t <= 120 end
 function Store.Unsend(c, h, out)
     for i = #c.msgs, 1, -1 do
@@ -589,6 +641,21 @@ function Store.NewGroup(db, id, name, members, now)
     return c
 end
 
+-- the words that start a group change: "/rename New name", "/add Someone"
+function Store.RenameGroup(c, title)
+    local clean = Store.CleanGroupName(title)
+    if clean == "" then return nil end
+    c.title = clean
+    return clean
+end
+function Store.AddMember(c, who)
+    local w = Store.Short(who):gsub("[^%w]", "")
+    if w == "" or Store.IsMember(c, w) then return nil end
+    w = w:sub(1, 1):upper() .. w:sub(2):lower()
+    c.group.members[#c.group.members + 1] = w
+    return w
+end
+
 function Store.IsMember(c, who)
     if not (c and c.group) then return false end
     local key = Store.Key(who)
@@ -621,4 +688,29 @@ function Store.DecodeInvite(msg)
     local members = {}
     for who in list:gmatch("[^,]+") do members[#members + 1] = who end
     return { id = id, name = name, members = members }
+end
+
+-- reminders: "tell me about this message in 10 minutes"
+Store.Remind = {}
+function Store.Remind.Add(db, name, text, at)
+    db.reminders = db.reminders or {}
+    db.reminders[#db.reminders + 1] = { name = name, text = text, at = at }
+end
+function Store.Remind.Due(db, now)
+    local due, keep = {}, {}
+    for _, r in ipairs(db.reminders or {}) do
+        if r.at <= now then due[#due + 1] = r else keep[#keep + 1] = r end
+    end
+    db.reminders = keep
+    return due
+end
+
+-- "[Name] has come online." gives Name
+function Store.OnlineName(text)
+    local fmt = (_G and _G.ERR_FRIEND_ONLINE_SS) or "|Hplayer:%s|h[%s]|h has come online."
+    local esc = fmt:gsub("([%^%$%(%)%.%[%]%*%+%-%?])", "%%%1"):gsub("%%s", "(.-)")
+    local a, b = tostring(text or ""):match("^" .. esc .. "$")
+    local who = b or a
+    if who then who = who:gsub(":.*$", "") end
+    return who
 end

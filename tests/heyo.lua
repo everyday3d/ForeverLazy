@@ -700,5 +700,71 @@ test("a Battle.net friend who has Heyo still gets typing signs and receipts, thr
     assert(#sentAddon == n, "nothing goes out while it is off")
     HeyoDB.opts.bnetsync = true
 end)
+test("tidying, shortcodes, search in every message, reminders and online alerts", function()
+    local db = { chats = {} }
+    db.chats["ghost"] = { key = "ghost", name = "Ghost", msgs = {}, draft = "", unread = 0, last = 1 }
+    db.chats["kept"] = { key = "kept", name = "Kept", msgs = { { t = 1, text = "hello there, the dragon flies at dawn", h = "11111111" }, { t = 2, text = "ok", h = "22222222" } }, draft = "", unread = 0, last = 2 }
+    db.chats["draft"] = { key = "draft", name = "Draft", msgs = {}, draft = "hi", unread = 0, last = 1 }
+    db.chats["watch"] = { key = "watch", name = "Watch", msgs = {}, draft = "", unread = 0, last = 1, alert = true }
+    local gone = Store.PruneEmpty(db, nil)
+    assert(#gone == 1 and gone[1] == "ghost" and not db.chats["ghost"] and db.chats["kept"] and db.chats["draft"] and db.chats["watch"])
+    db.chats["new"] = { key = "new", name = "New", msgs = {}, draft = "", unread = 0, last = 1 }
+    assert(#Store.PruneEmpty(db, "new") == 0 and db.chats["new"], "the chat you are looking at stays")
+    -- search goes through every message, not just the last one
+    local hit = Store.List(db, "all", "dragon", "all")
+    assert(#hit == 1 and hit[1].key == "kept")
+    assert(Store.MatchSnippet(db.chats["kept"], "dragon"):find("dragon", 1, true))
+    assert(Store.MatchSnippet(db.chats["kept"], "zebra") == nil)
+    -- :shortcodes:
+    assert(Store.Expand("gg :skull: :love: :wink: and :heart: at 12:30:45") == "gg {skull} <3 ;) and :heart: at 12:30:45")
+    -- reminders
+    Store.Remind.Add(db, "Kept", "hello there", 100)
+    Store.Remind.Add(db, "Kept", "later", 500)
+    local due = Store.Remind.Due(db, 200)
+    assert(#due == 1 and due[1].text == "hello there" and #db.reminders == 1)
+    -- online notice
+    assert(Store.OnlineName("|Hplayer:Pal:123|h[Pal]|h has come online.") == "Pal")
+    assert(Store.OnlineName("something else") == nil)
+end)
+test("edit a sent message, big stickers, and group rename, add and @mentions", function()
+    -- edit
+    local c = { msgs = { { h = "aaaaaaaa", out = true, text = "teh", t = 1000 }, { h = "bbbbbbbb", out = false, text = "theirs", t = 1001 } } }
+    assert(Store.CanEdit(c.msgs[1], 1500) and not Store.CanEdit(c.msgs[1], 1000 + 901) and not Store.CanEdit(c.msgs[2], 1500))
+    local m = Store.EditMsg(c, "aaaaaaaa", "the", true)
+    assert(m and m.text == "the" and m.edited and m.h == "aaaaaaaa")
+    assert(Store.EditMsg(c, "bbbbbbbb", "hacked", true) == nil, "only my own message can be changed by me")
+    assert(Store.EditMsg(c, "aaaaaaaa", "", true) == nil)
+    -- the other side
+    Fire("CHAT_MSG_WHISPER", "wat", "Editor-Realm", nil, nil, nil, nil, nil, nil, nil, nil, nil, playerGuid)
+    local ec = HeyoDB.chats["editor"]
+    Fire("CHAT_MSG_ADDON", "Heyo", "E|" .. ec.msgs[1].h .. "|what", "WHISPER", "Editor-Realm")
+    assert(ec.msgs[1].text == "what" and ec.msgs[1].edited, "their edit lands on their message")
+    -- big stickers
+    assert(Store.OnlyStickers(":heart:") and Store.OnlyStickers(":heart: :wow:") and not Store.OnlyStickers("hi :heart:"))
+    assert(not Store.OnlyStickers(":heart::heart::heart::heart:") and not Store.OnlyStickers("no stickers"))
+    -- groups
+    local d = HeyoDB
+    local g = Store.NewGroup(d, "deadbeef", "Crew", { "Me", "Amy" }, 5)
+    assert(Store.AddMember(g, "Zed") == "Zed" and Store.IsMember(g, "zed") and Store.AddMember(g, "Zed") == nil)
+    assert(Store.RenameGroup(g, "New Crew") == "New Crew" and g.title == "New Crew")
+    Fire("CHAT_MSG_ADDON", "Heyo", "GN|deadbeef|Raid Night", "WHISPER", "Amy")
+    assert(g.title == "Raid Night", "a member can rename")
+    Fire("CHAT_MSG_ADDON", "Heyo", "GN|deadbeef|Hijacked", "WHISPER", "Stranger")
+    assert(g.title == "Raid Night", "a stranger cannot")
+    Fire("CHAT_MSG_ADDON", "Heyo", "GA|deadbeef|Bob", "WHISPER", "Amy")
+    assert(Store.IsMember(g, "Bob"))
+    -- an @mention gets through a muted group
+    g.muted = true
+    HeyoDB.opts.banner = true; HeyoDB.opts.dnd = false; HeyoDB.opts.sound = false; SlashCmdList.HEYO("focus off")
+    local me = UnitName("player")
+    local banners = 0
+    local before = ns.addon.UI.Banner
+    ns.addon.UI.Banner = function(...) banners = banners + 1 end
+    Fire("CHAT_MSG_ADDON", "Heyo", "G|deadbeef|hello all", "WHISPER", "Amy")
+    local quiet = banners
+    Fire("CHAT_MSG_ADDON", "Heyo", "G|deadbeef|hey @" .. me .. " look", "WHISPER", "Amy")
+    ns.addon.UI.Banner = before
+    assert(banners == quiet + 1, "the mention is announced, the plain message is not")
+end)
 print(string.format("%d passed, %d failed", passed, failed))
 os.exit(failed == 0 and 0 or 1)

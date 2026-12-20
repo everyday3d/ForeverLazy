@@ -88,7 +88,7 @@ end
 
 local win, button, banner
 local selected, filter, folder, search, findQ = nil, "all", "all", "", ""
-local replyTo
+local replyTo, editing
 local MAXW = 290
 local ROW_H = 46
 
@@ -97,10 +97,44 @@ local function Chat(key) return DB().chats[key] end
 local function GT() return GetTime and GetTime() or 0 end
 local function After(t, fn) if C_Timer and C_Timer.After then C_Timer.After(t, fn) else fn() end end
 
+-- a colour of your own for a chat (chat menu: "Look")
+local ACCENTS = {
+    { "Teal", { 0.20, 0.84, 0.75 } }, { "Rose", { 1.0, 0.45, 0.62 } }, { "Violet", { 0.68, 0.52, 1.0 } },
+    { "Orange", { 1.0, 0.62, 0.28 } }, { "Green", { 0.42, 0.85, 0.45 } }, { "Sky", { 0.40, 0.72, 1.0 } },
+}
 local function NameColour(c)
+    if c.accent and ACCENTS[c.accent] then return ACCENTS[c.accent][2] end
     local t = c.class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[c.class]
     if t then return { t.r, t.g, t.b } end
     return C.text
+end
+
+-- a round picture for a chat: a coloured circle with their first letter (class colour when known)
+local AV_COLOURS = { { 0.35, 0.55, 0.9 }, { 0.8, 0.4, 0.55 }, { 0.5, 0.45, 0.85 }, { 0.85, 0.55, 0.25 }, { 0.3, 0.7, 0.45 }, { 0.25, 0.65, 0.75 } }
+local function AvatarColour(name, class, accent)
+    if accent and ACCENTS[accent] then return ACCENTS[accent][2] end
+    local t = class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
+    if t then return { t.r * 0.85, t.g * 0.85, t.b * 0.85 } end
+    local h = 0
+    for i = 1, #tostring(name or "") do h = (h * 31 + tostring(name):byte(i)) % 997 end
+    return AV_COLOURS[h % #AV_COLOURS + 1]
+end
+local function MakeAvatar(parent, size)
+    local av = CreateFrame("Frame", nil, parent)
+    av:SetSize(size, size)
+    av.ring = av:CreateTexture(nil, "BACKGROUND"); av.ring:SetTexture(ART .. "avatar"); av.ring:SetAllPoints(); av.ring:SetVertexColor(0.96, 0.78, 0.38, 0)
+    av.bg = av:CreateTexture(nil, "BORDER"); av.bg:SetTexture(ART .. "avatar")
+    av.bg:SetPoint("TOPLEFT", 2, -2); av.bg:SetPoint("BOTTOMRIGHT", -2, 2)
+    av.letter = Fnt(av:CreateFontString(nil, "OVERLAY"), math.floor(size * 0.5), { 1, 1, 1 }, "OUTLINE")
+    av.letter:SetPoint("CENTER", 0, 0)
+    function av:Set(name, class, accent, selectedRing)
+        local col = AvatarColour(name, class, accent)
+        av.bg:SetVertexColor(col[1], col[2], col[3], 1)
+        local first = tostring(name or "?"):gsub("^%W+", ""):sub(1, 1)
+        av.letter:SetText(first ~= "" and first:upper() or "?")
+        av.ring:SetVertexColor(0.96, 0.78, 0.38, selectedRing and 1 or 0)
+    end
+    return av
 end
 
 local function Context(c)
@@ -155,11 +189,11 @@ local function BuildButton()
     b.art:SetAllPoints()
     b.art:SetTexture(ART .. "button")
     local glow = b:CreateTexture(nil, "HIGHLIGHT")
-    glow:SetAllPoints(); glow:SetColorTexture(1, 1, 1, 0.12)
+    glow:SetAllPoints(); glow:SetTexture(ART .. "bubble"); glow:SetVertexColor(1, 1, 1, 0.16)
     b.badge = CreateFrame("Frame", nil, b)
     b.badge:SetSize(22, 20); b.badge:SetPoint("TOPRIGHT", 10, 9)
     b.badge:SetFrameLevel(b:GetFrameLevel() + 4)
-    local bb = b.badge:CreateTexture(nil, "BACKGROUND"); bb:SetAllPoints(); Tint(bb, { 1, 0.23, 0.19 }, 1)
+    local bb = b.badge:CreateTexture(nil, "BACKGROUND"); bb:SetAllPoints(); bb:SetTexture(ART .. "avatar"); bb:SetVertexColor(1, 0.23, 0.19, 1)   -- a round red badge
     b.count = Fnt(b.badge:CreateFontString(nil, "OVERLAY"), 12, { 1, 1, 1 }, "OUTLINE")
     b.count:SetPoint("CENTER")
     b.badge:Hide()
@@ -259,6 +293,13 @@ local function ChatMenu(key)
     local entries = {
         { label = c.pinned and "Unpin" or "Pin", fn = function() c.pinned = not c.pinned; RefreshList() end },
         { label = c.muted and "Unmute" or "Mute", fn = function() c.muted = not c.muted; RefreshList(); UpdateButton() end },
+        { label = c.alert and "Stop alerts" or "Alert when online", fn = function() c.alert = (not c.alert) or nil; RefreshList()
+            addon.Print(c.alert and ("You will get a note when " .. Store.Display(c) .. " comes online.") or "Alerts are off for that chat.") end },
+        { label = "Look: " .. ((c.accent and ACCENTS[c.accent]) and ACCENTS[c.accent][1] or "Plain"), fn = function()
+            local nx = (c.accent or 0) + 1
+            c.accent = ACCENTS[nx] and nx or nil
+            RefreshList(); if selected == c.key then UI.Changed(c.key, true) end
+        end },
         { label = "Open in own window", fn = function() UI.Popout(c.name) end },
         { label = "Mark unread", fn = function() Store.MarkUnread(DB(), c.name); RefreshList(); UpdateButton() end },
         { label = "Folder: " .. (c.folder or "Other"), fn = function()
@@ -299,6 +340,38 @@ function RefreshList()
             end
         end
     end
+    -- pinned chats sit above the list as big round pictures
+    local pinned = {}
+    if filter == "all" and folder == "all" and (search or "") == "" then
+        local rest = {}
+        for _, c in ipairs(list) do if c.pinned and not c.pseudo then pinned[#pinned + 1] = c else rest[#rest + 1] = c end end
+        list = rest
+    end
+    local PER = 4
+    local top = #pinned > 0 and (math.ceil(#pinned / PER) * 56 + 6) or 0
+    for k, c in ipairs(pinned) do
+        local pb = win.pinAv[k]
+        if not pb then
+            pb = CreateFrame("Button", nil, win.listHolder)
+            pb:SetSize(38, 52)
+            if pb.RegisterForClicks then pb:RegisterForClicks("LeftButtonUp", "RightButtonUp") end
+            pb.av = MakeAvatar(pb, 34); pb.av:SetPoint("TOP", 0, -1)
+            pb.label = Fnt(pb:CreateFontString(nil, "OVERLAY"), 9, C.muted)
+            pb.label:SetPoint("TOP", pb.av, "BOTTOM", 0, -1); pb.label:SetWidth(38); pb.label:SetWordWrap(false)
+            pb.dot = pb:CreateTexture(nil, "OVERLAY"); pb.dot:SetSize(10, 10); pb.dot:SetPoint("TOPRIGHT", pb.av, "TOPRIGHT", 1, 1); pb.dot:SetColorTexture(1, 0.3, 0.3, 1)
+            pb:SetScript("OnClick", function(self, button)
+                if button == "RightButton" then ChatMenu(self.key) else UI.Select(self.key) end
+            end)
+            win.pinAv[k] = pb
+        end
+        pb.key = c.key
+        pb:ClearAllPoints(); pb:SetPoint("TOPLEFT", win.listHolder, "TOPLEFT", 2 + ((k - 1) % PER) * 39, -(4 + math.floor((k - 1) / PER) * 56))
+        pb.av:Set(Store.Display(c), c.class, c.accent, c.key == selected)
+        pb.label:SetText(Store.Display(c))
+        pb.dot:SetShown((c.unread or 0) > 0 and not c.muted)
+        pb:Show()
+    end
+    for k = #pinned + 1, #win.pinAv do win.pinAv[k]:Hide() end
     for i, c in ipairs(list) do
         local r = win.rows[i]
         if not r then
@@ -309,13 +382,14 @@ function RefreshList()
             r.bg = r:CreateTexture(nil, "BACKGROUND"); r.bg:SetAllPoints()
             r.stripe = r:CreateTexture(nil, "BORDER")
             r.stripe:SetPoint("TOPLEFT"); r.stripe:SetPoint("BOTTOMLEFT"); r.stripe:SetWidth(3)
-            r.dot = r:CreateTexture(nil, "ARTWORK"); r.dot:SetSize(7, 7); r.dot:SetPoint("TOPLEFT", 9, -12)
+            r.av = MakeAvatar(r, 26); r.av:SetPoint("TOPLEFT", 8, -10)
+            r.dot = r:CreateTexture(nil, "OVERLAY"); r.dot:SetSize(8, 8); r.dot:SetPoint("BOTTOMRIGHT", r.av, "BOTTOMRIGHT", 2, -1)
             r.name = Fnt(r:CreateFontString(nil, "OVERLAY"), 13, C.text)
-            r.name:SetPoint("TOPLEFT", 20, -7); r.name:SetWidth(80); r.name:SetJustifyH("LEFT"); r.name:SetWordWrap(false)
+            r.name:SetPoint("TOPLEFT", 40, -7); r.name:SetWidth(62); r.name:SetJustifyH("LEFT"); r.name:SetWordWrap(false)
             r.ago = Fnt(r:CreateFontString(nil, "OVERLAY"), 10, C.muted)
             r.ago:SetPoint("TOPRIGHT", -8, -9)
             r.sub = Fnt(r:CreateFontString(nil, "OVERLAY"), 11, C.muted)
-            r.sub:SetPoint("BOTTOMLEFT", 10, 7); r.sub:SetWidth(112); r.sub:SetJustifyH("LEFT"); r.sub:SetWordWrap(false)
+            r.sub:SetPoint("BOTTOMLEFT", 40, 7); r.sub:SetWidth(84); r.sub:SetJustifyH("LEFT"); r.sub:SetWordWrap(false)
             r.badge = r:CreateTexture(nil, "ARTWORK"); r.badge:SetSize(18, 14); r.badge:SetPoint("BOTTOMRIGHT", -8, 7); Tint(r.badge, C.teal, 1)
             r.count = Fnt(r:CreateFontString(nil, "OVERLAY"), 10, { 0.02, 0.2, 0.17 }, "OUTLINE")
             r.count:SetPoint("CENTER", r.badge, "CENTER")
@@ -355,9 +429,10 @@ function RefreshList()
         end
         r.key = c.key; r.pseudo = c.pseudo; r.pname = c.name; r.info = c.info
         r:ClearAllPoints()
-        r:SetPoint("TOPLEFT", win.listHolder, "TOPLEFT", 0, -(i - 1) * ROW_H)
+        r:SetPoint("TOPLEFT", win.listHolder, "TOPLEFT", 0, -(top + (i - 1) * ROW_H))
         local nc = NameColour(c)
-        r.name:SetWidth(c.pseudo and 136 or 80)
+        r.name:SetWidth(c.pseudo and 114 or 62)
+        r.av:Set(Store.Display(c), c.class, c.accent)
         r.name:SetText((c.pinned and "* " or "") .. Store.Display(c))
         r.name:SetTextColor(nc[1], nc[2], nc[3])
         r.ago:SetText(Store.Ago(now, c.last))
@@ -368,14 +443,16 @@ function RefreshList()
         elseif (c.draft or "") ~= "" and c.key ~= selected then
             r.sub:SetText("Draft: " .. c.draft); r.sub:SetTextColor(C.gold[1], C.gold[2], C.gold[3])
         else
-            r.sub:SetText(c.pseudo and "" or Store.Preview(c))
+            r.sub:SetText(c.pseudo and "" or (((search or "") ~= "" and Store.MatchSnippet(c, search)) or Store.Preview(c)))
             local unread = (c.unread or 0) > 0
             r.sub:SetTextColor(unread and C.text[1] or C.muted[1], unread and C.text[2] or C.muted[2], unread and C.text[3] or C.muted[3])
         end
         local unread = c.unread or 0
         r.badge:SetShown(unread > 0 and not c.muted)
         r.count:SetText(unread > 0 and not c.muted and tostring(unread > 99 and 99 or unread) or "")
-        if c.key == selected then Tint(r.bg, C.select, 1); Tint(r.stripe, C.gold, 1)
+        local ac = c.accent and ACCENTS[c.accent] and ACCENTS[c.accent][2]
+        if c.key == selected then Tint(r.bg, C.select, 1); Tint(r.stripe, ac or C.gold, 1)
+        elseif ac then Tint(r.bg, { 1, 1, 1 }, 0); Tint(r.stripe, ac, 0.85)
         else Tint(r.bg, { 1, 1, 1 }, 0); Tint(r.stripe, C.gold, 0) end
         if c.pseudo then
             r.ago:SetText(""); r.sub:SetText("Battle.net friend"); r.sub:SetTextColor(C.muted[1], C.muted[2], C.muted[3])
@@ -384,8 +461,8 @@ function RefreshList()
         r:Show()
     end
     for i = #list + 1, #win.rows do win.rows[i]:Hide() end
-    win.listHolder:SetHeight(math.max(#list * ROW_H, 10))
-    win.listEmpty:SetShown(#list == 0)
+    win.listHolder:SetHeight(math.max(top + #list * ROW_H, 10))
+    win.listEmpty:SetShown(#list == 0 and #pinned == 0)
     win.listEmpty:SetText(filter == "all" and folder == "all" and search == "" and "No chats yet.\nType a name above and press Enter." or "Nothing here.")
 end
 
@@ -471,6 +548,13 @@ local function RoundBg(parent, cs)
     Part(1 - corner, 1, corner, 1 - corner, function(x) x:SetWidth(cs); x:SetPoint("TOPRIGHT", 0, -cs); x:SetPoint("BOTTOMRIGHT", 0, cs) end)
     Part(corner, 1 - corner, corner, 1 - corner, function(x) x:SetPoint("TOPLEFT", cs, -cs); x:SetPoint("BOTTOMRIGHT", -cs, cs) end)
     function f:SetColorTexture(r, g, b, a) for _, x in ipairs(parts) do x:SetVertexColor(r, g, b, a or 1) end end
+    -- the last bubble in a row gets a small corner at the bottom (right for mine, left for theirs), like a tail
+    function f:SetTail(side)
+        if f.tail == (side or false) then return end
+        f.tail = side or false
+        parts[4]:SetTexture(ART .. (side == "r" and "bubble_sr" or "bubble")); parts[4]:SetTexCoord(1 - corner, 1, 1 - corner, 1)
+        parts[3]:SetTexture(ART .. (side == "l" and "bubble_sl" or "bubble")); parts[3]:SetTexCoord(0, corner, 1 - corner, 1)
+    end
     return f
 end
 
@@ -488,6 +572,7 @@ local function Bubble(i)
     if b then return b end
     b = CreateFrame("Button", nil, win.msgHolder)
     b.bg = RoundBg(b, 13)
+    b.av = MakeAvatar(b, 22); b.av:SetPoint("BOTTOMRIGHT", b, "BOTTOMLEFT", -4, 0); b.av:Hide()
     b.quote = Fnt(b:CreateFontString(nil, "OVERLAY"), 10, C.muted)
     b.quote:SetPoint("TOPLEFT", 8, -5); b.quote:SetJustifyH("LEFT"); b.quote:SetWordWrap(false)
     b.text = Fnt(b:CreateFontString(nil, "OVERLAY"), 13, C.text)
@@ -527,6 +612,17 @@ local function Bubble(i)
     return b
 end
 
+local function CardIcon(link)
+    local kind, id = link:match("^(%a+):(%d+)")
+    id = tonumber(id) or 0
+    if kind == "spell" or kind == "enchant" then
+        return (C_Spell and C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(id)) or (GetSpellTexture and GetSpellTexture(id)) or 134400
+    elseif kind == "achievement" then
+        local ok, _, _, _, _, _, _, _, _, _, icon = pcall(GetAchievementInfo, id)
+        return (ok and icon) or 134400
+    end
+    return nil
+end
 local function ItemIcon(id)
     local icon = (C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(id)) or (GetItemIcon and GetItemIcon(id))
     return icon or 134400
@@ -551,7 +647,14 @@ local function Fill(b, m, showTime)
             if f then b.text:SetFont(f, size, fl); b.textSize = size end
         end
     end
-    local text = Store.QuestIcon(Store.Stickerize(m.text, 28))
+    showTime = showTime or m.edited
+    local jumbo = (not m.unsent) and Store.OnlyStickers(m.text)
+    local text = Store.QuestIcon(Store.Stickerize(m.text, jumbo and 64 or 28))
+    if m.from and not m.unsent then text = text:gsub("@(%w+)", "|cff67d8c8@%1|r") end   -- @mentions in a group
+    if ChatFrame_ReplaceIconAndGroupExpressions then
+        local ok, r = pcall(ChatFrame_ReplaceIconAndGroupExpressions, text)
+        if ok and type(r) == "string" then text = r end
+    end
     if m.pinned then text = "|cfff5c761*|r " .. text end
     if m.from and not m.out then text = "|cff67d8c8" .. m.from .. "|r\n" .. text end
     -- links keep their quality colour in plain bubbles; on blue or green they go white so they can be read
@@ -563,7 +666,11 @@ local function Fill(b, m, showTime)
     b.text:SetWidth(MAXW)
     b.text:SetText(text)
     local w = math.min(math.ceil(b.text:GetStringWidth() or 40), MAXW)
-    local link, linkName = m.text:match("|H(item:[^|]+)|h%[([^%]]+)%]|h")
+    local link, linkName
+    for _, kind in ipairs({ "item", "spell", "achievement", "enchant" }) do
+        link, linkName = m.text:match("|H(" .. kind .. ":[^|]+)|h%[([^%]]+)%]|h")
+        if link then break end
+    end
     if m.unsent then link = nil end
     local loc = (not m.unsent) and m.loc or nil
     if m.quote then w = math.max(w, math.min(math.ceil(b.quote:GetStringWidth() or 40), MAXW)) end
@@ -576,7 +683,7 @@ local function Fill(b, m, showTime)
         cardH = 28
         b.card.link, b.card.loc = link, loc
         if loc then b.card.icon:SetTexture("Interface\\Icons\\INV_Misc_Map_01"); b.card.name:SetText("Show me on the map")
-        else b.card.icon:SetTexture(ItemIcon(tonumber(link:match("item:(%d+)")) or 0)); b.card.name:SetText(linkName) end
+        else b.card.icon:SetTexture(CardIcon(link) or ItemIcon(tonumber(link:match("item:(%d+)")) or 0)); b.card.name:SetText(linkName) end
         b.card:SetWidth(w); b.card:ClearAllPoints(); b.card:SetPoint("TOPLEFT", 8, -(6 + qh + th + 4)); b.card:Show()
     else b.card:Hide() end
     local reacts = m.reacts
@@ -603,14 +710,15 @@ local function Fill(b, m, showTime)
     end
     if m.unsent then b.text:SetTextColor(C.muted[1], C.muted[2], C.muted[3]) end
     if not (not m.unsent and PlatColour(m)) then b.text:SetShadowOffset(0, 0) end
-    b.time:SetText(showTime and Store.Clock(m.t) or "")
+    if jumbo then Tint(b.bg, { 0, 0, 0 }, 0); b.text:SetShadowOffset(0, 0) end   -- a sticker on its own has no bubble
+    b.time:SetText(showTime and (Store.Clock(m.t) .. (m.edited and "  edited" or "")) or "")
     b.m = m
     return h
 end
 
-local function Place(f, y, out, h)
+local function Place(f, y, out, h, indent)
     f:ClearAllPoints()
-    f:SetPoint(out and "TOPRIGHT" or "TOPLEFT", win.msgHolder, out and "TOPRIGHT" or "TOPLEFT", out and -4 or 4, -y)
+    f:SetPoint(out and "TOPRIGHT" or "TOPLEFT", win.msgHolder, out and "TOPRIGHT" or "TOPLEFT", out and -4 or (4 + (indent or 0)), -y)
     f:Show()
     return y + h + 6
 end
@@ -625,11 +733,13 @@ end
 
 local function RenderHeader(c)
     if not c then
+        win.headAv:Hide()
         win.headName:SetText(""); win.headSub:SetText(""); win.pin:Hide(); win.mute:Hide(); win.find:Hide(); win.more:Hide()
         return
     end
     local nc = NameColour(c)
     win.headName:SetText(Store.Display(c)); win.headName:SetTextColor(nc[1], nc[2], nc[3])
+    win.headAv:Set(Store.Display(c), c.class, c.accent); win.headAv:Show()
     if IsTyping(c.key) then
         win.headSub:SetText("typing..."); win.headSub:SetTextColor(C.teal[1], C.teal[2], C.teal[3])
     elseif c.away then
@@ -687,6 +797,10 @@ function RenderMessages()
     if only and found == 0 then
         local s = Strip(1); s:SetText("Nothing matches."); s:ClearAllPoints(); s:SetPoint("TOP", win.msgHolder, "TOP", 0, -10); s:Show()
     end
+    for k, it in ipairs(items) do
+        local nx = items[k + 1]
+        it.last = it.kind == "msg" and not (nx and nx.kind == "msg" and nx.tight)
+    end
     local y, used, strips = 4, 0, (only and found == 0) and 1 or 0
     for _, it in ipairs(items) do
         if it.kind == "new" then
@@ -705,7 +819,12 @@ function RenderMessages()
             local b = Bubble(used)
             if it.tight then y = y - 4 end
             local h = Fill(b, it.m, it.showTime)
-            y = Place(b, y, it.m.out, h)
+            b.bg:SetTail(it.last and (it.m.out and "r" or "l") or nil)
+            local grp = c.group and not it.m.out
+            if grp then
+                if it.last then b.av:Set(it.m.from or "?"); b.av:Show() else b.av:Hide() end
+            else b.av:Hide() end
+            y = Place(b, y, it.m.out, h, grp and 26 or 0)
         elseif it.kind == "status" then
             strips = strips + 1
             local s = Strip(strips)
@@ -717,8 +836,10 @@ function RenderMessages()
     end
     if not only and IsTyping(c.key) then
         local tb = win.typingBubble
-        local h = Fill(tb, { text = "...", out = false, t = 0 }, false)
-        y = Place(tb, y, false, h)
+        local h = Fill(tb, { text = "\226\128\162  \226\128\162  \226\128\162", out = false, t = 0 }, false)
+        tb.dotStep = nil
+        tb.bg:SetTail("l")
+        y = Place(tb, y, false, h, c.group and 26 or 0)
     end
     win.msgHolder:SetHeight(y + 4)
     After(0.02, function()
@@ -733,7 +854,8 @@ local function UpdateCounter()
 end
 
 local function UpdateReplyChip()
-    if replyTo then win.replyChip.setText("Reply: " .. Store.Snippet(replyTo.text):sub(1, 22) .. "  x"); win.replyChip:Show()
+    if editing then win.replyChip.setText("Editing  x"); win.replyChip:Show()
+    elseif replyTo then win.replyChip.setText("Reply: " .. Store.Snippet(replyTo.text):sub(1, 22) .. "  x"); win.replyChip:Show()
     else win.replyChip:Hide() end
 end
 
@@ -755,10 +877,27 @@ local function SendNow()
     if not c then return end
     local raw = win.edit:GetText() or ""
     if raw == "" then return end
+    local function ClearBox()
+        win.edit:SetText(""); win.edit.hint:Show()
+        Store.SetDraft(DB(), c.name, ""); win.hadDraft = false; UpdateCounter()
+    end
+    if c.group then   -- "/rename New name" and "/add Someone" change the group
+        local newName = raw:match("^/rename%s+(.+)$")
+        if newName then addon.RenameGroup(c, newName); ClearBox(); return end
+        local who = raw:match("^/add%s+(%S+)%s*$")
+        if who then addon.AddToGroup(c, who); ClearBox(); return end
+    end
     local text, missing = Store.Expand(raw, Context(c))
     if not text then addon.Print("Can't fill in {" .. missing .. "} right now. Edit the message and try again."); return end
     if #text > Store.LIMIT then addon.Print("That's over " .. Store.LIMIT .. " characters. Shorten it and send again."); return end
+    if editing then
+        local m = editing
+        editing = nil; UpdateReplyChip()
+        if not addon.Edit(c, m, text) then addon.Print("Too late to edit that one, or nothing changed.") end
+        ClearBox(); return
+    end
     addon.SendChat(c, text, replyTo and replyTo.h or nil)
+    addon.PlaySendSound()
     replyTo = nil; UpdateReplyChip()
     win.edit:SetText("")
     win.edit.hint:Hide()
@@ -766,6 +905,29 @@ local function SendNow()
     win.hadDraft = false
     UpdateCounter()
     win.edit:SetFocus()
+end
+
+-- no clipboard in the game: show the words selected so Ctrl+C takes them
+function UI.CopyText(text)
+    if not win then return end
+    local cb = win.copyBox
+    if not cb then
+        cb = CreateFrame("Frame", nil, win)
+        cb:SetSize(380, 58); cb:SetPoint("CENTER", win, "CENTER", 0, 0); cb:SetFrameLevel(win:GetFrameLevel() + 40)
+        cb.bg = cb:CreateTexture(nil, "BACKGROUND"); cb.bg:SetAllPoints(); Tint(cb.bg, { 0.05, 0.065, 0.11 }, 0.99)
+        Edges(cb, C.gold)
+        cb.label = Fnt(cb:CreateFontString(nil, "OVERLAY"), 10, C.muted); cb.label:SetPoint("TOPLEFT", 8, -6)
+        cb.label:SetText("Press Ctrl+C to copy, then Esc")
+        local e = CreateFrame("EditBox", nil, cb)
+        e:SetPoint("TOPLEFT", 8, -24); e:SetPoint("BOTTOMRIGHT", -8, 6); e:SetAutoFocus(false)
+        Fnt(e, 13, C.text)
+        e:SetScript("OnEscapePressed", function() cb:Hide() end)
+        e:SetScript("OnEnterPressed", function() cb:Hide() end)
+        cb.edit = e; cb:Hide()
+        win.copyBox = cb
+    end
+    local plain = tostring(text):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|H.-|h", ""):gsub("|h", ""):gsub("|T.-|t", "")
+    cb:Show(); cb.edit:SetText(plain); cb.edit:SetFocus(); cb.edit:HighlightText()
 end
 
 function UI.BubbleMenu(b)
@@ -779,6 +941,10 @@ function UI.BubbleMenu(b)
     bm.pin.setText(b.m.pinned and "Unpin" or "Pin")
     bm.unsend:SetShown(not isGroup and Store.CanUnsend(b.m, addon.Now()))
     bm.go:SetShown(b.m.loc ~= nil and not b.m.unsent)
+    bm.remind10:SetShown(not isGroup); bm.remind60:SetShown(not isGroup)
+    bm.edit:SetShown(not isGroup and Store.CanEdit(b.m, addon.Now()))
+    bm.forward:SetShown(not b.m.unsent); bm.copy:SetShown(not b.m.unsent)
+    bm.bubble = b
     bm:ClearAllPoints()
     bm:SetPoint("BOTTOM", b, "TOP", 0, 2)
     win.catcher:Show(); bm:Show()
@@ -788,7 +954,8 @@ function UI.Select(key)
     if not win then return end
     local c = key and Chat(key)
     selected = c and key or nil
-    replyTo = nil; UpdateReplyChip()
+    Store.PruneEmpty(DB(), selected)
+    replyTo = nil; editing = nil; UpdateReplyChip()
     win.panel:Hide()
     findQ = ""; win.findBox:Hide(); win.findEdit:SetText("")
     win.find.light(false)
@@ -901,7 +1068,7 @@ function UI.Build()
     f:SetClampedToScreen(true)
     f:SetMovable(true); f:EnableMouse(true); f:RegisterForDrag("LeftButton")
     f:SetScript("OnDragStart", f.StartMoving); f:SetScript("OnDragStop", f.StopMovingOrSizing)
-    f.rows, f.bubbles, f.strips = {}, {}, {}
+    f.rows, f.bubbles, f.strips, f.pinAv = {}, {}, {}, {}
     local bg = f:CreateTexture(nil, "BACKGROUND"); bg:SetAllPoints(); Tint(bg, C.panel, 0.97)
     Edges(f, C.edge)
     local bar = f:CreateTexture(nil, "ARTWORK")
@@ -924,7 +1091,7 @@ function UI.Build()
     f.options = Chip(f, "Options", 66, false, function(self)
         local list = {
             { "typing", "Typing sign" }, { "receipts", "Read receipts" }, { "sound", "Sound" }, { "banner", "Pop-ups" },
-            { "effects", "Effects" }, { "colours", "Blue / green" }, { "bnetsync", "Signs to Battle.net friends" }, { "hide", "Hide in chat" },
+            { "effects", "Effects" }, { "colours", "Blue / green" }, { "bnetsync", "Signs to Battle.net friends" }, { "sendsound", "Send sound" }, { "hide", "Hide in chat" },
         }
         local entries = {}
         for _, o in ipairs(list) do
@@ -1005,9 +1172,10 @@ function UI.Build()
     local pane = CreateFrame("Frame", nil, f)
     pane:SetPoint("TOPLEFT", side, "TOPRIGHT", 0, 0); pane:SetPoint("BOTTOMRIGHT", -1, 1)
     f.headName = Fnt(pane:CreateFontString(nil, "OVERLAY"), 15, C.text, "OUTLINE")
-    f.headName:SetPoint("TOPLEFT", 14, -9)
+    f.headAv = MakeAvatar(pane, 32); f.headAv:SetPoint("TOPLEFT", 12, -8)
+    f.headName:SetPoint("TOPLEFT", 52, -9)
     f.headSub = Fnt(pane:CreateFontString(nil, "OVERLAY"), 11, C.muted)
-    f.headSub:SetPoint("TOPLEFT", 14, -29)
+    f.headSub:SetPoint("TOPLEFT", 52, -29)
     f.pin = Chip(pane, "Pin", 56, false, function()
         local c = selected and Chat(selected); if not c then return end
         c.pinned = not c.pinned; RenderHeader(c); RefreshList()
@@ -1057,12 +1225,19 @@ function UI.Build()
     dr:SetPoint("RIGHT"); dr:SetPoint("LEFT", dt, "RIGHT", 8, 0); dr:SetHeight(1); Tint(dr, C.teal, 0.5)
     f.divider:Hide()
     local tb = CreateFrame("Button", nil, f.msgHolder)
-    tb.bg = tb:CreateTexture(nil, "BACKGROUND"); tb.bg:SetAllPoints()
+    tb.bg = RoundBg(tb, 13); tb.bg:SetTail("l")
     tb.text = Fnt(tb:CreateFontString(nil, "OVERLAY"), 13, C.text); tb.text:SetPoint("TOPLEFT", 8, -6)
     tb.quote = Fnt(tb:CreateFontString(nil, "OVERLAY"), 10, C.muted)
     tb.time = Fnt(tb:CreateFontString(nil, "OVERLAY"), 9, C.muted); tb.time:SetPoint("BOTTOMRIGHT", -8, 4)
     tb.r1 = tb:CreateTexture(nil, "OVERLAY"); tb.r2 = tb:CreateTexture(nil, "OVERLAY")
     tb.card = CreateFrame("Button", nil, tb); tb.card.icon = tb.card:CreateTexture(nil, "ARTWORK"); tb.card.name = tb.card:CreateFontString(nil, "OVERLAY"); tb.card.bg = tb.card:CreateTexture(nil, "BACKGROUND")
+    tb:SetScript("OnUpdate", function(self)
+        local step = math.floor((GetTime and GetTime() or 0) * 3) % 3
+        if self.dotStep == step then return end
+        self.dotStep = step
+        local function Dot(i) return (i == step) and "|cffffffff\226\128\162|r" or "|cff6f7a90\226\128\162|r" end
+        self.text:SetText(Dot(0) .. "  " .. Dot(1) .. "  " .. Dot(2))
+    end)
     tb:Hide()
     f.typingBubble = tb
 
@@ -1089,7 +1264,10 @@ function UI.Build()
         chip:Hide()
         f.smart[i] = chip
     end
-    f.replyChip = Chip(pane, "", 150, false, function() replyTo = nil; UpdateReplyChip() end)
+    f.replyChip = Chip(pane, "", 150, false, function()
+        if editing then editing = nil; f.edit:SetText(""); f.edit.hint:Show() end
+        replyTo = nil; UpdateReplyChip()
+    end)
     f.replyChip:SetPoint("BOTTOMLEFT", qx + 4, 50)
     f.replyChip.light(true)
     f.replyChip:Hide()
@@ -1139,7 +1317,7 @@ function UI.Build()
 
     -- a click on a bubble: react with a sticker, or reply to it
     f.bmenu = CreateFrame("Frame", nil, f)
-    f.bmenu:SetSize(5 * 30 + 6 + 54 + 12, 66)
+    f.bmenu:SetSize(5 * 30 + 6 + 54 + 12, 124)
     f.bmenu.reacts = {}
     f.bmenu:SetFrameLevel(f:GetFrameLevel() + 30)
     f.bmenu.bg = f.bmenu:CreateTexture(nil, "BACKGROUND"); f.bmenu.bg:SetAllPoints(); Tint(f.bmenu.bg, { 0.05, 0.065, 0.11 }, 0.99)
@@ -1185,6 +1363,51 @@ function UI.Build()
         if type(m) == "table" and m.loc then addon.GoTo(m.loc) end
     end)
     f.bmenu.go:SetPoint("BOTTOMRIGHT", -6, 5)
+    f.bmenu.remind10 = Chip(f.bmenu, "Remind 10 min", 100, false, function()
+        local c, m = selected and Chat(selected), f.bmenu.target
+        CloseMenus()
+        if c and type(m) == "table" then addon.Remind(c, m, 10) end
+    end)
+    f.bmenu.remind10:SetPoint("BOTTOMLEFT", 6, 33)
+    f.bmenu.remind60 = Chip(f.bmenu, "Remind 1 hour", 100, false, function()
+        local c, m = selected and Chat(selected), f.bmenu.target
+        CloseMenus()
+        if c and type(m) == "table" then addon.Remind(c, m, 60) end
+    end)
+    f.bmenu.remind60:SetPoint("BOTTOMLEFT", 112, 33)
+    f.bmenu.edit = Chip(f.bmenu, "Edit", 56, false, function()
+        local c, m = selected and Chat(selected), f.bmenu.target
+        CloseMenus()
+        if c and type(m) == "table" and Store.CanEdit(m, addon.Now()) then
+            editing = m; replyTo = nil
+            f.edit:SetText(m.text); f.edit.hint:Hide(); f.edit:SetFocus()
+            UpdateReplyChip(); UpdateCounter()
+        end
+    end)
+    f.bmenu.edit:SetPoint("BOTTOMLEFT", 6, 61)
+    f.bmenu.forward = Chip(f.bmenu, "Forward", 70, false, function()
+        local c, m, anchor = selected and Chat(selected), f.bmenu.target, f.bmenu.bubble
+        CloseMenus()
+        if not (c and type(m) == "table" and m.text and anchor) then return end
+        local entries = {}
+        for _, other in ipairs(Store.List(DB(), "all", "", "all")) do
+            if other.key ~= c.key and #entries < 8 then
+                entries[#entries + 1] = { label = Store.Display(other), fn = function()
+                    addon.SendChat(other, m.text)
+                    addon.Print("Forwarded to " .. Store.Display(other) .. ".")
+                end }
+            end
+        end
+        if #entries == 0 then addon.Print("No other chats to forward to yet."); return end
+        ShowMenu(anchor, entries)
+    end)
+    f.bmenu.forward:SetPoint("BOTTOMLEFT", 66, 61)
+    f.bmenu.copy = Chip(f.bmenu, "Copy text", 76, false, function()
+        local m = f.bmenu.target
+        CloseMenus()
+        if type(m) == "table" and m.text and not m.unsent then UI.CopyText(m.text) end
+    end)
+    f.bmenu.copy:SetPoint("BOTTOMLEFT", 142, 61)
     f.bmenu:Hide()
 
     -- stickers, faces and raid icons for the message
@@ -1224,6 +1447,7 @@ function UI.Build()
         CloseMenus()
         local c = selected and Chat(selected)
         if c then addon.TypingOut(c.name, false) end
+        for _, k in ipairs(Store.PruneEmpty(DB(), nil)) do if selected == k then selected = nil end end
     end)
     f:SetScript("OnShow", function() RefreshList() end)
     if UISpecialFrames then table.insert(UISpecialFrames, ADDON .. "_Window") end
@@ -1263,6 +1487,12 @@ function UI.MoreMenu(anchor)
     entries[#entries + 1] = { label = "Shared items", fn = function() UI.ShowPanel("shared") end }
     entries[#entries + 1] = { label = c.group and "Group info" or "Contact card", fn = function() UI.ShowPanel("card") end }
     if c.group then
+        entries[#entries + 1] = { label = "Rename group", fn = function()
+            win.edit:SetText("/rename "); win.edit.hint:Hide(); win.edit:SetFocus(); addon.Print("Type the new name after /rename and press Enter.")
+        end }
+        entries[#entries + 1] = { label = "Add person", fn = function()
+            win.edit:SetText("/add "); win.edit.hint:Hide(); win.edit:SetFocus(); addon.Print("Type their name after /add and press Enter. They need Heyo.")
+        end }
         entries[#entries + 1] = { label = "Leave group", confirm = true, fn = function()
             addon.LeaveGroup(c)
             if selected == c.key then selected = nil end

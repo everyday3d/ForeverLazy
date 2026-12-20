@@ -7,6 +7,18 @@ local ADDON = "Heyo"
 
 ns.WhatsNew = {
     {
+        version = "0.2.0", date = "2026-12-20",
+        changes = {
+            "Fully restart the game after updating: this version adds new pictures (a round Heyo button, avatars, bubble tails).",
+            "It looks more like iMessage: a round picture for every chat (in the list, the header and next to people in groups), pinned chats as big circles above the list, a small tail on the last bubble in a row, big stickers when a message is only stickers, a typing sign that is a bubble with three dots, and a round Heyo button and unread badge.",
+            "Edit a message you sent within 15 minutes: click it and pick Edit. The other Heyo shows it as edited.",
+            "Click a message to forward it to another chat, copy its words, or get a reminder about it in 10 minutes or an hour.",
+            "Groups: rename a group, add a person, and @name highlights a message and gets through a muted group.",
+            "Type :skull: :star: :love: :wink: and more to send raid icons and faces. Spell, achievement and enchant links get a hover card, like items.",
+            "Right-click a chat for Alert when online and Look (a colour of your own). Search now looks through every message. There is a soft send sound (Options: Send sound), and chats you opened but never wrote in are tidied away.",
+        },
+    },
+    {
         version = "0.1.7", date = "2026-12-19",
         changes = {
             "Battle.net friends who have Heyo get your typing sign, read receipts, reactions and unsend again: the hidden Heyo messages go to the character your friend is playing. Turn it off with the Options button or /heyo bnet off.",

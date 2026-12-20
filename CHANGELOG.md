@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.61.0
+
+Fully restart the game after updating (new pictures).
+
+### New
+- **HEYO LOOKS LIKE IMESSAGE!** OHHHHH! Round avatars next to every chat, pinned chats as big circles, tails on the bubbles, big stickers, a typing bubble with three dots, and a round Heyo button with a round unread badge.
+- **EDIT A MESSAGE** you sent within 15 minutes, **FORWARD** it, **COPY** it, or get a **REMINDER** about it.
+- **GROUPS:** rename them, add people, and @name someone (it gets through a muted group).
+- Type `:skull:` `:star:` `:love:` `:wink:` and more for raid icons and faces. Spell, achievement and enchant links get a hover card.
+- Right-click a chat for **ALERT WHEN ONLINE** and **LOOK** (a colour of your own). Search goes through every message. A soft send sound, and chats you never wrote in are tidied away.
+
 ## 0.60.3
 
 ### New
