@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.61.1
+
+### New
+- **SHARE YOUR DUNGEON QUESTS WITH THE GROUP!** The pop-up when you enter a dungeon with a group has a **Share with group** button that hands them every quest you have for it, with the game's own quest sharing. `/lazy dungeons share` does the same.
+- **ONE WHAT'S NEW WINDOW** for all of my addons, Forever Lazy included. It lists every addon you have, each with its logo. `/lazy new` opens it. A shout out to the guild Leave it to Cleaver.
+
+### Changed
+- Heyo: every setting is in a menu now (the new Tools menu), text size is picked from a list, and a setting that is on shows green, off shows red.
+
 ## 0.61.0
 
 Fully restart the game after updating (new pictures).

@@ -261,6 +261,10 @@ end
 
 local RenderMessages, RefreshList
 
+-- menu words: green when something is on, red when it is off
+local function OnOff(label, on) return (on and "|cff55dd77" or "|cffff6b6b") .. label .. "|r" end
+local function Chosen(label, on) return on and ("|cff55dd77" .. label .. "|r") or label end
+
 local function ShowMenu(anchor, entries, fromRight)
     for _, chip in ipairs(win.menu.chips) do chip:Hide() end
     local y = 6
@@ -930,6 +934,29 @@ function UI.CopyText(text)
     cb:Show(); cb.edit:SetText(plain); cb.edit:SetFocus(); cb.edit:HighlightText()
 end
 
+-- a small box to type a line into (Enter keeps it, Esc leaves it): used so settings never need a typed command
+function UI.AskText(label, initial, fn)
+    if not win then return end
+    local ab = win.askBox
+    if not ab then
+        ab = CreateFrame("Frame", nil, win)
+        ab:SetSize(420, 58); ab:SetPoint("CENTER", win, "CENTER", 0, 0); ab:SetFrameLevel(win:GetFrameLevel() + 40)
+        ab.bg = ab:CreateTexture(nil, "BACKGROUND"); ab.bg:SetAllPoints(); Tint(ab.bg, { 0.05, 0.065, 0.11 }, 0.99)
+        Edges(ab, C.gold)
+        ab.label = Fnt(ab:CreateFontString(nil, "OVERLAY"), 10, C.muted); ab.label:SetPoint("TOPLEFT", 8, -6)
+        local e = CreateFrame("EditBox", nil, ab)
+        e:SetPoint("TOPLEFT", 8, -24); e:SetPoint("BOTTOMRIGHT", -8, 6); e:SetAutoFocus(false); e:SetMaxLetters(200)
+        Fnt(e, 13, C.text)
+        e:SetScript("OnEscapePressed", function() ab:Hide() end)
+        e:SetScript("OnEnterPressed", function(self) local t = self:GetText() or ""; ab:Hide(); if ab.fn then ab.fn(t) end end)
+        ab.edit = e; ab:Hide()
+        win.askBox = ab
+    end
+    ab.fn = fn
+    ab.label:SetText(label .. "  (Enter to keep, Esc to leave)")
+    ab:Show(); ab.edit:SetText(initial or ""); ab.edit:SetFocus(); ab.edit:HighlightText()
+end
+
 function UI.BubbleMenu(b)
     local c = selected and Chat(selected)
     if not (c and type(b.m) == "table" and b.m.h) then return end
@@ -1069,6 +1096,7 @@ function UI.Build()
     f:SetMovable(true); f:EnableMouse(true); f:RegisterForDrag("LeftButton")
     f:SetScript("OnDragStart", f.StartMoving); f:SetScript("OnDragStop", f.StopMovingOrSizing)
     f.rows, f.bubbles, f.strips, f.pinAv = {}, {}, {}, {}
+    f.askBox = false
     local bg = f:CreateTexture(nil, "BACKGROUND"); bg:SetAllPoints(); Tint(bg, C.panel, 0.97)
     Edges(f, C.edge)
     local bar = f:CreateTexture(nil, "ARTWORK")
@@ -1080,9 +1108,9 @@ function UI.Build()
     local close = Chip(f, "x", 26, false, function() f:Hide() end)
     close:SetPoint("TOPRIGHT", -6, -4)
     f.quiet = Chip(f, "Quiet", 78, false, function(self)
-        local entries = { { label = (addon.Opt("focus") == nil and "> " or "") .. "Focus: off", fn = function() addon.SetFocus(nil) end } }
+        local entries = { { label = Chosen("Focus: off", addon.Opt("focus") == nil), fn = function() addon.SetFocus(nil) end } }
         for _, name in ipairs(Store.FOCUS_ORDER) do
-            entries[#entries + 1] = { label = (addon.Opt("focus") == name and "> " or "") .. name, fn = function() addon.SetFocus(name); if name == "Do not disturb" then addon.GetDB().opts.dnd = true end end }
+            entries[#entries + 1] = { label = Chosen(name, addon.Opt("focus") == name), fn = function() addon.SetFocus(name); if name == "Do not disturb" then addon.GetDB().opts.dnd = true end end }
         end
         ShowMenu(self, entries, true)
     end)
@@ -1091,27 +1119,52 @@ function UI.Build()
     f.options = Chip(f, "Options", 66, false, function(self)
         local list = {
             { "typing", "Typing sign" }, { "receipts", "Read receipts" }, { "sound", "Sound" }, { "banner", "Pop-ups" },
-            { "effects", "Effects" }, { "colours", "Blue / green" }, { "bnetsync", "Signs to Battle.net friends" }, { "sendsound", "Send sound" }, { "hide", "Hide in chat" },
+            { "effects", "Effects" }, { "colours", "Blue / green" }, { "bnetsync", "Battle.net signs" }, { "sendsound", "Send sound" }, { "hide", "Hide in chat" },
         }
         local entries = {}
         for _, o in ipairs(list) do
-            entries[#entries + 1] = { label = (addon.Opt(o[1]) and "> " or "   ") .. o[2], fn = function()
+            entries[#entries + 1] = { label = OnOff(o[2], addon.Opt(o[1])), fn = function()
                 local d = addon.GetDB(); d.opts[o[1]] = not d.opts[o[1]]
                 UI.OptionsChanged()
                 if selected then UI.Changed(selected, true) end
             end }
         end
-        local SIZES = { 11, 12, 13, 14, 16, 18 }
+        -- one click opens the list of sizes; pick one
         entries[#entries + 1] = { label = "Text size: " .. (tonumber(addon.Opt("textSize")) or 13), fn = function()
-            local cur, nextSize = tonumber(addon.Opt("textSize")) or 13, SIZES[1]
-            for _, s in ipairs(SIZES) do if s > cur then nextSize = s; break end end
-            addon.GetDB().opts.textSize = nextSize
-            UI.OptionsChanged()
-            if selected then UI.Changed(selected, true) end
+            local cur, sizes = tonumber(addon.Opt("textSize")) or 13, {}
+            for _, s in ipairs({ 10, 11, 12, 13, 14, 16, 18, 20 }) do
+                sizes[#sizes + 1] = { label = Chosen(s .. (s == 13 and " (normal)" or ""), s == cur), fn = function()
+                    addon.GetDB().opts.textSize = s
+                    UI.OptionsChanged()
+                    if selected then UI.Changed(selected, true) end
+                end }
+            end
+            ShowMenu(f.options, sizes, true)
         end }
         ShowMenu(self, entries, true)
     end)
     f.options:SetPoint("RIGHT", f.quiet, "LEFT", -6, 0)
+    -- everything that used to be a typed command lives in these two menus
+    f.tools = Chip(f, "Tools", 56, false, function(self)
+        local d = addon.GetDB()
+        local entries = {
+            { label = OnOff("Auto-reply", addon.Opt("autoreply")), fn = function()
+                d.opts.autoreply = not d.opts.autoreply
+                addon.Print(d.opts.autoreply and ("Auto-reply is on: while you are in quiet time, people get \"" .. tostring(d.opts.autoreplyText) .. "\"") or "Auto-reply is off.")
+            end },
+            { label = "Auto-reply words...", fn = function()
+                UI.AskText("What the auto-reply says", d.opts.autoreplyText, function(t)
+                    t = t:gsub("^%s+", ""):gsub("%s+$", "")
+                    if t ~= "" then d.opts.autoreplyText = t:sub(1, 200); d.opts.autoreply = true; addon.Print("Auto-reply is on, and says: " .. d.opts.autoreplyText) end
+                end)
+            end },
+            { label = "Quick switch", fn = function() UI.Palette() end },
+            { label = "What's new", fn = function() UI.WhatsNew(1) end },
+            { label = "Bug report", fn = function() if addon.Command then addon.Command("debug") end end },
+        }
+        ShowMenu(self, entries, true)
+    end)
+    f.tools:SetPoint("RIGHT", f.options, "LEFT", -6, 0)
 
     -- the sidebar
     local side = CreateFrame("Frame", nil, f)
@@ -1757,6 +1810,9 @@ end
 function UI.WhatsNew(index)
     local data = ns.WhatsNew or {}
     if #data == 0 then return end
+    -- one What's new window for all of the addons: Heyo's words are in its list
+    local family = _G.LazyFamilyNews
+    if family and family.Open and family.list and family.list.Heyo and family.Open("Heyo", index) then return end
     if not wn then
         wn = CreateFrame("Frame", ADDON .. "_WhatsNew", UIParent)
         wn:SetSize(480, 340)

@@ -728,7 +728,7 @@ function addon.PlayMessageSound()
 end
 -- Forever Lazy has an extra whisper ping of its own; with Heyo's sound on it leaves whispers to Heyo, so you never hear two
 function _G.HeyoSoundIsOn() if Off() then return false end local ok, d = pcall(addon.GetDB); return ok and d and d.opts and d.opts.sound == true or false end
-local HELP = "/heyo (or /hey) opens your whispers. Also: <name> to start a chat, new (what's new), go (quick switch), focus <raiding|away|sleeping|trading|dnd|off>, group <name> <member>..., join <name>, pop <name> (a chat in its own small window), dnd, typing, receipts, colours, bnet, sendsound, size <10 to 20>, sound, banner, effects, hide (each on|off), autoreply on|off|<text>, forget <name>, debug"
+local HELP = "/heyo (or /hey) opens your whispers, and /heyo <name> starts a chat. Everything else is in the window: Options (settings and text size), Quiet (focus modes), Tools (auto-reply, quick switch, what's new, bug report), Group (new group), and right-click a chat (own window, forget, look)."
 
 local function Flag(word, name, onText, offText)
     local d = addon.GetDB()

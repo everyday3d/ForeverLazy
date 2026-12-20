@@ -473,6 +473,24 @@ function addon.DungeonQuestsHere(instanceName)
     return out
 end
 
+-- hand each of my quests for this dungeon to the group, the game's own quest sharing (one every moment, so none is dropped)
+function addon.DungeonShareQuests(quests)
+    if not (IsInGroup and IsInGroup()) then Print(L("you are not in a group")); return end
+    local name = addon.CurrentDungeon()
+    quests = quests or (name and addon.DungeonQuestsHere(name)) or {}
+    if #quests == 0 then Print(L("none of your quests need anything here to share")); return end
+    local n = 0
+    for i, q in ipairs(quests) do
+        local function Push()
+            if C_QuestLog and C_QuestLog.SetSelectedQuest then pcall(C_QuestLog.SetSelectedQuest, q.id) end
+            if QuestLogPushQuest then pcall(QuestLogPushQuest) end
+        end
+        n = n + 1
+        if i == 1 or not (C_Timer and C_Timer.After) then Push() else C_Timer.After((i - 1) * 1.2, Push) end
+    end
+    Print(string.format(L("shared %d quest%s with your group"), n, n == 1 and "" or "s"))
+end
+
 local function ShowDungeonToast(name, quests)
     local lines = {}
     for _, q in ipairs(quests) do
@@ -484,7 +502,8 @@ local function ShowDungeonToast(name, quests)
     addon.Card({
         key = "dungeon", icon = "Interface\\Icons\\INV_Misc_Key_03", title = "Your quests in " .. name, sub = L("THIS DUNGEON"),
         text = table.concat(lines, "\n"),
-        primary = { L("Close") },
+        primary = (IsInGroup and IsInGroup()) and { L("Share with group"), function() addon.DungeonShareQuests(quests) end } or { L("Close") },
+        quiet = (IsInGroup and IsInGroup()) and { { L("Close") } } or nil,
     })
 end
 -- /lazy dungeons here: what my quests need in the dungeon I am in (any time, group or not)
@@ -689,6 +708,7 @@ function addon:HandleExtraCommand(cmd, rest)
         if sub == "go" then Go(arg)
         elseif sub == "why" then addon.DungeonWhy(arg)
         elseif sub == "here" then addon.DungeonHere()
+        elseif sub == "share" then addon.DungeonShareQuests()
         elseif sub == "purge" then
             if addon.PurgeDungeonStops then addon.PurgeDungeonStops(true) end
         else Summary() end

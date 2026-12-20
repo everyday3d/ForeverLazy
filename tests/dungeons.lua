@@ -71,5 +71,18 @@ test("dungeons are shown with OpenMap's names, and the old names still work", fu
     end
     for _, n in ipairs({ "Deadmines", "Stormwind Stockade", "Sunken Temple" }) do assert(api.DungeonLevels[n], "no levels: " .. n) end
 end)
+test("the popup's Share hands each quest to the group with the game's own quest sharing", function()
+    local pushed, selected = {}, nil
+    IsInGroup = function() return true end
+    C_QuestLog = { SetSelectedQuest = function(id) selected = id end }
+    QuestLogPushQuest = function() pushed[#pushed + 1] = selected end
+    C_Timer = nil
+    addon.DungeonShareQuests({ { id = 11 }, { id = 22 } })
+    assert(#pushed == 2 and pushed[1] == 11 and pushed[2] == 22, #pushed)
+    IsInGroup = function() return false end
+    pushed = {}
+    addon.DungeonShareQuests({ { id = 11 } })
+    assert(#pushed == 0, "shared with nobody")
+end)
 print(string.format("\n%d passed, %d failed", passed, failed))
 os.exit(failed == 0 and 0 or 1)

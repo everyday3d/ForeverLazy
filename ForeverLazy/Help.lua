@@ -280,6 +280,11 @@ end
 -- What is new
 --------------------------------------------------------------------------------
 local NEW = {
+    { "0.61.1", {
+        "NEW: SHARE YOUR DUNGEON QUESTS WITH THE GROUP! The pop-up when you walk into a dungeon with a group has a Share with group button that hands them every quest you have for it. /lazy dungeons share does it too.",
+        "NEW: ONE WHAT'S NEW WINDOW for ALL of my addons, Forever Lazy included. It lists every addon you have with its logo. /lazy new opens it.",
+        "Heyo: every setting is in a menu now (the new Tools menu), text size is picked from a list, and on is green, off is red.",
+    } },
     { "0.61.0", {
         "NEW: HEYO LOOKS LIKE IMESSAGE! OHHHH! Round avatars, pinned chats as big circles, tails on the bubbles, big stickers, a typing bubble with three dots, and a round Heyo button.",
         "NEW: EDIT A MESSAGE you sent, forward it, copy it, or be reminded about it. Rename groups, add people, and @name someone.",
@@ -987,7 +992,26 @@ local function ShowNew(current, newer, who, autoFade)
     newWin:Show()
     if autoFade and not newer then newWin.fadeLeft = 5 end
 end
-function addon.ShowWhatsNew() ShowNew(Version(), addon.newerVersion, addon.newerFrom) end
+-- the one What's new window shared by all of the addons has Forever Lazy in its list too
+local function RegisterNews()
+    local family = _G.LazyFamilyNews
+    if not (family and family.Register) then return false end
+    local data = {}
+    for i, v in ipairs(NEW) do
+        if i > 8 then break end
+        local items = {}
+        for _, item in ipairs(v[2]) do items[#items + 1] = L(item) end
+        data[#data + 1] = { version = tostring(v[1]), changes = items }
+    end
+    family.Register("ForeverLazy", { title = "Forever Lazy", data = data })
+    return true
+end
+addon.RegisterNews = RegisterNews
+function addon.ShowWhatsNew()
+    -- a newer version being out still uses the older window (it says where to get it)
+    if not addon.newerVersion and RegisterNews() and _G.LazyFamilyNews.Open("ForeverLazy", 1) then return end
+    ShowNew(Version(), addon.newerVersion, addon.newerFrom)
+end
 
 --------------------------------------------------------------------------------
 -- When these show by themselves
@@ -998,6 +1022,7 @@ ev:SetScript("OnEvent", function(self)
     self:UnregisterEvent("PLAYER_ENTERING_WORLD")
     if not C_Timer then return end
     C_Timer.After(8, function()
+        RegisterNews()
         local root = addon.GetRoot()
         if not root then return end
         local current = Version()
