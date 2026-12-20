@@ -51,6 +51,12 @@ local function TurnInOn()
     return db and (db.autoTurnIn == true or db.couchAuto == true) and not ByHand()
 end
 
+-- TrueNorth asks this, so the two never both hand in a quest
+function _G.ForeverLazy_HandsInQuests()
+    local db = DB()
+    return db and (db.autoTurnIn == true or db.couchAuto == true) or false
+end
+
 local function Later(fn)
     if C_Timer and C_Timer.After then C_Timer.After(0.15, function() pcall(fn) end) else pcall(fn) end
 end

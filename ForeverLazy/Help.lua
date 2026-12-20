@@ -280,6 +280,11 @@ end
 -- What is new
 --------------------------------------------------------------------------------
 local NEW = {
+    { "0.61.3", {
+        "Fully restart the game after updating (the sound file changed).",
+        "Heyo: a NEW SEND SOUND, a short airy swoosh that ends on a tiny tick.",
+        "TrueNorth (the compass addon) can hand in your finished quests now. If your auto turn-in is on here, TrueNorth stays quiet so the two never fight over a quest.",
+    } },
     { "0.61.2", {
         "Fully restart the game after updating (new sound file).",
         "Heyo: the SEND SOUND WORKS! It was a game sound that is silent on some clients, so Heyo plays its own soft rising swoosh now.",

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.61.3
+
+Fully restart the game after updating (the sound file changed).
+
+### New
+- **Heyo has a NEW SEND SOUND:** a short, airy swoosh that ends on a tiny tick.
+- **TrueNorth teams up with your auto turn-in.** TrueNorth (the compass addon) can hand in finished quests now, and when your auto turn-in is on here it stays quiet so the two never grab the same quest.
+
 ## 0.61.2
 
 Fully restart the game after updating (this version adds a new sound file).

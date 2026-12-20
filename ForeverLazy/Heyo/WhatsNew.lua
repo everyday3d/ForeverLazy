@@ -7,6 +7,12 @@ local ADDON = "Heyo"
 
 ns.WhatsNew = {
     {
+        version = "0.2.3", date = "2026-12-20",
+        changes = {
+            "A new send sound: a short, airy swoosh that rises and ends on a tiny tick, closer to a phone messenger.",
+        },
+    },
+    {
         version = "0.2.2", date = "2026-12-20",
         changes = {
             "The send sound is fixed. It was using a game sound that is silent on some clients; Heyo now plays its own soft rising swoosh when you send.",
