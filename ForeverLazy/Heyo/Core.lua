@@ -104,19 +104,36 @@ function addon.SendMsg(name, payload)
 end
 
 -- Battle.net friends who are online in this game: a plain whisper to their character reaches them
-local bnet
+local bnet, bnetAt
 local byChar = {}   -- character -> the Battle.net chat of the friend who plays it
 
+-- one friend, in the newer shape, from whichever Battle.net API this client has
+local function FriendAt(i)
+    if C_BattleNet and C_BattleNet.GetFriendAccountInfo then return C_BattleNet.GetFriendAccountInfo(i) end
+    if BNGetFriendInfo then
+        local id, name, tag, _, char, gaid, client, online, _, _, _, _, note = BNGetFriendInfo(i)
+        if not id then return nil end
+        local g = { isOnline = online, clientProgram = client, characterName = char }
+        if BNGetGameAccountInfo and gaid then
+            local _, gchar, gclient, realm, _, faction, _, class, _, zone, level = BNGetGameAccountInfo(gaid)
+            g.characterName = gchar or char; g.clientProgram = gclient or client; g.realmName = realm; g.factionName = faction
+            g.className = class; g.areaName = zone; g.characterLevel = tonumber(level)
+        end
+        return { bnetAccountID = id, accountName = name, battleTag = tag, note = note, gameAccountInfo = g }
+    end
+end
+local function CanReadFriends() return BNGetNumFriends and ((C_BattleNet and C_BattleNet.GetFriendAccountInfo) or BNGetFriendInfo) end
 function addon.BNetFriends()
-    if bnet then return bnet end
+    local nowt = GetTime and GetTime() or 0
+    if bnet and (nowt - (bnetAt or 0)) < 15 and (#bnet > 0 or nowt - (bnetAt or 0) < 3) then return bnet end
     local out = {}
     byChar = {}; charOf = {}
     pcall(function()
-        if not (C_BattleNet and C_BattleNet.GetFriendAccountInfo and BNGetNumFriends) then return end
+        if not CanReadFriends() then return end
         local me, myRealm = Me(), GetRealmName and GetRealmName() or ""
         local n = BNGetNumFriends()
         for i = 1, n do
-            local info = C_BattleNet.GetFriendAccountInfo(i)
+            local info = FriendAt(i)
             local g = info and info.gameAccountInfo
             if info and info.accountName and info.accountName ~= "" and g and g.isOnline and not (g.clientProgram == "WoW" and g.characterName and g.characterName ~= "") then
                 -- online but not in WoW (the app, another game): reachable through Battle.net
@@ -139,10 +156,10 @@ function addon.BNetFriends()
     table.sort(out, function(a, b) return Store.Short(a.name):lower() < Store.Short(b.name):lower() end)
     -- Battle.net chats are named after the character the friend is playing (kept when they log off)
     pcall(function()
-        if not (C_BattleNet and C_BattleNet.GetFriendAccountInfo and BNGetNumFriends and addon.GetDB) then return end
+        if not (CanReadFriends() and addon.GetDB) then return end
         local d = addon.GetDB()
         for i = 1, BNGetNumFriends() do
-            local info = C_BattleNet.GetFriendAccountInfo(i)
+            local info = FriendAt(i)
             local g = info and info.gameAccountInfo
             if info and info.accountName and g and g.isOnline and g.clientProgram == "WoW" and g.characterName and g.characterName ~= "" then
                 local bkey = Store.Key("bn:" .. info.accountName)
@@ -158,7 +175,7 @@ function addon.BNetFriends()
             end
         end
     end)
-    bnet = out
+    bnet = out; bnetAt = GetTime and GetTime() or 0
     return out
 end
 -- what is known about the Battle.net friend behind a chat (a Battle.net chat, or the character row of a friend who is in WoW)
@@ -171,7 +188,7 @@ function addon.FriendInfo(name)
         local want, found = Store.Short(name):lower(), nil
         pcall(function()
             for i = 1, (BNGetNumFriends and BNGetNumFriends() or 0) do
-                local info = C_BattleNet.GetFriendAccountInfo(i)
+                local info = FriendAt(i)
                 if info and (info.accountName or ""):lower() == want then
                     local g = info.gameAccountInfo or {}
                     found = { name = name, who = info.accountName, tag = info.battleTag, note = info.note, offline = not g.isOnline }
@@ -307,7 +324,7 @@ function addon.BnIdFor(name)
     local found
     pcall(function()
         for i = 1, (BNGetNumFriends and BNGetNumFriends() or 0) do
-            local info = C_BattleNet.GetFriendAccountInfo(i)
+            local info = FriendAt(i)
             if info and ((info.accountName or ""):lower() == want or ((info.battleTag or ""):gsub("#.*$", ""):lower() == want)) then found = info.bnetAccountID; return end
         end
     end)
@@ -716,7 +733,12 @@ local CHIME = "Interface\\AddOns\\ForeverLazy\\media\\heyo\\message.ogg"
 -- the small sound of sending a message (Options: "Send sound")
 function addon.PlaySendSound()
     if addon.Opt("sendsound") == false then return end
-    if PlaySound and SOUNDKIT then pcall(PlaySound, SOUNDKIT.U_CHAT_SCROLL_BUTTON or SOUNDKIT.IG_CHAT_SCROLL_DOWN) end
+    -- our own little sound first (the game's built-in scroll sound is silent on some clients)
+    if PlaySoundFile then
+        local ok, willPlay = pcall(PlaySoundFile, "Interface\\AddOns\\ForeverLazy\\media\\heyo\\send.ogg", "SFX")
+        if ok and willPlay ~= false then return end
+    end
+    if PlaySound then pcall(PlaySound, (SOUNDKIT and (SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON or SOUNDKIT.U_CHAT_SCROLL_BUTTON)) or 856) end
 end
 
 function addon.PlayMessageSound()
@@ -850,7 +872,7 @@ if SlashCmdList then SlashCmdList["HEYO"] = Command end
 local events = CreateFrame("Frame")
 for _, e in ipairs({ "ADDON_LOADED", "PLAYER_LOGIN", "CHAT_MSG_WHISPER", "CHAT_MSG_WHISPER_INFORM", "CHAT_MSG_BN_WHISPER", "CHAT_MSG_BN_WHISPER_INFORM", "CHAT_MSG_ADDON",
     "CHAT_MSG_SYSTEM", "CHAT_MSG_AFK", "CHAT_MSG_DND", "GUILD_ROSTER_UPDATE", "BN_FRIEND_ACCOUNT_ONLINE",
-    "BN_FRIEND_ACCOUNT_OFFLINE", "BN_FRIEND_INFO_CHANGED" }) do
+    "BN_FRIEND_ACCOUNT_OFFLINE", "BN_FRIEND_INFO_CHANGED", "BN_CONNECTED", "BN_FRIEND_LIST_SIZE_CHANGED", "BN_FRIEND_ACCOUNT_ADDED" }) do
     pcall(events.RegisterEvent, events, e)
 end
 events:SetScript("OnEvent", function(_, event, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13)
@@ -920,7 +942,7 @@ events:SetScript("OnEvent", function(_, event, a1, a2, a3, a4, a5, a6, a7, a8, a
         end
     elseif event == "GUILD_ROSTER_UPDATE" then
         ReadGuild()
-    elseif event == "BN_FRIEND_ACCOUNT_ONLINE" or event == "BN_FRIEND_ACCOUNT_OFFLINE" or event == "BN_FRIEND_INFO_CHANGED" then
+    elseif event == "BN_FRIEND_ACCOUNT_ONLINE" or event == "BN_FRIEND_ACCOUNT_OFFLINE" or event == "BN_FRIEND_INFO_CHANGED" or event == "BN_CONNECTED" or event == "BN_FRIEND_LIST_SIZE_CHANGED" or event == "BN_FRIEND_ACCOUNT_ADDED" then
         addon.BNetChanged()
         if event == "BN_FRIEND_ACCOUNT_ONLINE" then OnBnOnline(a1) end
     elseif event == "CHAT_MSG_WHISPER" then

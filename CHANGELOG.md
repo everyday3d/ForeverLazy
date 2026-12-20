@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.61.2
+
+Fully restart the game after updating (this version adds a new sound file).
+
+### Fixed
+- **Heyo's SEND SOUND WORKS!** It was using a game sound that is silent on some clients. Heyo now plays its own soft rising swoosh when you send.
+- **Heyo shows your Battle.net friends** in the list reliably. It re-reads your friend list as it changes, instead of keeping the empty copy it took at login, and it works with the older friend lookup too.
+
 ## 0.61.1
 
 ### New

@@ -280,6 +280,11 @@ end
 -- What is new
 --------------------------------------------------------------------------------
 local NEW = {
+    { "0.61.2", {
+        "Fully restart the game after updating (new sound file).",
+        "Heyo: the SEND SOUND WORKS! It was a game sound that is silent on some clients, so Heyo plays its own soft rising swoosh now.",
+        "Heyo: your BATTLE.NET FRIENDS show up in the list reliably. It re-reads your friend list as it changes, instead of keeping the empty copy from login.",
+    } },
     { "0.61.1", {
         "NEW: SHARE YOUR DUNGEON QUESTS WITH THE GROUP! The pop-up when you walk into a dungeon with a group has a Share with group button that hands them every quest you have for it. /lazy dungeons share does it too.",
         "NEW: ONE WHAT'S NEW WINDOW for ALL of my addons, Forever Lazy included. It lists every addon you have with its logo. /lazy new opens it.",
