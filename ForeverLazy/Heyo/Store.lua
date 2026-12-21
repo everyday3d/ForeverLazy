@@ -502,12 +502,60 @@ function Store.Locate(c, h, loc, out)
     local m
     for i = #c.msgs, 1, -1 do if c.msgs[i].h == h and c.msgs[i].out == out then m = c.msgs[i]; break end end
     if m then m.loc = loc; return m end
-    c.pendl = c.pendl or {}
-    c.pendl[h] = loc
+    if not out then
+        c.pendl = c.pendl or {}
+        c.pendl[h] = loc
+    end
 end
 function Store.ApplyPending(c, m)
     if c.pendl and c.pendl[m.h] then m.loc = c.pendl[m.h]; c.pendl[m.h] = nil end
+    if c.pendlive and c.pendlive[m.h] then m.live = true; m.liveT = c.pendlive[m.h]; c.pendlive[m.h] = nil end
+    if c.pendfx and c.pendfx[m.h] then m.fx = c.pendfx[m.h]; c.pendfx[m.h] = nil end
 end
+
+-- a live location: the place keeps moving for a while (the sender's Heyo sends a new one every few seconds)
+Store.LIVE_STALE = 45   -- seconds without an update before it counts as over
+function Store.LiveUpdate(c, h, loc, out, now)
+    local m = Store.Locate(c, h, loc, out)
+    if m then
+        m.live = true; m.liveT = now; m.liveEnded = nil
+    else
+        c.pendlive = c.pendlive or {}
+        c.pendlive[h] = now
+    end
+    return m
+end
+function Store.LiveEnd(c, h, out)
+    for i = #c.msgs, 1, -1 do
+        local m = c.msgs[i]
+        if m.h == h and m.out == out then m.live = nil; m.liveEnded = true; return m end
+    end
+end
+function Store.IsLive(m, now)
+    return m ~= nil and m.live == true and ((now or 0) - (m.liveT or 0)) < Store.LIVE_STALE
+end
+
+-- message effects: the sender picks one, the other Heyo plays it on the bubble
+Store.EFFECTS = { "slam", "loud", "gentle", "confetti" }
+Store.EFFECT_NAMES = { slam = "Slam", loud = "Loud", gentle = "Gentle", confetti = "Confetti" }
+local isFx = {}
+for _, s in ipairs(Store.EFFECTS) do isFx[s] = true end
+function Store.IsFx(code) return isFx[code] == true end
+function Store.SetFx(c, h, kind, out)
+    if not isFx[kind] then return nil end
+    for i = #c.msgs, 1, -1 do
+        local m = c.msgs[i]
+        if m.h == h and m.out == out and not m.unsent then m.fx = kind; return m end
+    end
+    if not out then c.pendfx = c.pendfx or {}; c.pendfx[h] = kind end
+end
+-- an effect plays once, and only for a message that is still fresh (not a whole old history the first time you open it)
+function Store.FxDue(m, now)
+    return m ~= nil and m.fx ~= nil and not m.fxSeen and not m.unsent and ((now or 0) - (m.t or 0)) <= 600
+end
+
+-- contact photos: "class" (the class icon, the default), "none" (just the first letter) or one of the stickers
+function Store.IsPhoto(code) return code == "class" or code == "none" or isSticker[code] == true end
 
 -- unsend: mine within two minutes (the other side's Heyo is told), or theirs when their Heyo says so
 -- my own message can be fixed for 15 minutes (the other side sees it say "edited")
@@ -533,7 +581,7 @@ function Store.Unsend(c, h, out)
     for i = #c.msgs, 1, -1 do
         local m = c.msgs[i]
         if m.h == h and m.out == out then
-            m.text = "(message unsent)"; m.unsent = true; m.reacts = nil; m.quote = nil; m.loc = nil; m.pinned = nil
+            m.text = "(message unsent)"; m.unsent = true; m.reacts = nil; m.quote = nil; m.loc = nil; m.pinned = nil; m.live = nil; m.fx = nil
             return m
         end
     end

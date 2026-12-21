@@ -280,6 +280,11 @@ end
 -- What is new
 --------------------------------------------------------------------------------
 local NEW = {
+    { "0.62.0", {
+        "Heyo: MESSAGE EFFECTS! Right-click Send to send as Slam, Loud, Gentle or Confetti.",
+        "Heyo: CONTACT PHOTOS. Every chat shows the class icon, and More > My photo lets you pick yours.",
+        "Heyo: LIVE LOCATION. More > Share live location keeps you moving on their map.",
+    } },
     { "0.61.3", {
         "Fully restart the game after updating (the sound file changed).",
         "Heyo: a NEW SEND SOUND, a short airy swoosh that ends on a tiny tick.",

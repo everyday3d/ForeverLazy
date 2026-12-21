@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.62.0
+
+### New
+- **HEYO MESSAGE EFFECTS!** OHHHH! Right-click Send, or More > Send with effect, and your message goes as **Slam**, **Loud**, **Gentle** or **Confetti**. Their Heyo plays it right on the bubble.
+- **HEYO CONTACT PHOTOS!** Every chat shows the person's class icon. More > My photo lets you pick what others see for you: class icon, your initial, or a sticker.
+- **HEYO LIVE LOCATION!** More > Share live location (15 minutes, 1 hour or 8 hours) keeps you moving on their map. They click the card and their arrow follows you.
+
 ## 0.61.3
 
 Fully restart the game after updating (the sound file changed).

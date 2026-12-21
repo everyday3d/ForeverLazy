@@ -87,6 +87,9 @@ local function Field(parent, w, hint)
 end
 
 local win, button, banner
+-- per-frame notes for message effects (kept here, not on the frames)
+local frameNotes = setmetatable({}, { __mode = "k" })
+local function Note(f) local n = frameNotes[f]; if not n then n = {}; frameNotes[f] = n end; return n end
 local selected, filter, folder, search, findQ = nil, "all", "all", "", ""
 local replyTo, editing
 local MAXW = 290
@@ -119,6 +122,17 @@ local function AvatarColour(name, class, accent)
     for i = 1, #tostring(name or "") do h = (h * 31 + tostring(name):byte(i)) % 997 end
     return AV_COLOURS[h % #AV_COLOURS + 1]
 end
+-- a contact photo: their own pick when they told us (a sticker, or "none"), else the class icon. nil means just the first letter
+local CLASS_ICONS = "Interface\\Glues\\CharacterCreate\\UI-CharacterCreate-Classes"
+function UI.PhotoFor(class, photo)
+    if addon.Opt("photos") == false then return nil end
+    if photo == "none" then return nil end
+    if photo and Store.IsSticker(photo) then return ART .. "stickers\\" .. photo end
+    local t = class and CLASS_ICON_TCOORDS and CLASS_ICON_TCOORDS[class]
+    if type(t) == "table" and #t >= 4 then return CLASS_ICONS, t end
+    return nil
+end
+
 local function MakeAvatar(parent, size)
     local av = CreateFrame("Frame", nil, parent)
     av:SetSize(size, size)
@@ -127,11 +141,25 @@ local function MakeAvatar(parent, size)
     av.bg:SetPoint("TOPLEFT", 2, -2); av.bg:SetPoint("BOTTOMRIGHT", -2, 2)
     av.letter = Fnt(av:CreateFontString(nil, "OVERLAY"), math.floor(size * 0.5), { 1, 1, 1 }, "OUTLINE")
     av.letter:SetPoint("CENTER", 0, 0)
-    function av:Set(name, class, accent, selectedRing)
+    -- the photo: a class icon or a sticker, cut round when the game can (otherwise tucked in so the corners stay inside the circle)
+    av.icon = av:CreateTexture(nil, "ARTWORK")
+    local masked = av.icon.SetMask ~= nil and pcall(av.icon.SetMask, av.icon, ART .. "avatar")
+    local inset = masked and 3 or math.max(3, math.floor(size * 0.16))
+    av.icon:SetPoint("TOPLEFT", inset, -inset); av.icon:SetPoint("BOTTOMRIGHT", -inset, inset)
+    av.icon:Hide()
+    function av:Set(name, class, accent, selectedRing, photo)
         local col = AvatarColour(name, class, accent)
         av.bg:SetVertexColor(col[1], col[2], col[3], 1)
         local first = tostring(name or "?"):gsub("^%W+", ""):sub(1, 1)
-        av.letter:SetText(first ~= "" and first:upper() or "?")
+        local tex, coords = UI.PhotoFor(class, photo)
+        if tex then
+            av.icon:SetTexture(tex)
+            if coords then av.icon:SetTexCoord(coords[1], coords[2], coords[3], coords[4]) else av.icon:SetTexCoord(0, 1, 0, 1) end
+            av.icon:Show(); av.letter:SetText("")
+        else
+            av.icon:Hide()
+            av.letter:SetText(first ~= "" and first:upper() or "?")
+        end
         av.ring:SetVertexColor(0.96, 0.78, 0.38, selectedRing and 1 or 0)
     end
     return av
@@ -265,7 +293,7 @@ local RenderMessages, RefreshList
 local function OnOff(label, on) return (on and "|cff55dd77" or "|cffff6b6b") .. label .. "|r" end
 local function Chosen(label, on) return on and ("|cff55dd77" .. label .. "|r") or label end
 
-local function ShowMenu(anchor, entries, fromRight)
+local function ShowMenu(anchor, entries, fromRight, above)
     for _, chip in ipairs(win.menu.chips) do chip:Hide() end
     local y = 6
     for i, e in ipairs(entries) do
@@ -287,7 +315,8 @@ local function ShowMenu(anchor, entries, fromRight)
     end
     win.menu:SetSize(140, y + 4)
     win.menu:ClearAllPoints()
-    if fromRight then win.menu:SetPoint("TOPRIGHT", anchor, "BOTTOMRIGHT", 0, -2) else win.menu:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 20, -2) end
+    if above then win.menu:SetPoint("BOTTOMRIGHT", anchor, "TOPRIGHT", 0, 2)
+    elseif fromRight then win.menu:SetPoint("TOPRIGHT", anchor, "BOTTOMRIGHT", 0, -2) else win.menu:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 20, -2) end
     win.catcher:Show(); win.menu:Show()
 end
 
@@ -370,7 +399,7 @@ function RefreshList()
         end
         pb.key = c.key
         pb:ClearAllPoints(); pb:SetPoint("TOPLEFT", win.listHolder, "TOPLEFT", 2 + ((k - 1) % PER) * 39, -(4 + math.floor((k - 1) / PER) * 56))
-        pb.av:Set(Store.Display(c), c.class, c.accent, c.key == selected)
+        pb.av:Set(Store.Display(c), c.class, c.accent, c.key == selected, c.photo)
         pb.label:SetText(Store.Display(c))
         pb.dot:SetShown((c.unread or 0) > 0 and not c.muted)
         pb:Show()
@@ -436,7 +465,7 @@ function RefreshList()
         r:SetPoint("TOPLEFT", win.listHolder, "TOPLEFT", 0, -(top + (i - 1) * ROW_H))
         local nc = NameColour(c)
         r.name:SetWidth(c.pseudo and 114 or 62)
-        r.av:Set(Store.Display(c), c.class, c.accent)
+        r.av:Set(Store.Display(c), c.class, c.accent, nil, c.photo)
         r.name:SetText((c.pinned and "* " or "") .. Store.Display(c))
         r.name:SetTextColor(nc[1], nc[2], nc[3])
         r.ago:SetText(Store.Ago(now, c.last))
@@ -601,7 +630,12 @@ local function Bubble(i)
             local full = "|H" .. self.link .. "|h[" .. (self.name:GetText() or "") .. "]|h"
             if InsertIntoHeyo(full) or (ChatEdit_InsertLink and ChatEdit_InsertLink(full)) then return end
         end
-        if self.loc then addon.GoTo(self.loc) end
+        if self.loc then
+            local c = selected and Chat(selected)
+            local m = type(self.m) == "table" and self.m or nil
+            if m and c and not m.out and Store.IsLive(m, addon.Now()) then addon.Follow(c, m)
+            elseif not (m and m.out and Store.IsLive(m, addon.Now())) then addon.GoTo(self.loc) end
+        end
     end)
     b:SetScript("OnEnter", function(self) self:SetScript("OnUpdate", HoverLink) end)
     b:SetScript("OnLeave", function(self)
@@ -685,8 +719,15 @@ local function Fill(b, m, showTime)
     local cardH = 0
     if link or loc then
         cardH = 28
-        b.card.link, b.card.loc = link, loc
-        if loc then b.card.icon:SetTexture("Interface\\Icons\\INV_Misc_Map_01"); b.card.name:SetText("Show me on the map")
+        b.card.link, b.card.loc, b.card.m = link, loc, m
+        if loc then
+            local label = "Show me on the map"
+            if Store.IsLive(m, addon.Now()) then
+                label = m.out and ("Sharing live until " .. Store.Clock(m.liveEnds or 0)) or "Live location - follow"
+            elseif m.liveEnded or m.live then
+                label = m.out and "Live location ended" or "Show me on the map (live ended)"
+            end
+            b.card.icon:SetTexture("Interface\\Icons\\INV_Misc_Map_01"); b.card.name:SetText(label)
         else b.card.icon:SetTexture(CardIcon(link) or ItemIcon(tonumber(link:match("item:(%d+)")) or 0)); b.card.name:SetText(linkName) end
         b.card:SetWidth(w); b.card:ClearAllPoints(); b.card:SetPoint("TOPLEFT", 8, -(6 + qh + th + 4)); b.card:Show()
     else b.card:Hide() end
@@ -722,7 +763,10 @@ end
 
 local function Place(f, y, out, h, indent)
     f:ClearAllPoints()
-    f:SetPoint(out and "TOPRIGHT" or "TOPLEFT", win.msgHolder, out and "TOPRIGHT" or "TOPLEFT", out and -4 or (4 + (indent or 0)), -y)
+    local side, x = out and "TOPRIGHT" or "TOPLEFT", out and -4 or (4 + (indent or 0))
+    Note(f).anchor = { side, x, -y }   -- kept so a message effect can scale the bubble without it drifting
+    local s = Note(f).scale or 1
+    f:SetPoint(side, win.msgHolder, side, x / s, -y / s)
     f:Show()
     return y + h + 6
 end
@@ -743,7 +787,7 @@ local function RenderHeader(c)
     end
     local nc = NameColour(c)
     win.headName:SetText(Store.Display(c)); win.headName:SetTextColor(nc[1], nc[2], nc[3])
-    win.headAv:Set(Store.Display(c), c.class, c.accent); win.headAv:Show()
+    win.headAv:Set(Store.Display(c), c.class, c.accent, nil, c.photo); win.headAv:Show()
     if IsTyping(c.key) then
         win.headSub:SetText("typing..."); win.headSub:SetTextColor(C.teal[1], C.teal[2], C.teal[3])
     elseif c.away then
@@ -822,6 +866,7 @@ function RenderMessages()
             used = used + 1
             local b = Bubble(used)
             if it.tight then y = y - 4 end
+            if Note(b).anim and Note(b).anim.m ~= it.m then UI.FxStop(b) end
             local h = Fill(b, it.m, it.showTime)
             b.bg:SetTail(it.last and (it.m.out and "r" or "l") or nil)
             local grp = c.group and not it.m.out
@@ -829,6 +874,10 @@ function RenderMessages()
                 if it.last then b.av:Set(it.m.from or "?"); b.av:Show() else b.av:Hide() end
             else b.av:Hide() end
             y = Place(b, y, it.m.out, h, grp and 26 or 0)
+            if it.m.fx and Store.FxDue(it.m, addon.Now()) and win:IsShown() then
+                it.m.fxSeen = true
+                if addon.Opt("effects") then UI.PlayFx(b, it.m) end
+            end
         elseif it.kind == "status" then
             strips = strips + 1
             local s = Strip(strips)
@@ -876,11 +925,13 @@ local function Draft()
     if has ~= win.hadDraft then win.hadDraft = has; RefreshList() end
 end
 
-local function SendNow()
+local function SendNow(fx)
     local c = selected and Chat(selected)
     if not c then return end
     local raw = win.edit:GetText() or ""
     if raw == "" then return end
+    if type(fx) ~= "string" or not Store.IsFx(fx) then fx = nil end
+    if fx and c.group then addon.Print("Message effects work in whisper chats."); return end
     local function ClearBox()
         win.edit:SetText(""); win.edit.hint:Show()
         Store.SetDraft(DB(), c.name, ""); win.hadDraft = false; UpdateCounter()
@@ -900,7 +951,8 @@ local function SendNow()
         if not addon.Edit(c, m, text) then addon.Print("Too late to edit that one, or nothing changed.") end
         ClearBox(); return
     end
-    addon.SendChat(c, text, replyTo and replyTo.h or nil)
+    local sentChat, sentMsg = addon.SendChat(c, text, replyTo and replyTo.h or nil)
+    if fx and sentMsg then addon.SendEffect(sentChat or c, sentMsg, fx); UI.Changed(c.key, true) end
     addon.PlaySendSound()
     replyTo = nil; UpdateReplyChip()
     win.edit:SetText("")
@@ -1119,7 +1171,7 @@ function UI.Build()
     f.options = Chip(f, "Options", 66, false, function(self)
         local list = {
             { "typing", "Typing sign" }, { "receipts", "Read receipts" }, { "sound", "Sound" }, { "banner", "Pop-ups" },
-            { "effects", "Effects" }, { "colours", "Blue / green" }, { "bnetsync", "Battle.net signs" }, { "sendsound", "Send sound" }, { "hide", "Hide in chat" },
+            { "effects", "Effects" }, { "photos", "Contact photos" }, { "colours", "Blue / green" }, { "bnetsync", "Battle.net signs" }, { "sendsound", "Send sound" }, { "hide", "Hide in chat" },
         }
         local entries = {}
         for _, o in ipairs(list) do
@@ -1348,7 +1400,10 @@ function UI.Build()
         if f.picker:IsShown() then f.picker:Hide(); f.catcher:Hide() else f.catcher:Show(); f.picker:Show() end
     end)
     face:SetPoint("BOTTOMRIGHT", -70, 15); face:SetHeight(26)
-    local send = Chip(pane, "Send", 54, true, SendNow)
+    local send = Chip(pane, "Send", 54, true, function(self, btn)
+        if btn == "RightButton" then UI.EffectMenu(self) else SendNow() end   -- right-click Send: send with an effect
+    end)
+    if send.RegisterForClicks then send:RegisterForClicks("LeftButtonUp", "RightButtonUp") end
     send:SetPoint("BOTTOMRIGHT", -10, 15)
     send:SetHeight(26)
 
@@ -1527,7 +1582,32 @@ function UI.MoreMenu(anchor)
             UpdateCounter(); RefreshList()
         end
     end
-    if not c.group then entries[#entries + 1] = { label = "Share my location", fn = function() addon.ShareLocation(c) end } end
+    if not c.group then
+        entries[#entries + 1] = { label = "Share my location", fn = function() addon.ShareLocation(c) end }
+        if addon.LiveActive(c) then
+            entries[#entries + 1] = { label = "|cffff6b6bStop live location|r", fn = function() addon.LiveStop(c) end }
+        else
+            entries[#entries + 1] = { label = "Share live location", fn = function()
+                local list = {}
+                for _, o in ipairs({ { "for 15 minutes", 15 }, { "for 1 hour", 60 }, { "for 8 hours", 480 } }) do
+                    list[#list + 1] = { label = o[1], fn = function() addon.LiveStart(c, o[2]) end }
+                end
+                ShowMenu(anchor, list, true)
+            end }
+        end
+        entries[#entries + 1] = { label = "Send with effect", fn = function() UI.EffectMenu(anchor, true) end }
+    end
+    entries[#entries + 1] = { label = "My photo", fn = function()
+        local cur = addon.Opt("photo") or "class"
+        local list = {
+            { label = Chosen("Class icon", cur == "class"), fn = function() addon.SetMyPhoto("class"); UI.Changed(nil, false) end },
+            { label = Chosen("Just my initial", cur == "none"), fn = function() addon.SetMyPhoto("none"); UI.Changed(nil, false) end },
+        }
+        for _, code in ipairs(Store.STICKERS) do
+            list[#list + 1] = { label = Chosen("Sticker: " .. code, cur == code), fn = function() addon.SetMyPhoto(code); UI.Changed(nil, false) end }
+        end
+        ShowMenu(anchor, list, true)
+    end }
     entries[#entries + 1] = { label = "Send in 10 minutes", fn = Later(10) }
     entries[#entries + 1] = { label = "Send in 1 hour", fn = Later(60) }
     entries[#entries + 1] = { label = "Send in 8 hours", fn = Later(480) }
@@ -1554,6 +1634,19 @@ function UI.MoreMenu(anchor)
         end }
     end
     ShowMenu(anchor, entries, true)
+end
+
+-- the effects list: right-click Send, or More > Send with effect. Pick one and the message in the box goes with it
+function UI.EffectMenu(anchor, fromMore)
+    local c = selected and Chat(selected)
+    if not (c and win) then return end
+    if c.group then addon.Print("Message effects work in whisper chats."); return end
+    if (win.edit:GetText() or "") == "" then addon.Print("Type your message first, then pick an effect."); return end
+    local list = {}
+    for _, k in ipairs(Store.EFFECTS) do
+        list[#list + 1] = { label = Store.EFFECT_NAMES[k], fn = function() SendNow(k) end }
+    end
+    ShowMenu(anchor, list, true, not fromMore)
 end
 
 -- a sheet over the messages
@@ -1775,6 +1868,136 @@ local function Burst(frame, kind)
     end
     fx.t = 0
     fx:Show()
+end
+
+--------------------------------------------------------------------------------
+-- Message effects the sender picked (Send with effect): slam, loud and gentle play on the bubble, confetti over the window
+--------------------------------------------------------------------------------
+local fxActive, fxDriver = {}, nil
+
+local function FxScale(b, s)
+    Note(b).scale = s
+    b:SetScale(s)
+    local a = Note(b).anchor
+    if a and win then
+        b:ClearAllPoints()
+        b:SetPoint(a[1], win.msgHolder, a[1], a[2] / s, a[3] / s)   -- the top corner stays where it was
+    end
+end
+
+function UI.FxStop(b)
+    local st = Note(b)
+    if st.anim then
+        for i = #fxActive, 1, -1 do if fxActive[i] == st.anim then table.remove(fxActive, i) end end
+        st.anim = nil
+    end
+    st.scale = nil
+    b:SetAlpha(1)
+    if st.flash then st.flash:SetAlpha(0) end
+    b:SetScale(1)
+    local a = st.anchor
+    if a and win then b:ClearAllPoints(); b:SetPoint(a[1], win.msgHolder, a[1], a[2], a[3]) end
+end
+
+-- the numbers for each effect at time t: scale, alpha and a flash of colour over the bubble
+local FX_LENGTH = { slam = 0.55, loud = 1.2, gentle = 1.4, confetti = 0.6 }
+local function FxPose(kind, t)
+    if kind == "slam" then
+        if t < 0.16 then local k = t / 0.16; return 2.0 - k, math.min(1, t / 0.06), 0 end
+        local k = (t - 0.16) / 0.39
+        return 1 + 0.07 * math.sin(k * 25) * (1 - k), 1, 0.4 * (1 - k)
+    elseif kind == "loud" then
+        local k = t / 1.2
+        local p = math.abs(math.sin(k * math.pi * 2.5))
+        return 1 + 0.28 * p * (1 - k), 1, 0.3 * p * (1 - k)
+    elseif kind == "gentle" then
+        local k = math.min(1, t / 1.2); k = k * k * (3 - 2 * k)
+        return 0.78 + 0.22 * k, 0.2 + 0.8 * k, 0
+    end
+    local k = math.min(1, t / 0.3)
+    return 0.85 + 0.15 * k, 1, 0
+end
+
+local FX_FLASH = { slam = { 1, 1, 1 }, loud = { 0.96, 0.78, 0.38 }, gentle = { 1, 1, 1 }, confetti = { 1, 1, 1 } }
+
+local function FxDrive(_, dt)
+    for i = #fxActive, 1, -1 do
+        local a = fxActive[i]
+        local b = a.b
+        a.t = a.t + (dt or 0)
+        if a.t >= (FX_LENGTH[a.kind] or 1) or b.m ~= a.m or not b:IsShown() then
+            table.remove(fxActive, i)
+            Note(b).anim = nil
+            UI.FxStop(b)
+        else
+            local s, alpha, flash = FxPose(a.kind, a.t)
+            FxScale(b, s)
+            b:SetAlpha(alpha)
+            if Note(b).flash then Note(b).flash:SetAlpha(flash) end
+        end
+    end
+    if #fxActive == 0 and fxDriver then fxDriver:Hide() end
+end
+
+function UI.FxTick(dt) FxDrive(nil, dt) end   -- the tests step the animations by hand
+
+-- coloured paper falling over the window
+local CONFETTI = { { 1, 0.4, 0.4 }, { 1, 0.8, 0.3 }, { 0.4, 0.9, 0.5 }, { 0.4, 0.7, 1 }, { 0.8, 0.5, 1 }, { 1, 0.6, 0.8 } }
+local function Confetti(frame)
+    local cf = Note(frame).confetti
+    if not cf then
+        cf = CreateFrame("Frame", nil, frame)
+        cf:SetAllPoints()
+        cf:SetFrameLevel(frame:GetFrameLevel() + 40)
+        cf.p = {}
+        for i = 1, 40 do cf.p[i] = cf:CreateTexture(nil, "OVERLAY") end
+        cf:SetScript("OnUpdate", function(self, dt)
+            self.t = (self.t or 0) + (dt or 0)
+            local life = 2.2
+            if self.t >= life then self:Hide(); return end
+            local k = self.t / life
+            local h = self:GetHeight() or 300
+            for _, tex in ipairs(self.p) do
+                tex:ClearAllPoints()
+                tex:SetPoint("TOPLEFT", self, "TOPLEFT", tex.x0 + math.sin(self.t * tex.sway + tex.ph) * 16, -(tex.y0 + k * k * h * tex.fall))
+                tex:SetAlpha(k < 0.75 and 1 or (1 - k) / 0.25)
+            end
+        end)
+        Note(frame).confetti = cf
+    end
+    local w = frame:GetWidth() or 300
+    for i, tex in ipairs(cf.p) do
+        local col = CONFETTI[(i % #CONFETTI) + 1]
+        tex:SetColorTexture(col[1], col[2], col[3], 1)
+        tex:SetSize(5 + math.random(0, 4), 8 + math.random(0, 5))
+        tex.x0, tex.y0 = math.random(8, math.max(9, math.floor(w) - 14)), math.random(0, 60)
+        tex.fall = 0.8 + math.random() * 0.6
+        tex.sway, tex.ph = 2 + math.random() * 3, math.random() * 6
+    end
+    cf.t = 0
+    cf:Show()
+end
+
+function UI.PlayFx(b, m)
+    if not (b and m and m.fx and FX_LENGTH[m.fx]) then return end
+    local st = Note(b)
+    if not st.flash then
+        st.flash = b:CreateTexture(nil, "OVERLAY")
+        st.flash:SetAllPoints()
+    end
+    local col = FX_FLASH[m.fx]
+    st.flash:SetColorTexture(col[1], col[2], col[3], 1)
+    st.flash:SetAlpha(0)
+    UI.FxStop(b)
+    local a = { b = b, m = m, kind = m.fx, t = 0 }
+    st.anim = a
+    fxActive[#fxActive + 1] = a
+    if not fxDriver then
+        fxDriver = CreateFrame("Frame")
+        fxDriver:SetScript("OnUpdate", FxDrive)
+    end
+    fxDriver:Show()
+    if m.fx == "confetti" and win then pcall(Confetti, win) end
 end
 
 function UI.Effect(text, key)

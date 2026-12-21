@@ -30,6 +30,7 @@ function addon.Print(msg) Say("|cfff5c761Heyo:|r " .. tostring(msg)) end
 local db
 local DEFAULTS = {
     typing = true, receipts = true, colours = true, bnetsync = true, sendsound = true, textSize = 13, hide = true, sound = true, banner = true, effects = true,
+    photos = true, photo = "class",
     dnd = false, dndCombat = true, dndInstance = false,
     autoreply = false, autoreplyText = "I'm busy right now. I'll answer you in a bit.",
 }
@@ -227,6 +228,18 @@ function addon.Hello(name)
     if c and c.group then return end
     hello[key] = true
     addon.SendMsg(name, "P|" .. p)
+    local photo = addon.Opt("photo")
+    if photo and photo ~= "class" and Store.IsPhoto(photo) then addon.SendMsg(name, "AV|" .. photo) end
+end
+
+-- my contact photo, shown next to my name in other people's Heyo: the class icon (default), just my initial, or a sticker
+function addon.SetMyPhoto(code)
+    if not Store.IsPhoto(code) then return end
+    local d = addon.GetDB()
+    d.opts.photo = code
+    for _, c in pairs(d.chats) do
+        if not c.group and c.platform then addon.SendMsg(c.name, "AV|" .. code) end   -- everyone I know has Heyo
+    end
 end
 
 function addon.TypingOut(name, hasText)
@@ -334,9 +347,10 @@ end
 local function OnBnWhisper(text, sender, id)
     local d = addon.GetDB()
     local name, info = BnName(id, sender)
-    local c = Store.Add(d, name, text, false, Now(), nil)
+    local c, m = Store.Add(d, name, text, false, Now(), nil)
     if not c then return end
     c.bn = true
+    Store.ApplyPending(c, m)
     bnet = nil; addon.BNetFriends()   -- re-read the friend list so the chat shows the character they are on now
     Notify(c, name, false)
 end
@@ -544,13 +558,18 @@ function addon.ShareLocation(c)
 end
 
 -- an arrow to a shared place: TomTom if the player has it, else the game's own map pin
-function addon.GoTo(loc)
+-- quiet = no chat line; track = this is a live place that keeps moving (the old arrow is taken away first)
+local trackedUid
+function addon.GoTo(loc, quiet, track)
     if type(loc) ~= "table" or type(loc.map) ~= "number" then return end
     local x, y = loc.x / 1000, loc.y / 1000
     local name = loc.zone or "Heyo"
+    local function Say(line) if not quiet then addon.Print(line) end end
     if _G.TomTom and TomTom.AddWaypoint then
-        pcall(TomTom.AddWaypoint, TomTom, loc.map, x, y, { title = name, persistent = false, minimap = true, world = true })
-        addon.Print("Waypoint set: " .. name .. " (TomTom)")
+        if track and trackedUid and TomTom.RemoveWaypoint then pcall(TomTom.RemoveWaypoint, TomTom, trackedUid); trackedUid = nil end
+        local ok, uid = pcall(TomTom.AddWaypoint, TomTom, loc.map, x, y, { title = name, persistent = false, minimap = true, world = true })
+        if track and ok then trackedUid = uid end
+        Say("Waypoint set: " .. name .. " (TomTom)")
         return
     end
     if C_Map and C_Map.SetUserWaypoint and UiMapPoint and UiMapPoint.CreateFromCoordinates then
@@ -558,9 +577,93 @@ function addon.GoTo(loc)
             C_Map.SetUserWaypoint(UiMapPoint.CreateFromCoordinates(loc.map, x, y))
             if C_SuperTrack and C_SuperTrack.SetSuperTrackedUserWaypoint then C_SuperTrack.SetSuperTrackedUserWaypoint(true) end
         end)
-        if ok then addon.Print("Map pin set: " .. name); return end
+        if ok then Say("Map pin set: " .. name); return end
     end
-    addon.Print(string.format("%s: open your map, around %.1f, %.1f", name, x * 100, y * 100))
+    Say(string.format("%s: open your map, around %.1f, %.1f", name, x * 100, y * 100))
+end
+
+--------------------------------------------------------------------------------
+-- Live location: my place keeps moving on their map for 15 minutes, an hour or 8 hours
+--------------------------------------------------------------------------------
+local live = {}      -- chat key -> { h = the message, ends, last = the place I last sent, sentAt, name }
+local follow         -- { key, h }: the live place whose arrow I am following
+function addon.LiveActive(c) return c ~= nil and live[c.key] ~= nil end
+function addon.LiveEnds(c) return c and live[c.key] and live[c.key].ends or nil end
+
+local function LiveMsg(kind, h, p)
+    return string.format("%s|%s|%d|%d|%d|%s", kind, h, p.map, p.x, p.y, (tostring(p.zone or ""):gsub("|", "")))
+end
+
+function addon.LiveStart(c, minutes)
+    if not c or c.group then addon.Print("A live location can be shared in a whisper chat."); return end
+    if live[c.key] then addon.LiveStop(c, true) end
+    local p = addon.MyPlace()
+    if not p then addon.Print("I can't tell where you are right now (try again outside a loading screen)."); return end
+    local now = Now()
+    local span = minutes >= 60 and (minutes / 60 .. (minutes == 60 and " hour" or " hours")) or (minutes .. " minutes")
+    local text = string.format("I'm sharing my live location with you for %s (%s, %.1f, %.1f)", span, p.zone, p.x / 10, p.y / 10)
+    local _, m = addon.Send(c.name, text)
+    if not m then return end
+    m.loc = p; m.live = true; m.liveT = now; m.liveEnds = now + minutes * 60
+    live[c.key] = { h = m.h, ends = now + minutes * 60, last = p, sentAt = now, name = c.name }
+    addon.SendMsg(c.name, LiveMsg("L", m.h, p))    -- Heyos from before live locations show it as a plain place
+    addon.SendMsg(c.name, LiveMsg("LV", m.h, p))
+    if addon.UI then addon.UI.Changed(c.key, true) end
+end
+
+function addon.LiveStop(c, quiet)
+    local s = c and live[c.key]
+    if not s then return end
+    live[c.key] = nil
+    addon.SendMsg(s.name, "LE|" .. s.h)
+    Store.LiveEnd(c, s.h, true)
+    if not quiet then addon.Print("Stopped sharing your live location with " .. Store.Display(c) .. ".") end
+    if addon.UI then addon.UI.Changed(c.key, addon.UI.IsViewing(c.key)) end
+end
+
+-- every few seconds: send the new place if I moved (and now and then even if I did not, so they know I am still sharing)
+function addon.LiveTick()
+    local now = Now()
+    for key, s in pairs(live) do
+        local c = Store.Chat(addon.GetDB(), s.name)
+        if not c then
+            live[key] = nil
+        elseif now >= s.ends then
+            addon.LiveStop(c, true)
+            addon.Print("Your live location with " .. Store.Display(c) .. " ended.")
+        else
+            local p = addon.MyPlace()
+            if p then
+                local moved = p.map ~= s.last.map or math.abs(p.x - s.last.x) + math.abs(p.y - s.last.y) >= 3
+                if moved or now - s.sentAt >= 30 then
+                    s.last, s.sentAt = p, now
+                    addon.SendMsg(s.name, LiveMsg("LV", s.h, p))
+                    Store.LiveUpdate(c, s.h, p, true, now)
+                end
+            end
+        end
+    end
+end
+
+-- click a live place: the arrow follows it as it moves
+function addon.Follow(c, m)
+    if not (c and m and m.loc) then return end
+    follow = { key = c.key, h = m.h }
+    addon.GoTo(m.loc, false, true)
+end
+
+--------------------------------------------------------------------------------
+-- Message effects (the other Heyo plays them on the bubble)
+--------------------------------------------------------------------------------
+local fxHinted
+function addon.SendEffect(c, m, kind)
+    if not (c and m and not c.group and Store.IsFx(kind)) then return end
+    Store.SetFx(c, m.h, kind, true)
+    addon.SendMsg(c.name, "FX|" .. m.h .. "|" .. kind)
+    if not c.platform and not fxHinted then
+        fxHinted = true
+        addon.Print("Effects are only seen by people who have Heyo too.")
+    end
 end
 
 --------------------------------------------------------------------------------
@@ -597,7 +700,7 @@ end
 
 local function StartLater()
     addon.CheckLater()
-    if C_Timer and C_Timer.NewTicker then C_Timer.NewTicker(10, addon.CheckLater) end
+    if C_Timer and C_Timer.NewTicker then C_Timer.NewTicker(10, addon.CheckLater); C_Timer.NewTicker(5, addon.LiveTick) end
 end
 
 --------------------------------------------------------------------------------
@@ -705,6 +808,29 @@ local function OnAddon(prefix, msg, _, sender)
         if addon.UI then addon.UI.Changed(key, addon.UI.IsViewing(key)) end
         return
     end
+    local av = msg:match("^AV|(%w+)$")
+    if av then
+        if Store.IsPhoto(av) then c.photo = av; if addon.UI then addon.UI.Changed(nil, false) end end
+        return
+    end
+    local lvh, lvmap, lvx, lvy, lvzone = msg:match("^LV|(%x+)|(%d+)|(%d+)|(%d+)|?(.*)$")
+    if lvh then
+        local loc = { map = tonumber(lvmap), x = tonumber(lvx), y = tonumber(lvy), zone = lvzone ~= "" and lvzone or nil }
+        local m = Store.LiveUpdate(c, lvh, loc, false, Now())
+        if follow and follow.key == c.key and follow.h == lvh then addon.GoTo(loc, true, true) end
+        if m and not m.liveShown then m.liveShown = true; if addon.UI then addon.UI.Changed(key, addon.UI.IsViewing(key)) end end
+        return
+    end
+    local leh = msg:match("^LE|(%x+)$")
+    if leh then
+        Store.LiveEnd(c, leh, false)
+        if follow and follow.key == c.key and follow.h == leh then
+            follow = nil
+            addon.Print(Store.Display(c) .. " stopped sharing their location.")
+        end
+        if addon.UI then addon.UI.Changed(key, addon.UI.IsViewing(key)) end
+        return
+    end
     local lh, map, x, y, zone = msg:match("^L|(%x+)|(%d+)|(%d+)|(%d+)|?(.*)$")
     if lh then
         Store.Locate(c, lh, { map = tonumber(map), x = tonumber(x), y = tonumber(y), zone = zone ~= "" and zone or nil }, false)
@@ -718,6 +844,8 @@ local function OnAddon(prefix, msg, _, sender)
             Store.Quote(c, a, b, false)
         elseif kind == "U" then
             Store.Unsend(c, a, false)
+        elseif kind == "FX" and Store.IsFx(b) then
+            Store.SetFx(c, a, b, false)
         else
             return
         end
