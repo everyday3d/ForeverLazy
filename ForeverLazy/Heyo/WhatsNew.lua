@@ -7,6 +7,12 @@ local ADDON = "Heyo"
 
 ns.WhatsNew = {
     {
+        version = "0.3.2", date = "2026-12-22",
+        changes = {
+            "Invite button at the top of a chat: brings that person into your group. In a Heyo group chat it invites everyone in it.",
+        },
+    },
+    {
         version = "0.3.1", date = "2026-12-22",
         changes = {
             "Friends on another kind of server (PvP, say): typing notices, read receipts, effects and photos now reach a Battle.net friend there. You both need this version.",

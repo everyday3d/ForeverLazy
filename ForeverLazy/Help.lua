@@ -280,6 +280,9 @@ end
 -- What is new
 --------------------------------------------------------------------------------
 local NEW = {
+    { "0.65.1", {
+        "HEYO: an Invite button at the top of a chat brings them into your group. OHHHH!",
+    } },
     { "0.65.0", {
         "LEVEL-UP CARD: lists the dungeons you cleared that level, with an icon on every line. Stays about eight seconds; mouse on it to hold it.",
         "GUILD MAP: switches itself off and tells you if it keeps hitting an error.",

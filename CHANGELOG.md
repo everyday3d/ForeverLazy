@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.65.1
+
+### New
+- Heyo: Invite button at the top of a chat: brings that person into your group. In a Heyo group chat it invites everyone in it.
+
 ## 0.65.0
 
 ### New

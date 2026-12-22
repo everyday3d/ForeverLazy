@@ -258,6 +258,30 @@ function addon.Canon(name)
 end
 function addon.BNetChanged() bnet = nil; if addon.UI then addon.UI.Changed(nil, false) end end
 
+-- the Invite button: the person behind the chat (or everyone in a Heyo group) into your game group
+function addon.InviteChat(c)
+    if not c then return false end
+    local invite = (C_PartyInfo and C_PartyInfo.InviteUnit) or InviteUnit
+    if c.group then
+        local me, n = Store.Key(Me()), 0
+        for _, who in ipairs(c.group.members) do
+            if Store.Key(who) ~= me and invite then invite(who); n = n + 1 end
+        end
+        return n > 0
+    end
+    if Store.IsBN(c.name) then
+        addon.BNetFriends()
+        local ga = gaOf[c.key]
+        if ga and BNInviteFriend then BNInviteFriend(ga); return true end
+        if charOf[c.key] and invite then invite(charOf[c.key]); return true end
+        addon.Print(Store.Display(c) .. " is not in the game right now.")
+        return false
+    end
+    if not invite then return false end
+    invite(c.name)
+    return true
+end
+
 -- which computer each of us plays on: Windows shows blue, Mac and Linux green (told to each other once per session)
 function addon.MyPlatform()
     if IsWindowsClient and IsWindowsClient() then return "W" end

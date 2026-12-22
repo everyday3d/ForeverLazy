@@ -792,7 +792,7 @@ end
 local function RenderHeader(c)
     if not c then
         win.headAv:Hide()
-        win.headName:SetText(""); win.headSub:SetText(""); win.pin:Hide(); win.mute:Hide(); win.find:Hide(); win.more:Hide()
+        win.headName:SetText(""); win.headSub:SetText(""); win.pin:Hide(); win.mute:Hide(); win.find:Hide(); win.more:Hide(); win.invite:Hide()
         return
     end
     local nc = NameColour(c)
@@ -809,7 +809,7 @@ local function RenderHeader(c)
     else
         win.headSub:SetText(#c.msgs .. (#c.msgs == 1 and " message" or " messages")); win.headSub:SetTextColor(C.muted[1], C.muted[2], C.muted[3])
     end
-    win.pin:Show(); win.mute:Show(); win.find:Show(); win.more:Show()
+    win.pin:Show(); win.mute:Show(); win.find:Show(); win.more:Show(); win.invite:Show()
     win.pin.setText(c.pinned and "Pinned" or "Pin"); win.pin.light(c.pinned)
     win.mute.setText(c.muted and "Muted" or "Mute"); win.mute.light(c.muted)
 end
@@ -1290,17 +1290,19 @@ function UI.Build()
     f.headName:SetPoint("TOPLEFT", 52, -9)
     f.headSub = Fnt(pane:CreateFontString(nil, "OVERLAY"), 11, C.muted)
     f.headSub:SetPoint("TOPLEFT", 52, -29)
-    f.pin = Chip(pane, "Pin", 56, false, function()
+    f.headName:SetWidth(118); f.headName:SetJustifyH("LEFT")
+    if f.headName.SetWordWrap then f.headName:SetWordWrap(false) end
+    f.pin = Chip(pane, "Pin", 48, false, function()
         local c = selected and Chat(selected); if not c then return end
         c.pinned = not c.pinned; RenderHeader(c); RefreshList()
     end)
     f.pin:SetPoint("TOPRIGHT", -10, -9)
-    f.mute = Chip(pane, "Mute", 56, false, function()
+    f.mute = Chip(pane, "Mute", 52, false, function()
         local c = selected and Chat(selected); if not c then return end
         c.muted = not c.muted; RenderHeader(c); RefreshList(); UpdateButton()
     end)
     f.mute:SetPoint("RIGHT", f.pin, "LEFT", -6, 0)
-    f.find = Chip(pane, "Find", 50, false, function()
+    f.find = Chip(pane, "Find", 44, false, function()
         local on = not f.findBox:IsShown()
         f.findBox:SetShown(on); f.find.light(on)
         f.scroll:ClearAllPoints()
@@ -1310,6 +1312,11 @@ function UI.Build()
     f.find:SetPoint("RIGHT", f.mute, "LEFT", -6, 0)
     f.more = Chip(pane, "More", 46, false, function(self) UI.MoreMenu(self) end)
     f.more:SetPoint("RIGHT", f.find, "LEFT", -6, 0)
+    f.invite = Chip(pane, "Invite", 50, true, function()
+        local c = selected and Chat(selected)
+        if c then addon.InviteChat(c) end
+    end)
+    f.invite:SetPoint("RIGHT", f.more, "LEFT", -6, 0)
     local hline = pane:CreateTexture(nil, "BORDER")
     hline:SetPoint("TOPLEFT", 0, -50); hline:SetPoint("TOPRIGHT", 0, -50); hline:SetHeight(1); Tint(hline, C.edge, 1)
 
