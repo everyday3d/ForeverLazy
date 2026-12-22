@@ -47,7 +47,7 @@ now = 3820; level = 6                         -- the game may already say 6 as t
 db.pedo.lastLevel = 1234
 fire("QUEST_TURNED_IN", 2)
 fire("PLAYER_LEVEL_UP", 6)
-assert(not made.ForeverLazy_LevelCard, "off until ticked")
+assert(made.ForeverLazy_LevelCard and made.ForeverLazy_LevelCard.shown, "on unless unticked")
 
 local card = root.levelCards["Tank-Realm"].last
 assert(card.level == 6 and card.quests == 2 and card.deaths == 1 and card.earned == 12500 and card.whole)

@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.64.0
+
+### New
+- Guild members on the map: see them as class-coloured dots with a green ring on the world map and minimap. Tick "Show guild members on the map" in the options; it works both ways, guild only.
+- It works with OpenMap too: guild members sharing with OpenMap show on your map, and see you.
+- Restart the game after updating.
+
+### Changed
+- The level-up card now shows by itself when you level. Untick it under Options > Extras > Alerts if you would rather not.
+
 ## 0.63.1
 
 ### Fixed

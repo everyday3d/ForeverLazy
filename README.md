@@ -5,7 +5,7 @@
 <p align="center">
   <img alt="Game" src="https://img.shields.io/badge/WoW-Forever-4db8ff?style=for-the-badge">
   <img alt="Interface" src="https://img.shields.io/badge/interface-16001-ffd94d?style=for-the-badge">
-  <img alt="Version" src="https://img.shields.io/badge/version-0.63.1-6bd16b?style=for-the-badge">
+  <img alt="Version" src="https://img.shields.io/badge/version-0.64.0-6bd16b?style=for-the-badge">
   <img alt="License" src="https://img.shields.io/badge/license-GPL--3.0-ff9ad5?style=for-the-badge">
 </p>
 
@@ -29,6 +29,12 @@ It knows your quests, your bags, your professions and the MAP, and its COMPASS p
 Type `/lazy debug` in chat. It prints your version and any errors from this addon since you logged in. Do the thing that goes wrong, then type it. Screenshot the lines and send them with your report.
 
 ---
+
+## What's new in 0.64.0
+
+- **Guild members on the map:** class-coloured dots with a green ring on the world map and minimap. Tick it in the options; it works both ways, guild only.
+- **OpenMap too:** guild members sharing with OpenMap show on your map, and see you.
+- **Level-up card:** now shows by itself when you level.
 
 ## What's new in 0.63.1
 

@@ -1,8 +1,8 @@
 -- The level-up card: when I ding, a card says how that level went (time, quests handed in, distance walked, money, deaths),
--- with a button that puts it in the chat box for me to send. Off until ticked (Options > Extras > Alerts).
+-- with a button that puts it in the chat box for me to send. On unless unticked (Options > Extras > Alerts).
 --   /lazy levelcard           the last card again, or how this level is going so far
 --   /lazy levelcard on|off    show it by itself when I level up, or not
--- The counting is a handful of events and runs either way, so a card ticked part way through a level has its numbers.
+-- The counting is a handful of events and runs either way, so a card ticked again part way through a level has its numbers.
 local ADDON, ns = ...
 if ns.addon and ns.addon.boxerExtras then return end   -- BoxerUI has this one
 local L = ns.L
@@ -172,6 +172,7 @@ function addon.ShowLevelCard(card)
         line[1]:SetText(rows[i] and rows[i][1] or "")
         line[2]:SetText(rows[i] and rows[i][2] or "")
     end
+    if addon.DressLevelCard then addon.DressLevelCard(frame, card, rows) end      -- BoxerUI puts its dog on it
     frame.age = 0
     frame:SetAlpha(0)
     frame:Show()
@@ -201,7 +202,7 @@ local function Ding(newLevel)
         -- the pedometer moves this level's walk aside as I ding: read it once that is done
         local p = DB().pedo
         if p and DB().pedometer ~= false then card.yards = p.lastLevel end
-        if DB().levelCard == true then addon.ShowLevelCard(card) end
+        if DB().levelCard ~= false then addon.ShowLevelCard(card) end
     end
     if C_Timer and C_Timer.After then C_Timer.After(1, Finish) else Finish() end
 end
@@ -225,7 +226,7 @@ function addon:HandleExtraCommand(cmd, rest)
     if (cmd or ""):lower() == "levelcard" then
         local a = ((rest or ""):lower():gsub("^%s+", ""):gsub("%s+$", ""))
         if a == "on" then DB().levelCard = true; Print(L("level-up card: on"))
-        elseif a == "off" then DB().levelCard = nil; Print(L("level-up card: off"))
+        elseif a == "off" then DB().levelCard = false; Print(L("level-up card: off"))
         else
             local r = Record()
             local card = r and r.last and r.last.level == (UnitLevel("player") or 0) and r.last or nil

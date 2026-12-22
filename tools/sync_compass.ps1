@@ -8,7 +8,7 @@ $root = Split-Path $PSScriptRoot -Parent
 $from = Join-Path $root 'ForeverLazy'
 $to = Join-Path $root 'TrueNorth'
 $shared = @(
-    'UpdateCheck.lua', 'Thanks.lua', 'CompassExtras.lua', 'CompassBar.lua', 'Data.lua', 'Carrot.lua',
+    'UpdateCheck.lua', 'Thanks.lua', 'CompassExtras.lua', 'CompassBar.lua', 'GuildMap.lua', 'Data.lua', 'Carrot.lua',
     'data\Quests.lua', 'data\Npcs.lua', 'data\Objects.lua', 'data\Items.lua', 'data\Zones.lua',
     'media\tombstone.tga', 'media\skins',
     'libs\LibStub', 'libs\CallbackHandler-1.0', 'libs\HereBeDragons'

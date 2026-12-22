@@ -280,6 +280,11 @@ end
 -- What is new
 --------------------------------------------------------------------------------
 local NEW = {
+    { "0.64.0", {
+        "GUILD MEMBERS ON THE MAP: class-coloured dots with a green ring on the world map and minimap. Tick it in the options; it works both ways, guild only.",
+        "OPENMAP too: guild members sharing with OpenMap show on your map, and see you.",
+        "LEVEL-UP CARD: now shows by itself when you level. Restart the game after updating.",
+    } },
     { "0.63.1", {
         "FIXED: Errors about blocked action and stance bars in combat with the new action bars, and about casting from the spellbook.",
         "FIXED: The damage meter no longer shows a stray 00 before names.",
@@ -485,7 +490,7 @@ local NEW = {
         "COMPASS: a skin for your class (Options > Compass > My class), and the place you are heading for now glows and grows as you close in. Restart the game after updating.",
     } },
     { "0.45.0", {
-        "LEVEL-UP CARD (off until you turn it on, Options > Extras > Alerts): time, quests, distance, money and deaths for the level, with a button to share it. /lazy levelcard shows it. Restart the game after updating.",
+        "LEVEL-UP CARD (on unless you untick it, Options > Extras > Alerts): time, quests, distance, money and deaths for the level, with a button to share it. /lazy levelcard shows it. Restart the game after updating.",
     } },
     { "0.44.0", {
         "PILLBOX UF: see when a res is already on the way, and an energy tick spark for rogues and cats. Both off until you tick them in /pillbox. A /reload is enough.",

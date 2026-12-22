@@ -1100,7 +1100,7 @@ local function BuildControls(parent)
     Check(content, L("Sound when I arrive at the quest spot"), 16,
         function() return DB().arrivalSound end, function(v) DB().arrivalSound = v end)
     Check(content, L("Level-up card: how the level went, when I ding"), 16,
-        function() return DB().levelCard == true end, function(v) DB().levelCard = v and true or nil end)
+        function() return DB().levelCard ~= false end, function(v) DB().levelCard = v and true or false end)
     Button(content, L("Show the card now"), 16, 150, function() addon:HandleExtraCommand("levelcard", "") end, true)
 
     ------------------------------------------------------------- Visibility
@@ -1488,6 +1488,8 @@ local function BuildControls(parent)
         function() return DB().compassDirections == true end, function(v) DB().compassDirections = v and true or nil end)
     Check(content, L("... show the distance under each marker"), 40,
         function() return DB().compassDistance == true end, function(v) DB().compassDistance = v and true or nil end)
+    Check(content, L("Show guild members on the map (guild members who have this on see me too)"), 16,
+        function() return DB().guildMap == true end, function(v) DB().guildMap = v and true or false end)
     Check(content, L("... icons instead of blocks for quest targets"), 40,
         function() return DB().compassIcons == true end, function(v) DB().compassIcons = v and true or nil end)
     Check(content, L("... show the next stop in words under the compass"), 40,
