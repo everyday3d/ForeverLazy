@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.65.0
+
+### New
+- The level-up card lists the dungeons you cleared that level, and every line has its own icon.
+
+### Changed
+- The level-up card stays about eight seconds, then fades away. Keep your mouse on it to hold it.
+- If the guild map keeps hitting an error, it now switches itself off and tells you.
+
 ## 0.64.0
 
 ### New

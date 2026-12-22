@@ -2,7 +2,7 @@
 -- class-coloured dots on the world map and the minimap. Off to start with, and it goes both ways: turning it on also shows me to
 -- them. Positions go to the guild only, and are forgotten after a minute and a half of silence. Nothing inside dungeons (the game
 -- gives no position there). Guild members sharing their place with OpenMap show too, and see me
--- while this is on (in OpenMap's own message, to the guild only). Shared: the original lives in ForeverLazy\, tools\sync_compass.ps1 copies it into TrueNorth\.
+-- while this is on (in OpenMap's own message, to the guild only). If it starts to error it unticks itself. Shared: the original lives in ForeverLazy\, tools\sync_compass.ps1 copies it into TrueNorth\.
 local ADDON, ns = ...
 local addon = ns.addon
 
@@ -128,11 +128,17 @@ function G.Draw()
     local ownMap = loaded and loaded("OpenMap")
     for who, m in pairs(members) do
         local ok, x, y, inst = pcall(hbd.GetWorldCoordinatesFromZone, hbd, m.x, m.y, m.map)
-        if ok and x then
+        if not ok then
+            G.Fail(x)
+            if not Mine() then return end
+        elseif x then
             if not (m.om and ownMap) then
-                pcall(pins.AddWorldMapIconWorld, pins, worldRef, Pin(worldPins, who, 10), inst, x, y, _G.HBD_PINS_WORLDMAP_SHOW_CONTINENT or 2)
+                local done, err = pcall(pins.AddWorldMapIconWorld, pins, worldRef, Pin(worldPins, who, 10), inst, x, y, _G.HBD_PINS_WORLDMAP_SHOW_CONTINENT or 2)
+                if not done then G.Fail(err) end
             end
-            pcall(pins.AddMinimapIconWorld, pins, miniRef, Pin(miniPins, who, 8), inst, x, y, true, false)
+            local done, err = pcall(pins.AddMinimapIconWorld, pins, miniRef, Pin(miniPins, who, 8), inst, x, y, true, false)
+            if not done then G.Fail(err) end
+            if not Mine() then return end
         end
     end
 end
@@ -192,6 +198,35 @@ function G.Refresh()
     end
     G.Draw()
 end
+
+-- if it starts to error, it switches itself off: better no dots than a screen of errors
+local MAX_ERRORS, errors = 3, 0
+function G.Fail(err)
+    G.lastError = tostring(err)
+    errors = errors + 1
+    if errors < MAX_ERRORS then return end
+    errors = 0
+    local db = addon.GetDB()
+    if db then db.guildMap = false end
+    sharing, lastSent = false, nil
+    pcall(Stop)
+    if _G.ForeverGuildMapOwner == ADDON then _G.ForeverGuildMapOwner = nil end
+    for who in pairs(members) do members[who] = nil end
+    pcall(function()
+        local pins = Lib("HereBeDragons-Pins-2.0")
+        pins:RemoveAllWorldMapIcons(worldRef)
+        pins:RemoveAllMinimapIcons(miniRef)
+    end)
+    if addon.Print then pcall(addon.Print, "guild members on the map kept erroring, so it is switched off. Tick it again to retry.") end
+    if addon.RefreshOptions then pcall(addon.RefreshOptions) end
+end
+local function Guard(fn)
+    return function(...)
+        local ok, err = pcall(fn, ...)
+        if not ok then G.Fail(err) end
+    end
+end
+for _, name in ipairs({ "Tell", "Draw", "Heard", "HeardOpenMap", "Refresh" }) do G[name] = Guard(G[name]) end
 
 if CreateFrame then
     if C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix then pcall(C_ChatInfo.RegisterAddonMessagePrefix, PREFIX)

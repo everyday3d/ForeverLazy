@@ -1,4 +1,4 @@
--- The level-up card: when I ding, a card says how that level went (time, quests handed in, distance walked, money, deaths),
+-- The level-up card: when I ding, a card says how that level went (time, quests handed in, distance walked, money, deaths, dungeons),
 -- with a button that puts it in the chat box for me to send. On unless unticked (Options > Extras > Alerts).
 --   /lazy levelcard           the last card again, or how this level is going so far
 --   /lazy levelcard on|off    show it by itself when I level up, or not
@@ -75,15 +75,66 @@ local function Money(copper)
     return string.format("%dc", c)
 end
 
--- the rows of a card: { label, value }
-function addon.LevelCardRows(card)
-    local rows = { { L("Time played"), Duration(card.played or 0) },
-                   { L("Quests handed in"), tostring(card.quests or 0) } }
-    if card.yards and card.yards >= 1 and addon.PedometerFormat then
-        rows[#rows + 1] = { L("Distance walked"), addon.PedometerFormat(card.yards) }
+-- the game says when a boss falls, not when a dungeon is done: a dungeon counts as cleared when its last boss does. The
+-- newer dungeons, whose last boss is not listed here, show how many bosses fell instead
+local LAST = {}
+for _, name in ipairs({
+    "Taragaman the Hungerer", "Bazzalan", "Edwin VanCleef", "Mutanus the Devourer", "Archmage Arugal", "Aku'mai", "Bazil Thredd",
+    "Mekgineer Thermaplugg", "Charlga Razorflank", "Bloodmage Thalnos", "Arcanist Doan", "Herod", "High Inquisitor Whitemane",
+    "Amnennar the Coldbringer", "Archaedas", "Chief Ukorz Sandscalp", "Princess Theradras", "Shade of Eranikus",
+    "Emperor Dagran Thaurissan", "Overlord Wyrmthalak", "General Drakkisath", "Alzzin the Wildshaper", "Prince Tortheldrin",
+    "King Gordok", "Balnazzar", "Baron Rivendare", "Lord Aurius Rivendare", "Darkmaster Gandling",
+}) do LAST[name] = true end
+local AGAIN = 600          -- seconds: two "last bosses" in one run are one clear
+local SHOWN = 3            -- dungeons listed on the card
+
+local function Cleared(card)
+    local n = 0
+    for _, d in ipairs(card.dungeons or {}) do n = n + (d.cleared or 0) end
+    return n
+end
+
+local function Boss(name, success)
+    if success ~= 1 or (issecretvalue and issecretvalue(name)) or type(name) ~= "string" then return end
+    local _, kind = (IsInInstance or function() end)()
+    if kind ~= "party" then return end
+    local where = GetInstanceInfo and GetInstanceInfo()
+    if type(where) ~= "string" or where == "" or (issecretvalue and issecretvalue(where)) then return end
+    local r = Count()
+    if not r then return end
+    r.dungeons = r.dungeons or {}
+    local d
+    for _, have in ipairs(r.dungeons) do if have.name == where then d = have end end
+    if not d then d = { name = where, bosses = 0, cleared = 0 }; r.dungeons[#r.dungeons + 1] = d end
+    d.bosses = d.bosses + 1
+    if LAST[name] and not (d.at and GetTime() - d.at < AGAIN and GetTime() >= d.at) then
+        d.cleared, d.at = d.cleared + 1, GetTime()
     end
-    if (card.earned or 0) > 0 then rows[#rows + 1] = { L("Money made"), Money(card.earned) } end
-    rows[#rows + 1] = { L("Deaths"), tostring(card.deaths or 0) }
+end
+
+local ICONS = "Interface\\Icons\\"
+local ICON = { time = "INV_Misc_PocketWatch_01", quests = "INV_Misc_Note_01", walk = "INV_Boots_05", money = "INV_Misc_Coin_01",
+               deaths = "INV_Misc_Bone_HumanSkull_01", dungeon = "INV_Misc_Key_03", more = "INV_Misc_Map_01" }
+
+-- the rows of a card: { label, value, picture }
+function addon.LevelCardRows(card)
+    local rows = { { L("Time played"), Duration(card.played or 0), ICONS .. ICON.time },
+                   { L("Quests handed in"), tostring(card.quests or 0), ICONS .. ICON.quests } }
+    if card.yards and card.yards >= 1 and addon.PedometerFormat then
+        rows[#rows + 1] = { L("Distance walked"), addon.PedometerFormat(card.yards), ICONS .. ICON.walk }
+    end
+    if (card.earned or 0) > 0 then rows[#rows + 1] = { L("Money made"), Money(card.earned), ICONS .. ICON.money } end
+    rows[#rows + 1] = { L("Deaths"), tostring(card.deaths or 0), ICONS .. ICON.deaths }
+    local dungeons = card.dungeons or {}
+    for i = 1, math.min(#dungeons, SHOWN) do
+        local d = dungeons[i]
+        local how
+        if (d.cleared or 0) > 1 then how = L("cleared") .. " x" .. d.cleared
+        elseif d.cleared == 1 then how = L("cleared")
+        else how = d.bosses .. " " .. (d.bosses == 1 and L("boss") or L("bosses")) end
+        rows[#rows + 1] = { d.name, how, ICONS .. ICON.dungeon }
+    end
+    if #dungeons > SHOWN then rows[#rows + 1] = { L("More dungeons"), tostring(#dungeons - SHOWN), ICONS .. ICON.more } end
     return rows
 end
 
@@ -92,6 +143,8 @@ function addon.LevelCardLine(card)
     local parts = { Duration(card.played or 0), (card.quests or 0) .. " " .. (card.quests == 1 and L("quest") or L("quests")) }
     if card.yards and card.yards >= 1 and addon.PedometerFormat then parts[#parts + 1] = addon.PedometerFormat(card.yards) .. " " .. L("walked") end
     parts[#parts + 1] = (card.deaths or 0) .. " " .. (card.deaths == 1 and L("death") or L("deaths"))
+    local done = Cleared(card)
+    if done > 0 then parts[#parts + 1] = done .. " " .. (done == 1 and L("dungeon cleared") or L("dungeons cleared")) end
     local head = card.done and (L("Ding! Level") .. " " .. card.level) or (L("Level") .. " " .. card.level .. " " .. L("so far"))
     return head .. ": " .. table.concat(parts, ", ")
 end
@@ -99,7 +152,7 @@ end
 --------------------------------------------------------------------------------
 -- The card on screen
 --------------------------------------------------------------------------------
-local STAY, FADE = 20, 2
+local STAY, FADE = 8, 2
 local frame
 
 local function Make()
@@ -117,6 +170,7 @@ local function Make()
     f:SetScript("OnDragStart", function(self) self:StartMoving() end)
     f:SetScript("OnDragStop", function(self)
         self:StopMovingOrSizing()
+        if self.stay then return end          -- a milestone card: the everyday spot stays put
         local point, _, _, x, y = self:GetPoint()
         DB().pos = DB().pos or {}
         DB().pos.levelcard = { point = point, x = x, y = y }
@@ -126,12 +180,16 @@ local function Make()
     f.under = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     f.under:SetPoint("TOP", 0, -42)
     f.rows = {}
-    for i = 1, 5 do
+    for i = 1, 9 do
         local a = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-        a:SetPoint("TOPLEFT", 24, -42 - i * 18)
+        a:SetPoint("TOPLEFT", 40, -42 - i * 18)
         local b = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
         b:SetPoint("TOPRIGHT", -24, -42 - i * 18)
-        f.rows[i] = { a, b }
+        local icon = f:CreateTexture(nil, "OVERLAY")
+        icon:SetSize(14, 14)
+        icon:SetPoint("RIGHT", a, "LEFT", -5, 0)
+        icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        f.rows[i] = { a, b, icon }
     end
     local close = LookClose(CreateFrame("Button", nil, f, "UIPanelCloseButton"))
     close:SetPoint("TOPRIGHT", -2, -2)
@@ -148,10 +206,11 @@ local function Make()
     f.share = share
     -- fades in, stays a while (longer while the mouse is on it), fades away
     f:SetScript("OnUpdate", function(self, dt)
-        if self.IsMouseOver and self:IsMouseOver() then self.age = math.min(self.age, STAY - 5) end
+        if self.IsMouseOver and self:IsMouseOver() then self.age = math.min(self.age, (self.stay or STAY) - 2) end
         self.age = self.age + dt
-        if self.age >= STAY + FADE then self:Hide(); return end
-        self:SetAlpha(self.age < 0.5 and self.age * 2 or (self.age > STAY and (STAY + FADE - self.age) / FADE or 1))
+        local stay = self.stay or STAY
+        if self.age >= stay + FADE then self:Hide(); return end
+        self:SetAlpha(self.age < 0.5 and self.age * 2 or (self.age > stay and (stay + FADE - self.age) / FADE or 1))
     end)
     local pos = DB() and DB().pos and DB().pos.levelcard or { point = "TOP", x = 0, y = -150 }
     f:SetPoint(pos.point, UIParent, pos.point, pos.x, pos.y)
@@ -171,7 +230,9 @@ function addon.ShowLevelCard(card)
     for i, line in ipairs(frame.rows) do
         line[1]:SetText(rows[i] and rows[i][1] or "")
         line[2]:SetText(rows[i] and rows[i][2] or "")
+        if rows[i] then line[3]:SetTexture(rows[i][3]); line[3]:Show() else line[3]:Hide() end
     end
+    frame:SetHeight(190 + math.max(0, #rows - 5) * 18)          -- dungeons make it taller
     if addon.DressLevelCard then addon.DressLevelCard(frame, card, rows) end      -- BoxerUI puts its dog on it
     frame.age = 0
     frame:SetAlpha(0)
@@ -183,7 +244,7 @@ local function SoFar()
     local r = Count()
     if not r then return nil end
     local p = DB().pedo
-    return { level = r.level, played = r.played, quests = r.quests, deaths = r.deaths, earned = r.earned,
+    return { level = r.level, played = r.played, quests = r.quests, deaths = r.deaths, earned = r.earned, dungeons = r.dungeons,
              yards = p and DB().pedometer ~= false and p.level or nil, whole = r.whole }
 end
 
@@ -195,7 +256,7 @@ local function Ding(newLevel)
     if not r then return end
     Count()
     local card = { done = true, level = tonumber(newLevel) or (r.level + 1), played = r.played, quests = r.quests,
-                   deaths = r.deaths, earned = r.earned, whole = r.whole }
+                   deaths = r.deaths, earned = r.earned, whole = r.whole, dungeons = r.dungeons }
     local fresh = { level = card.level, played = 0, quests = 0, deaths = 0, earned = 0, money = r.money, whole = true, last = card }
     addon.GetRoot().levelCards[Key()] = fresh
     local function Finish()
@@ -208,11 +269,12 @@ local function Ding(newLevel)
 end
 
 local ev = CreateFrame("Frame")
-for _, e in ipairs({ "PLAYER_LOGIN", "PLAYER_LOGOUT", "PLAYER_LEVEL_UP", "QUEST_TURNED_IN", "PLAYER_DEAD", "PLAYER_MONEY" }) do
+for _, e in ipairs({ "PLAYER_LOGIN", "PLAYER_LOGOUT", "PLAYER_LEVEL_UP", "QUEST_TURNED_IN", "PLAYER_DEAD", "PLAYER_MONEY", "ENCOUNTER_END" }) do
     pcall(ev.RegisterEvent, ev, e)
 end
-ev:SetScript("OnEvent", function(_, event, arg1)
+ev:SetScript("OnEvent", function(_, event, arg1, arg2, _, _, arg5)
     if not DB() then return end
+    if event == "ENCOUNTER_END" then Boss(arg2, arg5); return end
     if event == "PLAYER_LOGIN" then Start(); return end
     if event == "PLAYER_LEVEL_UP" then Ding(arg1); return end
     local r = Count()
@@ -231,6 +293,11 @@ function addon:HandleExtraCommand(cmd, rest)
             local r = Record()
             local card = r and r.last and r.last.level == (UnitLevel("player") or 0) and r.last or nil
             if a == "now" or not card then card = SoFar() end
+            local preview = tonumber(a)
+            if preview and preview >= 2 and preview <= 60 then
+                card = SoFar()
+                if card then card.done, card.level = true, preview end
+            end
             if card then addon.ShowLevelCard(card) end
         end
         if addon.RefreshOptions then addon.RefreshOptions() end

@@ -89,5 +89,18 @@ test("only one of the addons does it", function()
     assert(#sent == n)
 end)
 
+test("it switches itself off when it keeps erroring", function()
+    _G.ForeverGuildMapOwner = nil
+    db.guildMap = true
+    G.Refresh()
+    local real = hbd.GetWorldCoordinatesFromZone
+    hbd.GetWorldCoordinatesFromZone = function() error("boom") end
+    G.Heard("P:1429:0.1000:0.2000:MAGE", "Pal-Realm", 100); assert(db.guildMap == true)
+    G.Draw(); G.Draw()
+    assert(db.guildMap == false and next(G.Members()) == nil and G.lastError:find("boom"))
+    assert(sent[#sent][2] == "L0" and _G.ForeverGuildMapOwner == nil)
+    hbd.GetWorldCoordinatesFromZone = real
+end)
+
 print(passed .. " passed, " .. failed .. " failed")
 os.exit(failed == 0 and 0 or 1)

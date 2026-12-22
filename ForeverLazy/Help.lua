@@ -280,6 +280,10 @@ end
 -- What is new
 --------------------------------------------------------------------------------
 local NEW = {
+    { "0.65.0", {
+        "LEVEL-UP CARD: lists the dungeons you cleared that level, with an icon on every line. Stays about eight seconds; mouse on it to hold it.",
+        "GUILD MAP: switches itself off and tells you if it keeps hitting an error.",
+    } },
     { "0.64.0", {
         "GUILD MEMBERS ON THE MAP: class-coloured dots with a green ring on the world map and minimap. Tick it in the options; it works both ways, guild only.",
         "OPENMAP too: guild members sharing with OpenMap show on your map, and see you.",

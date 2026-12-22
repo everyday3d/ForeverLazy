@@ -74,4 +74,23 @@ fire("PLAYER_LOGIN")
 assert(root.levelCards["Tank-Realm"].level == 9 and not root.levelCards["Tank-Realm"].whole)
 addon:HandleExtraCommand("levelcard", "")
 assert(f.title.text == "Level 9" and f.under.text == "So far (counted for part of it)", f.under.text)
+-- dungeons: the last boss clears it, others only count; nothing outside a dungeon
+level, xp = 9, 50
+local where, kind = "The Deadmines", "party"
+IsInInstance = function() return true, kind end
+GetInstanceInfo = function() return where end
+fire("ENCOUNTER_END", 1, "Rhahk'Zor", 1, 5, 1)
+fire("ENCOUNTER_END", 2, "Edwin VanCleef", 1, 5, 0)          -- a wipe counts nothing
+addon:HandleExtraCommand("levelcard", "now")
+local function row(name) for i, line in ipairs(f.rows) do if line[1].text == name then return line[2].text end end end
+assert(row("The Deadmines") == "1 boss", row("The Deadmines"))
+fire("ENCOUNTER_END", 2, "Edwin VanCleef", 1, 5, 1)
+where = "Ragefire Chasm"
+fire("ENCOUNTER_END", 3, "Taragaman the Hungerer", 1, 5, 1)
+fire("ENCOUNTER_END", 4, "Bazzalan", 1, 5, 1)                -- the same run: still one clear
+where, kind = "Molten Core", "raid"
+fire("ENCOUNTER_END", 5, "Lucifron", 1, 40, 1)
+addon:HandleExtraCommand("levelcard", "now")
+assert(row("The Deadmines") == "cleared" and row("Ragefire Chasm") == "cleared" and not row("Molten Core"))
+assert(addon.LevelCardLine(f.card):find("2 dungeons cleared", 1, true), addon.LevelCardLine(f.card))
 print("levelcard: all passed")
