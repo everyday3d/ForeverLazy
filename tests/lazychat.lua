@@ -282,5 +282,43 @@ test("a tab for each person under Whispers: only their lines, unread counts, rep
     assert(not who(1).shown and log(1).shown and not log(4).shown)
 end)
 
+test("Gabby has no Whispers tab: whispers still show in General, nothing breaks", function()
+    db = { chat = true, chatKept = { ["Tank Hanks-Forever"] = { { "old whisper", 1, 1, 1, "whisper" } } } }
+    hooks, events = {}, nil
+    for k in pairs(made) do made[k] = nil end
+    local cb = { GetDB = function() return db end, Print = function() end, chatNoWhispers = true }
+    assert(loadfile("ForeverLazy/LazyChat.lua"))("Gabby", { addon = cb, L = function(s) return s end })
+    APP = cb
+    login()
+    assert(made.ForeverLazyChatTab1 and made.ForeverLazyChatTab4 and not made.ForeverLazyChatTab5, "four tabs: General, Guild, Party, Loot")
+    assert(made.ForeverLazyChatTab4.label.text == "Loot", made.ForeverLazyChatTab4.label.text)
+    assert(log(1).lines[1] == "old whisper", "an old kept whisper still comes back, in General")
+    arrives(link("Bob-Forever") .. " whispers: hi", 7)
+    arrives("loot!", 20)
+    assert(log(1).lines[#log(1).lines - 1]:find("whispers: hi"), "the whisper is in General")
+    assert(#log(4).lines == 1, "only the loot is in the Loot tab")
+    local before = sounds
+    heard("CHAT_MSG_WHISPER", "psst", "Bob")           -- no tab to flash, no error, but the whisper sound still plays
+    assert(sounds == before + 1, "the default whisper sound")
+    cb.WhisperElsewhere = function() return "Heyo" end
+    before = sounds
+    heard("CHAT_MSG_WHISPER", "psst", "Bob")
+    assert(sounds == before, "Heyo is running: no sound from Gabby")
+    heard("CHAT_MSG_GUILD", "hey Tank, you on?", "Bob")
+    assert(sounds == before + 1, "my name still sounds")
+    cb.ChatPick("whisper"); cb.ChatPick("loot"); cb.ChatPick("all")
+    assert(not made.ForeverLazyChatWho1, "no row of people")
+end)
+
+test("the standalone Gabby's quiet mode: the shared file does nothing when Forever Lazy is in charge", function()
+    local frames, quiet = 0, { GetDB = function() return {} end, Print = function() end, chatQuiet = true }
+    local real = CreateFrame
+    CreateFrame = function(...) frames = frames + 1; return real(...) end
+    local hooked = #hooks
+    assert(loadfile("ForeverLazy/LazyChat.lua"))("Gabby", { addon = quiet, L = function(s) return s end })
+    CreateFrame = real
+    assert(frames == 0 and #hooks == hooked and quiet.ChatEnable == nil, "nothing made, nothing hooked")
+end)
+
 print(passed .. " passed, " .. failed .. " failed")
 if failed > 0 then os.exit(1) end

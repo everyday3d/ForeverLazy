@@ -1,5 +1,5 @@
 -- the shared debug command: every copy is the same file, it answers "debug", and it leaves other words alone
-local dirs = { "LazyRider", "Bagtastic", "LazyShaman", "PillboxUF", "Tipple", "BragBook", "Pallyative", "TrueNorth", "Cubbyhole", "Deepster", "Skillbench", "Heyo" }
+local dirs = { "LazyRider", "Bagtastic", "LazyShaman", "PillboxUF", "Tipple", "BragBook", "Pallyative", "TrueNorth", "Cubbyhole", "Deepster", "Skillbench", "Heyo", "Gabby" }
 local function Read(path) local f = assert(io.open(path, "rb")); local s = f:read("*a"); f:close(); return s end
 local master = Read("ForeverLazy/Debug.lua"):gsub("\r", "")
 for _, d in ipairs(dirs) do assert(Read(d .. "/Debug.lua"):gsub("\r", "") == master, d .. "/Debug.lua differs") end

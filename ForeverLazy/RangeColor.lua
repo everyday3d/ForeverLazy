@@ -4,6 +4,7 @@
 -- Adapted from tullaRange by Tuller (MIT licence, see media/CREDITS.txt for the notice). If tullaRange is installed it does
 -- the job and this one stays out of the way, so the two never fight over the colours.
 local ADDON, ns = ...
+if ns.addon and ns.addon.boxerExtras then return end   -- BoxerUI has this one
 local L = ns.L
 local addon = ns.addon
 local Print = addon.Print

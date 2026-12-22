@@ -5,7 +5,7 @@ local ADDON, ns = ...
 local SLASH = {
     ForeverLazy = "FOREVERLAZY", ForeverLazyBlessings = "FOREVERLAZYBLESSINGS", Pallyative = "FOREVERLAZYBLESSINGS", ForeverLazyCompass = "FOREVERLAZYCOMPASS", TrueNorth = "FOREVERLAZYCOMPASS",
     Bagtastic = "BAGTASTIC", LazyRider = "LAZYRIDER", LazyShaman = "LAZYSHAMAN", PillboxUF = "PILLBOXUF", Tipple = "TIPPLE",
-    BragBook = "BRAGBOOK", Cubbyhole = "CUBBYHOLE", Deepster = "DEEPSTER", Skillbench = "SKILLBENCH", Heyo = "HEYO", GlassSkin = "GLASSSKIN",
+    BragBook = "BRAGBOOK", Cubbyhole = "CUBBYHOLE", Deepster = "DEEPSTER", Gabby = "GABBY", Skillbench = "SKILLBENCH", Heyo = "HEYO", GlassSkin = "GLASSSKIN",
 }
 
 local OWN_DEBUG = { ForeverLazyBlessings = true, Pallyative = true, ForeverLazyCompass = true, TrueNorth = true, Bagtastic = true, Deepster = true, Skillbench = true }

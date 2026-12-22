@@ -7,6 +7,16 @@ local ADDON = "Heyo"
 
 ns.WhatsNew = {
     {
+        version = "0.3.1", date = "2026-12-22",
+        changes = {
+            "Friends on another kind of server (PvP, say): typing notices, read receipts, effects and photos now reach a Battle.net friend there. You both need this version.",
+            "The chat no longer fills up with \"No player named ... is currently playing.\"",
+            "The message box empties as soon as you send.",
+            "A chat picture could raise an error while the chat was being drawn.",
+            "/heyo friends shows what the game says about your online Battle.net friends.",
+        },
+    },
+    {
         version = "0.3.0", date = "2026-12-20",
         changes = {
             "Message effects: right-click Send, or More > Send with effect, to send a message as Slam, Loud, Gentle or Confetti. Their Heyo plays it on the bubble.",

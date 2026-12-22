@@ -13,6 +13,7 @@ local L = ns.L
 local addon = ns.addon
 local function LookPanel(f) if addon.Look then addon.Look.Panel(f) end end
 local Print = addon.Print
+if addon.chatQuiet then return end   -- the standalone Gabby stands aside when Forever Lazy is installed
 
 local function DB() return addon.GetDB() end
 local function On(key) local db = DB(); return db and db[key] == true end
@@ -46,6 +47,8 @@ local function Learn(name, lvl)
         root.chatLevels[name] = lvl
     end
 end
+
+function addon.ChatLevelOf(name) return levels[Base(name)] end
 
 -- a player's whole name, as chat writes it. This game has first names and surnames and gives the surname as the second
 -- answer ("Tank", "Hanks"); sometimes the first answer already holds both. On other realms the second answer is a realm
@@ -311,7 +314,7 @@ end
 
 -- our own gold "!" (media\questmark, drawn by tools\build_questmark.ps1) in front of a quest link so it stands out.
 -- Display only: an icon cannot be sent in a message. Safe to run twice on the same text.
-local QICON = "|TInterface\\AddOns\\ForeverLazy\\media\\questmark:0|t"
+local QICON = "|TInterface\\AddOns\\" .. ADDON .. "\\media\\questmark:0|t"
 function addon.QuestIcon(msg)
     if type(msg) ~= "string" or not msg:find("|Hquest", 1, true) then return msg end
     local out, pos = {}, 1

@@ -280,6 +280,12 @@ end
 -- What is new
 --------------------------------------------------------------------------------
 local NEW = {
+    { "0.63.0", {
+        "Fully restart the game after updating (new files).",
+        "NEW ACTION BARS! Eight movable glass bars, switched on one by one. Tick them under LazyBars or /lazy bars new on.",
+        "Elite, rare and boss targets get their own Pillbox frame. Options in three tabs, with a skin preview.",
+        "Heyo: typing, receipts, effects and photos now reach Battle.net friends on other servers. No more 'No player named' spam.",
+    } },
     { "0.62.0", {
         "Heyo: MESSAGE EFFECTS! Right-click Send to send as Slam, Loud, Gentle or Confetti.",
         "Heyo: CONTACT PHOTOS. Every chat shows the class icon, and More > My photo lets you pick yours.",

@@ -45,6 +45,7 @@ local function TakeOff(slot)
 end
 
 local function OtherDoesIt()
+    if addon.Boxer and (addon.Boxer("lazyrider") or addon.Boxer("truenorth")) then return true end          -- BoxerUI does the riding set
     if ADDON == "ForeverLazy" then return false end
     local loaded = (C_AddOns and C_AddOns.IsAddOnLoaded) or IsAddOnLoaded
     if not loaded then return false end

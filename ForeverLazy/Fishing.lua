@@ -9,6 +9,7 @@
 --   /lazy fish cook               what you can cook from your catch, and what still raises your cooking
 -- Nothing clicks the bobber or casts by itself: you press the key or the button every time.
 local ADDON, ns = ...
+if ns.addon and ns.addon.boxerExtras then return end   -- BoxerUI has this one
 local L = ns.L
 local addon = ns.addon
 local api = ns.api

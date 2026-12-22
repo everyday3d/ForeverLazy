@@ -861,14 +861,6 @@ local function NewItemButton(parent)
             if hooksecurefunc and r.Show then pcall(hooksecurefunc, r, "Show", function(self) self:Hide() end) end
         end
     end
-    if not addon.bagDebugDone then
-        addon.bagDebugDone = true
-        local found = {}
-        for k, v in pairs(b) do
-            if type(v) == "table" and v.GetObjectType and v:GetObjectType() == "Texture" and v:IsShown() then found[#found + 1] = tostring(k) end
-        end
-        if #found > 0 then Print(L("bag slot textures showing: ") .. table.concat(found, ", ")) end
-    end
     b.flBorder = b:CreateTexture(nil, "OVERLAY")
     b.flBorder:SetTexture("Interface\\Buttons\\UI-ActionButton-Border")
     b.flBorder:SetBlendMode("ADD")

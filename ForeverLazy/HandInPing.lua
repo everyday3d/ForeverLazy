@@ -2,6 +2,7 @@
 -- where you stand, once for each visit.
 --   /lazy ping on|off
 local ADDON, ns = ...
+if ns.addon and ns.addon.boxerExtras then return end   -- BoxerUI has this one
 local L = ns.L
 local addon = ns.addon
 local api = ns.api

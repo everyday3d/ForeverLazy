@@ -548,7 +548,7 @@ function addon.MeterLiveOff() HideLive() end
 
 local function LiveOn()
     local db = DB()
-    return db and db.meterOn == true and db.meterLive == true
+    return db and db.meterOn == true and db.meterLive ~= false
 end
 
 local function UpdateLive()
@@ -824,7 +824,7 @@ function addon:HandleExtraCommand(cmd, rest)
         elseif a == "off" then addon.MeterSet(false)
         elseif a == "debug" then Debug()
         elseif a == "live on" or a == "live" then db.meterLive = true; Print(L("meter: live bars in a fight are on (a window of bars over the Meter tab while you fight; it goes away when the fight ends)"))
-        elseif a == "live off" then db.meterLive = nil; HideLive(); Print(L("meter: live bars in a fight are off"))
+        elseif a == "live off" then db.meterLive = false; HideLive(); Print(L("meter: live bars in a fight are off"))
         elseif a:match("^autoreset") then
             local v = a:match("^autoreset%s+(%a+)")
             if v == "off" then db.meterAutoReset = false elseif v == "on" then db.meterAutoReset = nil end

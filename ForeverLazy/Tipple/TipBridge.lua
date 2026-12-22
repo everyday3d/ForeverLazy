@@ -28,7 +28,7 @@ local function StandaloneInCharge()
     return tipple.Loaded("Tipple") and theirs and theirs.settings and theirs.settings.override == true or false
 end
 
-function tipple.Quiet() return not tipple.Master() or StandaloneInCharge() end
+function tipple.Quiet() return not tipple.Master() or StandaloneInCharge() or (addon.Boxer and addon.Boxer("tipple")) or false end
 
 -- what Tipple calls a setting -> what it is called in my settings
 local KEYS = {

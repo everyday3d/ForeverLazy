@@ -766,5 +766,150 @@ test("edit a sent message, big stickers, and group rename, add and @mentions", f
     ns.addon.UI.Banner = before
     assert(banners == quiet + 1, "the mention is announced, the plain message is not")
 end)
+--------------------------------------------------------------------------------
+-- Message effects, live location, contact photos
+--------------------------------------------------------------------------------
+test("store: effects are checked, wait for a late message and only play once while fresh", function()
+    local db = {}
+    local c, m = Store.Add(db, "Fxer", "boom", false, 1000)
+    assert(Store.IsFx("slam") and Store.IsFx("confetti") and not Store.IsFx("explode") and not Store.IsFx(nil))
+    assert(Store.SetFx(c, m.h, "explode", false) == nil and m.fx == nil)
+    assert(Store.SetFx(c, m.h, "slam", false) == m and m.fx == "slam")
+    assert(Store.FxDue(m, 1100) and not Store.FxDue(m, 1000 + 601), "too old to play")
+    m.fxSeen = true
+    assert(not Store.FxDue(m, 1100), "once")
+    -- the effect note may come before the words
+    Store.SetFx(c, Store.Hash("later"), "gentle", false)
+    local _, m2 = Store.Add(db, "Fxer", "later", false, 1010)
+    Store.ApplyPending(c, m2)
+    assert(m2.fx == "gentle")
+    -- unsend takes the effect away
+    Store.Unsend(c, m2.h, false)
+    assert(m2.fx == nil and not Store.FxDue(m2, 1011))
+end)
+
+test("store: a live place is live while updates keep coming, then goes stale or ends", function()
+    local db = {}
+    local c, m = Store.Add(db, "Liver", "I'm sharing", false, 1000)
+    assert(Store.LiveUpdate(c, m.h, { map = 1, x = 10, y = 20 }, false, 1000) == m)
+    assert(m.live and m.loc.x == 10 and Store.IsLive(m, 1020))
+    Store.LiveUpdate(c, m.h, { map = 1, x = 30, y = 20 }, false, 1030)
+    assert(m.loc.x == 30 and Store.IsLive(m, 1070) and not Store.IsLive(m, 1030 + Store.LIVE_STALE))
+    Store.LiveEnd(c, m.h, false)
+    assert(not Store.IsLive(m, 1031) and m.liveEnded)
+    -- an update that comes before the words waits for them
+    Store.LiveUpdate(c, Store.Hash("second"), { map = 2, x = 5, y = 6 }, false, 2000)
+    local _, m2 = Store.Add(db, "Liver", "second", false, 2001)
+    Store.ApplyPending(c, m2)
+    assert(m2.loc and m2.loc.x == 5 and Store.IsLive(m2, 2010))
+    assert(not Store.IsLive(nil, 1))
+end)
+
+test("store: photos are class, none or a sticker", function()
+    assert(Store.IsPhoto("class") and Store.IsPhoto("none") and Store.IsPhoto("heart"))
+    assert(not Store.IsPhoto("skull") and not Store.IsPhoto(nil) and not Store.IsPhoto(""))
+end)
+
+test("another Heyo's effect lands on the message, before or after the words", function()
+    local c = HeyoDB.chats.nanners
+    Fire("CHAT_MSG_WHISPER", "wow nice", "Nanners-Realm", nil, nil, nil, nil, nil, nil, nil, nil, nil, playerGuid)
+    local m = c.msgs[#c.msgs]
+    Fire("CHAT_MSG_ADDON", "Heyo", "FX|" .. m.h .. "|slam", "WHISPER", "Nanners-Realm")
+    assert(m.fx == "slam")
+    Fire("CHAT_MSG_ADDON", "Heyo", "FX|" .. Store.Hash("party time") .. "|confetti", "WHISPER", "Nanners-Realm")
+    Fire("CHAT_MSG_WHISPER", "party time", "Nanners-Realm", nil, nil, nil, nil, nil, nil, nil, nil, nil, playerGuid)
+    assert(c.msgs[#c.msgs].fx == "confetti")
+    Fire("CHAT_MSG_ADDON", "Heyo", "FX|" .. m.h .. "|explode", "WHISPER", "Nanners-Realm")   -- junk is ignored
+    assert(m.fx == "slam")
+end)
+
+test("sending with an effect tells their Heyo; the effect is shown on my own bubble too", function()
+    local c = HeyoDB.chats.nanners
+    sentAddon = {}
+    local _, m = ns.addon.Send("Nanners-Realm", "pew pew")
+    ns.addon.SendEffect(c, m, "loud")
+    assert(m.fx == "loud" and sentAddon[#sentAddon][2] == "FX|" .. m.h .. "|loud" and sentAddon[#sentAddon][4] == "Nanners-Realm")
+    local before = #sentAddon
+    ns.addon.SendEffect(c, m, "explode")
+    assert(#sentAddon == before, "a made-up effect is not sent")
+end)
+
+test("effects play on a bubble and finish without errors", function()
+    local UI = ns.addon.UI
+    local b = Frame()
+    local m = { fx = "slam", text = "x", h = "00000001" }
+    b.m = m; b._shown = true
+    for _, kind in ipairs({ "slam", "loud", "gentle", "confetti" }) do
+        m.fx = kind
+        UI.PlayFx(b, m)
+        for _ = 1, 40 do UI.FxTick(0.05) end
+    end
+    UI.FxStop(b)
+end)
+
+test("a live location: start, move, stop; theirs follows along and ends", function()
+    C_Map = { GetBestMapForUnit = function() return 1454 end, GetPlayerMapPosition = function() return { GetXY = function() return C_Map.x or 0.5, 0.25 end } end }
+    GetZoneText = function() return "Orgrimmar" end
+    local c = HeyoDB.chats["nanners"]
+    sentChat, sentAddon = {}, {}
+    ns.addon.LiveStart(c, 15)
+    local m = c.msgs[#c.msgs]
+    assert(sentChat[1][1]:find("^I'm sharing my live location with you for 15 minutes %(Orgrimmar, 50.0, 25.0%)$"))
+    assert(m.live and m.loc.x == 500 and m.liveEnds == 5000 + 900 and ns.addon.LiveActive(c))
+    local sawL, sawLV
+    for _, a in ipairs(sentAddon) do
+        if a[2] == "L|" .. m.h .. "|1454|500|250|Orgrimmar" then sawL = true end
+        if a[2] == "LV|" .. m.h .. "|1454|500|250|Orgrimmar" then sawLV = true end
+    end
+    assert(sawL and sawLV, "a plain place for older Heyos and a live one")
+    local n = #sentAddon
+    ns.addon.LiveTick()
+    assert(#sentAddon == n, "not moved, not time yet: nothing sent")
+    C_Map.x = 0.6
+    ns.addon.LiveTick()
+    assert(sentAddon[#sentAddon][2] == "LV|" .. m.h .. "|1454|600|250|Orgrimmar" and m.loc.x == 600)
+    ns.addon.LiveStop(c)
+    assert(sentAddon[#sentAddon][2] == "LE|" .. m.h and not ns.addon.LiveActive(c) and m.liveEnded)
+    -- it ends by itself when the time is up
+    ns.addon.LiveStart(c, 15)
+    local realNow = GetServerTime
+    GetServerTime = function() return 5000 + 1000 end
+    ns.addon.LiveTick()
+    GetServerTime = realNow
+    assert(not ns.addon.LiveActive(c) and sentAddon[#sentAddon][2]:find("^LE|"))
+    -- theirs
+    Fire("CHAT_MSG_WHISPER", "I'm sharing my live location", "Nanners-Realm", nil, nil, nil, nil, nil, nil, nil, nil, nil, playerGuid)
+    local theirs = c.msgs[#c.msgs]
+    Fire("CHAT_MSG_ADDON", "Heyo", "LV|" .. theirs.h .. "|1411|300|700|Durotar", "WHISPER", "Nanners-Realm")
+    assert(theirs.live and theirs.loc.x == 300 and Store.IsLive(theirs, ns.addon.Now()))
+    Fire("CHAT_MSG_ADDON", "Heyo", "LV|" .. theirs.h .. "|1411|320|700|Durotar", "WHISPER", "Nanners-Realm")
+    assert(theirs.loc.x == 320)
+    printed = {}
+    ns.addon.Follow(c, theirs)
+    Fire("CHAT_MSG_ADDON", "Heyo", "LE|" .. theirs.h, "WHISPER", "Nanners-Realm")
+    assert(not theirs.live and theirs.liveEnded and printed[#printed]:find("stopped sharing"))
+    Fire("CHAT_MSG_ADDON", "Heyo", "LV|zzzz|1|2", "WHISPER", "Nanners-Realm")   -- junk is ignored
+end)
+
+test("contact photos: theirs are kept when valid; mine is sent to the people who have Heyo", function()
+    local c = HeyoDB.chats.nanners
+    Fire("CHAT_MSG_ADDON", "Heyo", "AV|heart", "WHISPER", "Nanners-Realm")
+    assert(c.photo == "heart")
+    Fire("CHAT_MSG_ADDON", "Heyo", "AV|skull", "WHISPER", "Nanners-Realm")
+    assert(c.photo == "heart", "an unknown photo is ignored")
+    Fire("CHAT_MSG_ADDON", "Heyo", "AV|class", "WHISPER", "Nanners-Realm")
+    assert(c.photo == "class")
+    c.platform = "W"
+    sentAddon = {}
+    ns.addon.SetMyPhoto("gg")
+    local told
+    for _, a in ipairs(sentAddon) do if a[2] == "AV|gg" and a[4] == "Nanners-Realm" then told = true end end
+    assert(told and HeyoDB.opts.photo == "gg")
+    ns.addon.SetMyPhoto("skull")
+    assert(HeyoDB.opts.photo == "gg")
+    ns.addon.SetMyPhoto("class")
+    c.platform = nil
+end)
+
 print(string.format("%d passed, %d failed", passed, failed))
 os.exit(failed == 0 and 0 or 1)

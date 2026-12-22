@@ -4,6 +4,7 @@
 --   /lazy steps on|off   count the distance (on by default)     /lazy steps show|hide   a small readout on the screen
 -- The unit follows the distance setting in the options (yards, meters or steps).
 local ADDON, ns = ...
+if ns.addon and ns.addon.boxerExtras then return end   -- BoxerUI has this one
 local L = ns.L
 local addon = ns.addon
 local api = ns.api

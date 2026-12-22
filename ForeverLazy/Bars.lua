@@ -1051,7 +1051,7 @@ local function Start()
             Print(L("Our action bars (LazyBars) are now experimental and have been turned off, because of bugs. You can turn them on again in the options."))
         end
     end
-    if running or db.bars ~= true then return end
+    if running or db.bars ~= true or (addon.Boxer and addon.Boxer("bars")) then return end
     local other = OtherBarsAddon()
     if other then
         Print(string.format(L("LazyBars is staying out of the way while %s is on."), other))

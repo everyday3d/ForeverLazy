@@ -80,6 +80,7 @@ local TIPS = {
     ["Use Pillbox UF: pill unit frames and raid frames in place of the game's (then /reload)"] = "Player, target, target of target, party and raid frames in the Pillbox style. Off to start with. Set them up with /pillbox, where you can also keep the game's own party and raid frames.",
     ["Open Pillbox UF settings"] = "The Pillbox UF options window. Tick the box above and /reload first.",
     ["Use LazyBars (experimental): my own action bars in place of the game's (then /reload)"] = "Experimental, with known bugs. Action bars you can move, size and skin, with pet and stance bars. The same spells and keys are on them. Off to start with, and it stays out of the way while Dominos or Bartender is on.",
+    ["Use the new movable action bars instead (/lazy bars new for bar settings, then /reload)"] = "Eight plain glass bars you switch on one by one, using your spells and key bindings. The game's stance, pet, bag and XP bars stay as they are. Replaces LazyBars while ticked.",
     ["Show empty slots on LazyBars"] = "Keeps empty buttons visible. Off, they only appear while you drag a spell.",
     ["Show key names on LazyBars"] = "The key bound to each button, in its corner.",
     ["Show macro names on LazyBars"] = "The name of a macro along the bottom of its button.",

@@ -2629,7 +2629,7 @@ setup:SetScript("OnEvent", function()
     end)
     if addon.compassHost then
         addon.compassHost.Register("ForeverLazy", provider)
-    else
+    elseif not (addon.Boxer and addon.Boxer("truenorth")) then          -- BoxerUI draws its own compass
         compass = addon.CompassMake("ForeverLazy_Compass")
     end
     addon:ApplyAll()

@@ -1,13 +1,13 @@
 ## Interface: 16001
 ## Title: Forever Lazy
 ## Notes: Never think about where to go next. Arrows, an XP-weighted quest route planner, quest-chain guides, class quests, dungeons and library books for WoW Forever.
-## Version: 0.62.0
-## X-Whats-New: 0.62.0 | HEYO GETS MESSAGE EFFECTS, CONTACT PHOTOS AND LIVE LOCATION!
+## Version: 0.63.0
+## X-Whats-New: 0.63.0 | NEW MOVABLE ACTION BARS! | Elite and boss target frames. | Heyo reaches friends on other servers.
 ## Author: everyday3d
 ## License: GPL-3.0-or-later
 ## X-Website: https://github.com/everyday3d/ForeverLazy
 ## SavedVariables: ForeverLazyDB, LRXPTDB, ForeverLazyPillboxDB, ForeverLazyRecipesDB, ForeverLazySeen, HeyoDB
-## OptionalDeps: Questie, QuestieDB, TomTom, ForeverLazyCompass, TrueNorth, Masque
+## OptionalDeps: Questie, QuestieDB, TomTom, ForeverLazyCompass, TrueNorth, Masque, BoxerUI
 
 Debug.lua
 libs\libs.xml
@@ -145,6 +145,10 @@ Pillbox\Options.lua
 BarSkins.lua
 BarExtras.lua
 Bars.lua
+libs\TaintLess\TaintLess.xml
+libs\LibActionButton-1.0\LibActionButton-1.0.lua
+BoxBarsShim.lua
+BoxBars.lua
 LazyMap.lua
 LazyPanel.lua
 LazyChat.lua

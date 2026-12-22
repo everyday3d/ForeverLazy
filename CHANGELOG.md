@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.63.0
+
+Fully restart the game after updating (this version adds new files).
+
+### Fixed
+- **Heyo reaches friends on other servers!** Typing notices, read receipts, effects and photos now get to a Battle.net friend on a PvP server, through Battle.net. You both need this version (or Heyo 0.3.1).
+- **No more "No player named..." spam** from Heyo, and its message box empties as soon as you send.
+- **Your interrupt on the target's cast bar** now updates the moment you switch targets.
+
+### New
+- **NEW ACTION BARS!** OHHHH! Eight plain glass bars you switch on one by one, move where you like, with 1 to 12 buttons each. Tick "Use the new movable action bars instead" under LazyBars (or `/lazy bars new on`), then /reload.
+- **Elite, rare and boss targets get their own frame** on the Pillbox unit frames.
+- **Pillbox options in three tabs**, and a skin list with a preview.
+- **Experience as a ring round your portrait** (an option).
+
+### Changed
+- The Pillbox experience strip is thicker and brighter.
+- The meter's live bars in a fight are on to start with. `/lazy meter live off` turns them off.
+
 ## 0.62.0
 
 ### New

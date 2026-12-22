@@ -92,14 +92,55 @@ end
 -- Talking to another Heyo (quiet addon messages, ignored by people without it)
 --------------------------------------------------------------------------------
 local charOf = {}   -- Battle.net chat key -> the full name of the character he plays (for Heyo-to-Heyo messages)
+-- The hidden messages are sent to a character. If they have logged over to another one (or cannot be reached, another kind of
+-- realm, say) the game answers with "No player named ...": nothing more is sent to that name until it is heard from again.
+local pinged, heard, pending, gone = {}, {}, {}, {}
+-- A Battle.net friend the character whisper cannot reach (another kind of server, say) is reached through Battle.net instead.
+local gaOf, gaName = {}, {}       -- Battle.net chat key -> game account; game account -> Battle.net chat name
+local viaBN, bnFor, recent = {}, {}, {}
+local function BnData(ga, payload)
+    local send = (C_BattleNet and C_BattleNet.SendGameData) or BNSendGameData
+    if send and ga then pcall(send, ga, Typing.PREFIX, payload) end
+end
+local function Who(name) return (tostring(name or ""):gsub("%-.*$", ""):lower()) end
+local function Heard(name) local k = Who(name); heard[k] = true; gone[k] = nil end
+-- true: the line is about a hidden message to someone who has been talking to me, so keep it out of the chat
+local function HiddenMiss(text)
+    local name = Store.NotFound(text)
+    if not name then return false end
+    local k = Who(name)
+    if not (pinged[k] and GetTime() - pinged[k] < 8) then return false end
+    if not pending[k] then
+        gone[k] = true
+        local key = bnFor[k]
+        if key and gaOf[key] then   -- what was just sent goes again, the other way
+            viaBN[key] = k
+            for _, r in ipairs(recent[k] or {}) do
+                if GetTime() - r.t < 8 then BnData(gaOf[key], r.payload) end
+            end
+            recent[k] = nil
+        end
+    end
+    return heard[k] == true or bnFor[k] ~= nil   -- (typed whispers to a Battle.net friend never go to the character: this line is ours)
+end
 function addon.SendMsg(name, payload)
     if Store.IsBN(name) then   -- Heyo-to-Heyo messages go to the character he is playing (nothing if he is not in WoW, or if it is switched off)
         if addon.Opt("bnetsync") == false then return end
         addon.BNetFriends()
-        name = charOf[Store.Key(name)]
+        local key = Store.Key(name)
+        name = charOf[key]
         if not name then return end
+        local k = Who(name)
+        if viaBN[key] == k then BnData(gaOf[key], payload); return end   -- (only while he is on that same character)
+        bnFor[k] = key
+        local list = recent[k] or {}
+        list[#list + 1] = { payload = payload, t = GetTime() }
+        if #list > 8 then table.remove(list, 1) end
+        recent[k] = list
     end
     if C_ChatInfo and C_ChatInfo.SendAddonMessage and name and name ~= "" then
+        if gone[Who(name)] then return end
+        pinged[Who(name)] = GetTime()
         pcall(C_ChatInfo.SendAddonMessage, Typing.PREFIX, payload, "WHISPER", name)
     end
 end
@@ -128,7 +169,7 @@ function addon.BNetFriends()
     local nowt = GetTime and GetTime() or 0
     if bnet and (nowt - (bnetAt or 0)) < 15 and (#bnet > 0 or nowt - (bnetAt or 0) < 3) then return bnet end
     local out = {}
-    byChar = {}; charOf = {}
+    byChar = {}; charOf = {}; gaOf, gaName = {}, {}
     pcall(function()
         if not CanReadFriends() then return end
         local me, myRealm = Me(), GetRealmName and GetRealmName() or ""
@@ -146,6 +187,9 @@ function addon.BNetFriends()
                 if realm ~= "" and realm ~= myRealm then name = name .. "-" .. realm:gsub("%s", "") end
                 local acct = info.accountName
                 if acct and acct ~= "" then
+                    if g.gameAccountID then
+                        gaOf[Store.Key("bn:" .. acct)] = g.gameAccountID; gaName[g.gameAccountID] = "bn:" .. acct
+                    end
                     byChar[Store.Key(g.characterName)] = "bn:" .. acct; name = "bn:" .. acct
                     charOf[Store.Key("bn:" .. acct)] = (realm ~= "" and realm ~= myRealm) and (g.characterName .. "-" .. realm:gsub("%s", "")) or g.characterName
                 end
@@ -352,6 +396,8 @@ local function OnBnWhisper(text, sender, id)
     c.bn = true
     Store.ApplyPending(c, m)
     bnet = nil; addon.BNetFriends()   -- re-read the friend list so the chat shows the character they are on now
+    local on = charOf[Store.Key(name)]
+    if on then Heard(on) end
     Notify(c, name, false)
 end
 
@@ -387,6 +433,8 @@ local function OnBnOnline(id)
 end
 
 local function OnSystem(text)
+    local missed = Store.NotFound(text)
+    if HiddenMiss(text) and not pending[Who(missed)] then return end
     local online = Store.OnlineName(text)
     if online then
         local d = addon.GetDB()
@@ -404,12 +452,23 @@ local function OnAway(text, sender)
     if c and addon.UI then addon.UI.Changed(c.key, true) end
 end
 
--- the game's own chat: optionally leave whispers out of it (off unless asked for)
-local function Filter() return addon.GetDB().opts.hide end
+-- Whispers stay out of the game's chat the way WIM does it: a filter that only ever answers "hide" or "leave it", never changes
+-- the message, and steps aside the moment anything is "secret" (dungeons, raids), so the game's own chat handles those itself.
+local function Filter(_, _, ...)
+    if issecretvalue then
+        for i = 1, select("#", ...) do
+            if issecretvalue((select(i, ...))) then return false end
+        end
+    end
+    if C_ChatInfo and C_ChatInfo.InChatMessagingLockdown and C_ChatInfo.InChatMessagingLockdown() then return false end
+    local ok, hide = pcall(function() return not Off() and addon.GetDB().opts.hide end)
+    return ok and hide and true or false
+end
 
 -- send a whisper (it shows as "sending" until the game says it went)
 function addon.Send(name, text, quoted)
     name = addon.Canon(name)
+    pending[Who(name)] = true
     if Store.IsBN(name) and text and text ~= "" then
         local d = addon.GetDB()
         local c, m = Store.Pending(d, name, text, Now())
@@ -708,6 +767,7 @@ end
 --------------------------------------------------------------------------------
 local function OnAddon(prefix, msg, _, sender)
     if prefix ~= Typing.PREFIX then return end
+    if Who(sender) ~= Who(Me()) then Heard(sender) end
     local raw = sender   -- groups and invites are about the character; whisper-chat messages belong to the friend's chat
     sender = addon.Canon(sender)
     local key = Store.Key(sender)
@@ -903,6 +963,53 @@ function addon.SetFocus(name)
     return want
 end
 
+-- "/heyo friends": what the game says about each Battle.net friend who is online, in a window of its own (for bug hunting)
+local friendWin
+local function FriendCheck()
+    local lines = {}
+    local n = (BNGetNumFriends and BNGetNumFriends()) or 0
+    for i = 1, n do
+        local ok, info = pcall(FriendAt, i)
+        local g = ok and info and info.gameAccountInfo
+        if g and g.isOnline then
+            local key = Store.Key("bn:" .. tostring(info.accountName))
+            local c = Store.Chat(addon.GetDB(), "bn:" .. tostring(info.accountName))
+            lines[#lines + 1] = string.format("%d. game=%s  character=%s  realm=%s  project=%s  |  Heyo shows %s", i,
+                tostring(g.clientProgram), tostring(g.characterName), tostring(g.realmName), tostring(g.wowProjectID),
+                c and tostring(c.char) or "-")
+            addon.BNetFriends()
+            lines[#lines + 1] = "      hidden notes go to: " .. tostring(charOf[key])
+            local api = C_BattleNet
+            if api and api.GetFriendNumGameAccounts and api.GetFriendGameAccountInfo then
+                for j = 1, api.GetFriendNumGameAccounts(i) or 0 do
+                    local a = api.GetFriendGameAccountInfo(i, j)
+                    if a then
+                        lines[#lines + 1] = string.format("      signed in %d: %s  %s  %s  project=%s", j,
+                            tostring(a.clientProgram), tostring(a.characterName), tostring(a.realmDisplayName or a.richPresence), tostring(a.wowProjectID))
+                    end
+                end
+            end
+        end
+    end
+    if #lines == 0 then lines[1] = "No Battle.net friends are online." end
+    if not friendWin then
+        local f = CreateFrame("Frame", nil, UIParent)
+        f:SetSize(640, 360); f:SetPoint("CENTER"); f:SetFrameStrata("FULLSCREEN_DIALOG")
+        f:SetMovable(true); f:EnableMouse(true); f:RegisterForDrag("LeftButton")
+        f:SetScript("OnDragStart", f.StartMoving); f:SetScript("OnDragStop", f.StopMovingOrSizing)
+        local bg = f:CreateTexture(nil, "BACKGROUND"); bg:SetAllPoints(); bg:SetColorTexture(0.055, 0.065, 0.11, 0.99)
+        local x = CreateFrame("Button", nil, f, "UIPanelCloseButton"); x:SetPoint("TOPRIGHT", 0, 0)
+        local e = CreateFrame("EditBox", nil, f)
+        e:SetPoint("TOPLEFT", 14, -36); e:SetPoint("BOTTOMRIGHT", -14, 14)
+        e:SetMultiLine(true); e:SetAutoFocus(false); e:SetFontObject(ChatFontNormal)
+        e:SetScript("OnEscapePressed", function() f:Hide() end)
+        f.text = e
+        friendWin = f
+    end
+    friendWin.text:SetText(table.concat(lines, "\n"))
+    friendWin:Show()
+end
+
 local function Command(msg)
     local d = addon.GetDB()
     msg = (msg or ""):gsub("^%s+", ""):gsub("%s+$", "")
@@ -919,6 +1026,7 @@ local function Command(msg)
     if msg == "" then if addon.UI then addon.UI.Toggle() end return end
     if word == "help" or msg == "?" then addon.Print(HELP); return end
     if word == "new" or word == "whatsnew" then if addon.UI then addon.UI.WhatsNew(1) end return end
+    if word == "friends" then FriendCheck() return end
     if word == "go" or word == "switch" then if addon.UI then addon.UI.Palette() end return end
     if word == "typing" then Flag(rest:lower(), "typing", "Others will see when you type to them.", "Others will not see when you type."); return end
     if word == "size" or word == "text" then
@@ -997,24 +1105,42 @@ SLASH_HEYO1 = "/heyo"
 SLASH_HEYO2 = "/hey"
 if SlashCmdList then SlashCmdList["HEYO"] = Command end
 
+-- a hidden message that came through Battle.net: the same handling as one whispered by his character
+local function OnBnData(prefix, msg, _, ga)
+    if prefix ~= Typing.PREFIX or addon.Opt("bnetsync") == false then return end
+    addon.BNetFriends()
+    local acct = gaName[ga]
+    local char = acct and charOf[Store.Key(acct)]
+    if not char then return end
+    viaBN[Store.Key(acct)] = Who(char)
+    OnAddon(prefix, msg, "WHISPER", char)
+end
+
 local events = CreateFrame("Frame")
-for _, e in ipairs({ "ADDON_LOADED", "PLAYER_LOGIN", "CHAT_MSG_WHISPER", "CHAT_MSG_WHISPER_INFORM", "CHAT_MSG_BN_WHISPER", "CHAT_MSG_BN_WHISPER_INFORM", "CHAT_MSG_ADDON",
+for _, e in ipairs({ "BN_CHAT_MSG_ADDON", "ADDON_LOADED", "PLAYER_LOGIN", "CHAT_MSG_WHISPER", "CHAT_MSG_WHISPER_INFORM", "CHAT_MSG_BN_WHISPER", "CHAT_MSG_BN_WHISPER_INFORM", "CHAT_MSG_ADDON",
     "CHAT_MSG_SYSTEM", "CHAT_MSG_AFK", "CHAT_MSG_DND", "GUILD_ROSTER_UPDATE", "BN_FRIEND_ACCOUNT_ONLINE",
     "BN_FRIEND_ACCOUNT_OFFLINE", "BN_FRIEND_INFO_CHANGED", "BN_CONNECTED", "BN_FRIEND_LIST_SIZE_CHANGED", "BN_FRIEND_ACCOUNT_ADDED" }) do
     pcall(events.RegisterEvent, events, e)
 end
 events:SetScript("OnEvent", function(_, event, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13)
     if Off() then return end
+    -- in dungeons and raids chat can be "secret": addons may not read it (the game's own chat still shows it)
+    if issecretvalue and (issecretvalue(a1) or issecretvalue(a2)) then return end
     if event == "ADDON_LOADED" then
         if a1 == ADDON then addon.InitDB() end
     elseif event == "PLAYER_LOGIN" then
         addon.InitDB()
         if C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix then pcall(C_ChatInfo.RegisterAddonMessagePrefix, Typing.PREFIX) end
-        if ChatFrame_AddMessageEventFilter then
-            ChatFrame_AddMessageEventFilter("CHAT_MSG_WHISPER", Filter)
-            ChatFrame_AddMessageEventFilter("CHAT_MSG_WHISPER_INFORM", Filter)
-            ChatFrame_AddMessageEventFilter("CHAT_MSG_BN_WHISPER", Filter)
-            ChatFrame_AddMessageEventFilter("CHAT_MSG_BN_WHISPER_INFORM", Filter)
+        local add = (ChatFrameUtil and ChatFrameUtil.AddMessageEventFilter) or ChatFrame_AddMessageEventFilter
+        if add then
+            for _, e in ipairs({ "CHAT_MSG_WHISPER", "CHAT_MSG_WHISPER_INFORM", "CHAT_MSG_BN_WHISPER", "CHAT_MSG_BN_WHISPER_INFORM" }) do pcall(add, e, Filter) end
+        end
+        if add then
+            pcall(add, "CHAT_MSG_SYSTEM", function(_, _, text)
+                if issecretvalue and issecretvalue(text) then return false end
+                local ok, hide = pcall(function() return not Off() and HiddenMiss(text) end)
+                return ok and hide and true or false
+            end)
         end
         -- starting a whisper (/w, clicking a name, R to reply) opens the Heyo chat instead of the game's chat box
         if hooksecurefunc and ChatEdit_UpdateHeader and ChatEdit_DeactivateChat then
@@ -1074,13 +1200,18 @@ events:SetScript("OnEvent", function(_, event, a1, a2, a3, a4, a5, a6, a7, a8, a
         addon.BNetChanged()
         if event == "BN_FRIEND_ACCOUNT_ONLINE" then OnBnOnline(a1) end
     elseif event == "CHAT_MSG_WHISPER" then
+        Heard(a2)
         OnWhisper(a1, a2, a12)
     elseif event == "CHAT_MSG_WHISPER_INFORM" then
+        pending[Who(a2)] = nil
+        gone[Who(a2)] = nil
         OnSent(a1, a2)
     elseif event == "CHAT_MSG_BN_WHISPER" then
         OnBnWhisper(a1, a2, a13)
     elseif event == "CHAT_MSG_BN_WHISPER_INFORM" then
         OnBnSent(a1, a2, a13)
+    elseif event == "BN_CHAT_MSG_ADDON" then
+        OnBnData(a1, a2, a3, a4)
     elseif event == "CHAT_MSG_ADDON" then
         OnAddon(a1, a2, a3, a4)
     elseif event == "CHAT_MSG_SYSTEM" then

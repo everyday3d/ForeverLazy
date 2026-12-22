@@ -84,8 +84,8 @@ test("the fight ends: the bars go away", function()
     assert(not liveFrame().shown)
 end)
 
-test("off by default and when switched off: nothing is drawn", function()
-    db.meterLive = nil
+test("when switched off: nothing is drawn (and it is on by default)", function()
+    db.meterLive = false
     listener.scripts.OnEvent(listener, "PLAYER_REGEN_DISABLED")
     assert(not liveFrame().shown)
     listener.scripts.OnEvent(listener, "PLAYER_REGEN_ENABLED")
@@ -102,7 +102,7 @@ test("a number the bar cannot take: the window steps aside instead of showing ju
 end)
 
 test("the live commands", function()
-    addon:HandleExtraCommand("meter", "live off"); assert(db.meterLive == nil)
+    addon:HandleExtraCommand("meter", "live off"); assert(db.meterLive == false)
     addon:HandleExtraCommand("meter", "live on"); assert(db.meterLive == true)
 end)
 

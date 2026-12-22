@@ -55,11 +55,22 @@ do
         local ok2, b = pcall(state, who, name)
         return ok2 and type(b) == "number" and b > 0 or false
     end
-    addon.skillQuiet = Here("Skillbench") or nil
+    -- BoxerUI comes first: it loads before this addon and says which parts it is drawing, and those stay off here
+    function addon.Boxer(key)
+        local owns = _G.BoxerUIOwns
+        return owns ~= nil and owns(key) == true
+    end
+    addon.meterQuiet = addon.Boxer("deepster") or nil
+    addon.chatQuiet = addon.Boxer("gabby") or nil
+    addon.bagsQuiet = addon.Boxer("bagtastic") or nil
+    addon.shamanQuiet = addon.Boxer("lazyshaman") or nil
+    addon.blessQuiet = function() return addon.Boxer("pallyative") end
+    addon.boxerExtras = addon.Boxer("extras") or nil
+    addon.skillQuiet = addon.Boxer("skillbench") or Here("Skillbench") or nil
     -- Heyo (the whisper messenger) is part of this addon and on to start with; it steps aside when switched off in the options
     -- or when the separate Heyo addon is installed. Answers nil, "option" or "standalone".
     function addon.HeyoOff()
-        if Here("Heyo") then return "standalone" end
+        if Here("Heyo") or addon.Boxer("heyo") then return "standalone" end
         local ok, d = pcall(addon.GetDB)
         if ok and type(d) == "table" and d.heyoOn == false then return "option" end
         return nil

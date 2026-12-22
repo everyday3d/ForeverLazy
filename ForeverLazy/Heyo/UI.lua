@@ -154,7 +154,17 @@ local function MakeAvatar(parent, size)
         local tex, coords = UI.PhotoFor(class, photo)
         if tex then
             av.icon:SetTexture(tex)
-            if coords then av.icon:SetTexCoord(coords[1], coords[2], coords[3], coords[4]) else av.icon:SetTexCoord(0, 1, 0, 1) end
+            -- a round cut-out (mask) and a crop (tex coords) cannot be on one texture: where the game refuses the crop, drop the cut-out
+            local function Crop()
+                if coords then av.icon:SetTexCoord(coords[1], coords[2], coords[3], coords[4]) else av.icon:SetTexCoord(0, 1, 0, 1) end
+            end
+            if not pcall(Crop) then
+                pcall(av.icon.SetMask, av.icon, nil)
+                local i2 = math.max(3, math.floor(size * 0.16))
+                av.icon:ClearAllPoints()
+                av.icon:SetPoint("TOPLEFT", i2, -i2); av.icon:SetPoint("BOTTOMRIGHT", -i2, i2)
+                pcall(Crop)
+            end
             av.icon:Show(); av.letter:SetText("")
         else
             av.icon:Hide()
@@ -951,15 +961,14 @@ local function SendNow(fx)
         if not addon.Edit(c, m, text) then addon.Print("Too late to edit that one, or nothing changed.") end
         ClearBox(); return
     end
-    local sentChat, sentMsg = addon.SendChat(c, text, replyTo and replyTo.h or nil)
+    local quoted = replyTo and replyTo.h or nil
+    -- the box is emptied first: if redrawing the chat fails, the words must not stay there to be sent twice
+    ClearBox()
+    win.edit.hint:Hide()
+    replyTo = nil; UpdateReplyChip()
+    local sentChat, sentMsg = addon.SendChat(c, text, quoted)
     if fx and sentMsg then addon.SendEffect(sentChat or c, sentMsg, fx); UI.Changed(c.key, true) end
     addon.PlaySendSound()
-    replyTo = nil; UpdateReplyChip()
-    win.edit:SetText("")
-    win.edit.hint:Hide()
-    Store.SetDraft(DB(), c.name, "")
-    win.hadDraft = false
-    UpdateCounter()
     win.edit:SetFocus()
 end
 
@@ -2124,9 +2133,9 @@ local function PopSend(p)
     local text, missing = Store.Expand(raw, Context(c))
     if not text then addon.Print("Can't fill in {" .. missing .. "} right now."); return end
     if #text > Store.LIMIT then addon.Print("That's over " .. Store.LIMIT .. " characters. Shorten it and send again."); return end
-    addon.Send(c.name, text)
     p.edit:SetText(""); p.edit.hint:Show()
     Store.SetDraft(DB(), c.name, "")
+    addon.Send(c.name, text)
     p.edit:SetFocus()
 end
 

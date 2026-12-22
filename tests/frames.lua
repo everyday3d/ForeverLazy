@@ -329,6 +329,12 @@ test("player frame: portrait, bars and rested reach", function()
     assert(p.health.value == 50 and p.power.value == 30 and p.xp.value == 5 and p.hpText.text == 50)
     F.DB().player3d = false; F.Apply()
     assert(p.flat.shown and not p.model.shown and portraits > 0)
+    -- the experience can ride round the portrait instead of the strip
+    F.DB().playerXPRing = true; F.Apply()
+    assert(p.xpRing and p.xpRing.shown and not p.xp.shown)
+    assert(p.xpRing.shown and not p.xp.shown and p.xpRing.fill.cd)
+    F.DB().playerXPRing = false; F.Apply()
+    assert(p.xp.shown and not p.xpRing.shown)
     GetMaxPlayerLevel = function() return 12 end
     fire("PLAYER_LEVEL_UP")
     assert(not p.xp.shown and p.power.height == 18)
@@ -360,6 +366,9 @@ end)
 test("levels and colours of a target", function()
     assert(F.LevelText(24) == "24" and F.LevelText(-1) == "??" and F.LevelText(30, "elite") == "30+")
     assert(F.LevelText(-1, "worldboss") == "boss" and F.LevelText(nil) == "")
+-- the crest on a frame: elites gold, rares silver, bosses (world bosses, and skull-level elites) red
+assert(F.DecoKind("elite", 30) == "elite" and F.DecoKind("rareelite", 30) == "rare" and F.DecoKind("rare", 20) == "rare")
+assert(F.DecoKind("worldboss", -1) == "boss" and F.DecoKind("elite", -1) == "boss" and F.DecoKind("normal", 20) == nil and F.DecoKind(nil, nil) == nil)
     UnitIsPlayer, UnitReaction = function() return false end, function() return 2 end
     local r, g = F.UnitColor("target")
     assert(r > g)
@@ -385,11 +394,11 @@ test("class coloured bars can be switched off, on both kinds of frame", function
     db.classColor, RAID_CLASS_COLORS = true, nil
 end)
 
-test("my buffs sit above my frame and my debuffs under it", function()
+test("my buffs sit above my frame and my debuffs stack above them, clear of the action bars", function()
     local p = F.Units.frames.player
     assert(p.rows[1][1].ring.point[1] == "BOTTOMLEFT" and p.rows[1][1].ring.point[3] == "TOPLEFT")
-    assert(p.rows[2][1].ring.point[1] == "TOPLEFT" and p.rows[2][1].ring.point[3] == "BOTTOMLEFT")
-    assert(p.rows[1][1].ring.point[5] == 1 and p.rows[2][1].ring.point[5] == -1)
+    assert(p.rows[2][1].ring.point[1] == "BOTTOMLEFT" and p.rows[2][1].ring.point[3] == "TOPLEFT")
+    assert(p.rows[1][1].ring.point[5] == 1 and p.rows[2][1].ring.point[5] > p.rows[1][1].ring.point[5])
     auras.player = { { icon = 3 } }
     F.DB().playerDebuffs = false; F.Apply()
     assert(p.rows[1][1].shown and not p.rows[2][1].shown)
@@ -508,7 +517,7 @@ test("every unit frame has buffs above and debuffs under, and its own tick box s
     for key, flip in pairs({ player = "playerFlip", target = "targetFlip", targettarget = "totFlip" }) do
         local f = F.Units.frames[key]
         F.Apply()
-        assert(Side(f, "HELPFUL") == "above" and Side(f, "HARMFUL") == "under", key)
+        assert(Side(f, "HELPFUL") == "above" and Side(f, "HARMFUL") == (key == "player" and "above" or "under"), key)
         db[flip] = true; F.Apply()
         assert(Side(f, "HELPFUL") == "under" and Side(f, "HARMFUL") == "above", key .. " reversed")
         db[flip] = false; F.Apply()
@@ -797,7 +806,8 @@ test("inside Forever Lazy it does nothing until its option is on, and keeps its 
 end)
 test("skins: Classic to start, every pick has its pictures, and Classic puts the plain rim back", function()
     assert(F.DEFAULTS.skin == "classic")
-    assert(F.NextSkin("classic") == "capsule" and F.NextSkin("classic", true) == "arcane" and F.NextSkin("arcane") == "classic")
+    assert(F.NextSkin("classic") == "capsule" and F.NextSkin("classic", true) == "glass" and F.NextSkin("arcane") == "glass" and F.NextSkin("glass") == "classic")
+    assert(F.SkinName("glass") == "Glass")
     assert(F.SkinName("nonsense") == "Classic")
     for _, s in ipairs(F.SKINS) do
         for _, part in ipairs(s.key == "classic" and {} or { "body", "over", "cap" }) do

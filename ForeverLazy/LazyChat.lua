@@ -6,6 +6,7 @@ local ADDON, ns = ...
 local L = ns.L
 local addon = ns.addon
 local Print = addon.Print
+if addon.chatQuiet then return end   -- the standalone Gabby stands aside when Forever Lazy is installed
 
 local function DB() return addon.GetDB() end
 
@@ -19,10 +20,14 @@ local TABS = {
     { key = "whisper", name = "Whispers" },
     { key = "loot", name = "Loot" },
 }
+if addon.chatNoWhispers then
+    -- Gabby: whispers are Heyo's job. They still show in General, there is just no tab (or people row) for them
+    for i, spec in ipairs(TABS) do if spec.key == "whisper" then table.remove(TABS, i) break end end
+end
 local KINDS = {
     guild = { "GUILD", "OFFICER", "GUILD_ACHIEVEMENT" },
     party = { "PARTY", "PARTY_LEADER", "RAID", "RAID_LEADER", "RAID_WARNING", "INSTANCE_CHAT", "INSTANCE_CHAT_LEADER" },
-    whisper = { "WHISPER", "WHISPER_INFORM", "BN_WHISPER", "BN_WHISPER_INFORM" },
+    whisper = (not addon.chatNoWhispers) and { "WHISPER", "WHISPER_INFORM", "BN_WHISPER", "BN_WHISPER_INFORM" } or nil,
     loot = { "LOOT", "MONEY", "CURRENCY", "TRADESKILLS" },
 }
 local RIVALS = { "Prat-3.0", "Chattynator", "ElvUI", "Glass", "ls_Glass" }
@@ -175,7 +180,7 @@ local function BringBack()
         tabs.all.log:AddMessage(line[1], line[2], line[3], line[4])
         local tab = line[5] and tabs[line[5]]
         if tab then tab.log:AddMessage(line[1], line[2], line[3], line[4]) end
-        if line[5] == "whisper" then ToPerson(line[1], line[2], line[3], line[4], nil, true) end
+        if line[5] == "whisper" and tabs.whisper then ToPerson(line[1], line[2], line[3], line[4], nil, true) end
     end
     tabs.all.log:AddMessage("|cff9a9a9a" .. L("--- earlier ---") .. "|r")
 end
@@ -203,7 +208,7 @@ local function Receive(text, r, g, b, id, old)
     local tab = kind and tabs[kind]
     if not tab then return end
     tab.log:AddMessage(text, r, g, b)
-    if kind == "whisper" then ToPerson(text, r, g, b, id, old) end
+    if kind == "whisper" and tabs.whisper then ToPerson(text, r, g, b, id, old) end
     -- what I cannot see right now is counted: whispers always, the rest only while neither it nor General is open
     if not old and current ~= kind and kind ~= "loot" and (kind == "whisper" or current ~= "all") then
         tab.unread = tab.unread + 1
@@ -369,6 +374,7 @@ PaintPeople = function()
     if who and not people[who] then who = nil end
     local chosen = current == "whisper" and who and people[who] or nil
     for _, p in pairs(people) do p.log:SetShown(p == chosen) end
+    if not tabs.whisper then return end
     local whisper = tabs.whisper.log
     whisper:SetShown(current == "whisper" and not chosen)
     local top = row and -36 or -12
@@ -436,7 +442,9 @@ function addon.ChatHeard(event, msg, sender)
     if key ~= "whisper" and not NamesMe(msg, sender) then return end
     Wake()
     local tab = tabs[key]
-    tab.flash = current == key and 3 or true        -- a tab I am not looking at flashes until I open it
+    if tab then tab.flash = current == key and 3 or true end        -- a tab I am not looking at flashes until I open it (Gabby has no Whispers tab: only the sound)
+    if not tab and key ~= "whisper" then return end
+    if not tab and addon.WhisperElsewhere and addon.WhisperElsewhere() then return end   -- Heyo or another whisper addon makes its own sound
     local now = GetTime and GetTime() or 0
     if PlaySound and now - sounded > 2 then
         sounded = now

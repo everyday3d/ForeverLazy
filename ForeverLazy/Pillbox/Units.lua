@@ -182,9 +182,17 @@ heart:SetScript("OnUpdate", function(_, elapsed)
 end)
 
 -- class colour for players (plain green when that is unticked), friendly / neutral / hostile for everything else, grey when someone else has the kill
+-- a real player, not a townsfolk or guard that happens to have a class: the unit's id says which
+local function RealPlayer(unit)
+    if unit == "player" then return true end
+    local guid = Plain(UnitGUID, unit)
+    if type(guid) == "string" then return guid:find("^Player") ~= nil end
+    return Plain(UnitIsPlayer, unit) and true or false
+end
+
 function F.UnitColor(unit)
     if unit ~= "player" and Plain(UnitIsTapDenied, unit) then return 0.45, 0.45, 0.45 end
-    if unit == "player" or Plain(UnitIsPlayer, unit) then
+    if RealPlayer(unit) then
         if F.DB().classColor == false then return 0.35, 0.7, 0.35 end
         local ok, _, class = pcall(UnitClass, unit)
         local c = ok and not F.Hidden(class) and class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
@@ -253,6 +261,47 @@ function F.LevelText(level, kind)
     return s
 end
 
+-- what kind of creature this is, for the crest on its frame: "boss" (a world boss, or a skull-level creature that is not a plain
+-- enemy of my level), "elite", "rareelite", "rare", or nil for everything else
+function F.DecoKind(kind, level)
+    if kind == "worldboss" then return "boss" end
+    if (kind == "elite" or kind == "rareelite") and level == -1 then return "boss" end
+    if kind == "elite" then return "elite" end
+    if kind == "rareelite" then return "rare" end
+    if kind == "rare" then return "rare" end
+    return nil
+end
+local DECO_RIM = { boss = { 0.85, 0.16, 0.16 }, elite = { 1, 0.78, 0.2 }, rare = { 0.82, 0.88, 0.98 } }
+local function Deco(f)
+    local spec = f.spec
+    if not (spec.key == "target" or spec.key == "focus" or spec.key == "targettarget") then return end
+    local kind
+    if F.DB().eliteLook ~= false and UnitExists and UnitExists(spec.unit) and not Placing(f) and not (UnitIsPlayer and UnitIsPlayer(spec.unit)) then
+        local level = Get(UnitLevel, spec.unit)
+        kind = F.DecoKind(Plain(UnitClassification, spec.unit), (not F.Hidden(level)) and level or nil)
+    end
+    if not f.crest then
+        if not kind then return end
+        local holder = CreateFrame("Frame", nil, f)
+        holder:SetFrameLevel(f:GetFrameLevel() + 7)
+        local w = spec.bodyW * 0.8
+        holder:SetSize(w, w / 4)
+        holder:SetPoint("BOTTOM", f.body, "TOP", 0, 1)
+        f.crest = holder
+        f.crest.tex = holder:CreateTexture(nil, "ARTWORK")
+        f.crest.tex:SetAllPoints()
+    end
+    if kind then
+        f.crest.tex:SetTexture(MEDIA .. "deco_" .. kind .. ".tga")
+        f.crest:Show()
+        local c = DECO_RIM[kind]
+        f.rim:SetVertexColor(c[1], c[2], c[3], 1)
+    else
+        f.crest:Hide()
+        f.rim:SetVertexColor(RIM[1], RIM[2], RIM[3], 1)
+    end
+end
+
 local function Name(f)
     local unit = f.spec.unit
     if Placing(f) then
@@ -261,6 +310,7 @@ local function Name(f)
         return
     end
     f.name:SetText(Get(UnitName, unit))
+    pcall(Deco, f)
     if not f.level then return end
     local level = Get(UnitLevel, unit)
     if F.Hidden(level) then Number(f.level, level)
@@ -289,6 +339,19 @@ local function Resting(f)
     f.zzz:SetShown(show and true or false)
 end
 
+-- fill the xp ring to a fraction (0 to 1): the cooldown clock swept that far, however long it is left to run
+local RING_SPAN = 100      -- short, so the start time (now minus the part swept) is never before the game clock began
+local function RingTo(cd, frac)
+    if frac and frac > 0 then
+        cd:SetCooldown((GetTime and GetTime() or 0) - math.min(frac, 0.999) * RING_SPAN, RING_SPAN)
+        if cd.Pause then cd:Pause() end
+        cd:Show()
+    else
+        if cd.Clear then cd:Clear() end
+        cd:Hide()
+    end
+end
+
 local function Experience(f)
     if not f.xp then return end
     local xp, top = Get(UnitXP, "player"), Get(UnitXPMax, "player")
@@ -296,11 +359,20 @@ local function Experience(f)
     local cap = Plain(GetMaxPlayerLevel)
     local maxed = level and cap and level >= cap
     local show = F.DB().playerXP ~= false and Has(xp) and Has(top) and not maxed
-    f.xp:SetShown(show and true or false)
-    f.power:SetHeight(show and f.spec.powerH or f.spec.powerH + 5)     -- the mana bar takes the strip's room when there is none
+    local ring = F.DB().playerXPRing == true and f.xpRing
+    local strip = show and not ring
+    f.xp:SetShown(strip and true or false)
+    f.power:SetHeight(strip and f.spec.powerH or f.spec.powerH + 5)     -- the mana bar takes the strip's room when there is none
+    if f.xpRing then f.xpRing:SetShown((show and ring) and true or false) end
     if not show then return end
-    Fill(f.xp, xp, top)
     local reach = F.RestedReach(xp, Get(GetXPExhaustion), top)
+    if ring then
+        local frac = (type(xp) == "number" and type(top) == "number" and top > 0) and (xp / top) or 0
+        RingTo(f.xpRing.rested, reach and (reach / top) or 0)
+        RingTo(f.xpRing.fill, frac)
+        return
+    end
+    Fill(f.xp, xp, top)
     Fill(f.xp.rested, reach or 0, reach and top or 1)
 end
 
@@ -384,16 +456,67 @@ local function Clear(icon)
     if icon.hover then icon.hover:Hide() end
 end
 
+-- the game's Bonus XP effect is not shown as an icon: it is built into the player frame (a small gold +XP with the time left,
+-- just above the experience bar)
+local function Ignored(a)
+    local ok, hide = pcall(function()
+        local n = a.name
+        if type(n) ~= "string" then return false end
+        n = n:lower()
+        if n == "boosted rest" then return true end              -- what the game calls it here
+        return n:find("bonus", 1, true) ~= nil and (n:find("xp", 1, true) ~= nil or n:find("experience", 1, true) ~= nil)
+    end)
+    return ok and hide or false
+end
+
+local function BonusXP(f, a)
+    if not f.level then return end
+    if not a then
+        if f.bonusBadge then f.bonusBadge:Hide() end
+        f.bonusEnds = nil
+        return
+    end
+    if not f.bonusBadge then
+        -- part of the frame itself: beside your level, on the mana bar, in bright green so it stands out from the gold and blue
+        local fs = f.power:CreateFontString(nil, "OVERLAY")
+        fs:SetFont(STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF", 12, "OUTLINE")
+        fs:SetPoint("LEFT", f.level, "RIGHT", 10, 0)
+        fs:SetTextColor(0.35, 1, 0.45)
+        f.bonusBadge = fs
+        local ticker = CreateFrame("Frame", nil, f)
+        ticker.acc = 1
+        ticker:SetScript("OnUpdate", function(self, e)
+            self.acc = self.acc + e
+            if self.acc < 1 or not f.bonusEnds then return end
+            self.acc = 0
+            local left = f.bonusEnds - GetTime()
+            if left >= 3600 then fs:SetText(string.format("+XP %dh", math.ceil(left / 3600)))
+            elseif left > 0 then fs:SetText(string.format("+XP %dm", math.ceil(left / 60)))
+            else fs:SetText("+XP") end
+        end)
+    end
+    local ends
+    pcall(function() if type(a.expirationTime) == "number" and a.expirationTime > 0 then ends = a.expirationTime end end)
+    f.bonusEnds = ends
+    local left = ends and (ends - GetTime()) or 0
+    f.bonusBadge:SetText(left >= 3600 and string.format("+XP %dh", math.ceil(left / 3600)) or left > 0 and string.format("+XP %dm", math.ceil(left / 60)) or "+XP")
+    f.bonusBadge:Show()
+end
 -- the rows of round icons above or under a frame
 local function Auras(f)
     local big = 0
+    local bonus
     for r, row in ipairs(f.spec.rows) do
         local icons, n = f.rows[r], 0
         if F.DB()[row.option] ~= false and C_UnitAuras and C_UnitAuras.GetAuraDataByIndex and not Placing(f) then
             for i = 1, 40 do
                 local ok, a = pcall(C_UnitAuras.GetAuraDataByIndex, f.spec.unit, i, row.filter)
-                if not ok or not a then break end
-                if f.strip and row.filter == "HELPFUL" and big < BIGS and CanStrip(f.spec.unit, a) then
+                if ok and not a then break end              -- the end of the list
+                if not ok then a = nil end                  -- one the game would not hand over: skip it, keep the rest
+                if not a then
+                elseif Ignored(a) then
+                    bonus = a
+                elseif f.strip and row.filter == "HELPFUL" and big < BIGS and CanStrip(f.spec.unit, a) then
                     big = big + 1
                     Show(f.strip[big], f.spec.unit, a, i)
                 elseif n < #icons then
@@ -407,6 +530,7 @@ local function Auras(f)
     if f.strip then
         for i = big + 1, BIGS do Clear(f.strip[i]) end
     end
+    BonusXP(f, bonus)
 end
 --------------------------------------------------------------------------------
 -- The cast bar, over the mana bar while casting or channelling: mine, and the target's
@@ -692,6 +816,12 @@ for _, e in ipairs({ "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_STOP", "UNIT_SPELLC
     end)
 end
 
+-- a new target may be half way through a cast already: no cast event comes for that, so look as the target changes
+F.On("PLAYER_TARGET_CHANGED", function()
+    local f = frames.target
+    if f then Cast(f) end
+end)
+
 -- the game's own cast bar, which mine replaces
 local castHidden = false
 local function HideGameCast()
@@ -946,14 +1076,15 @@ local function Build(spec)
     f.power = Bar(body, shape, spec.bodyW, spec.powerH)
     f.power:SetPoint("TOPLEFT", f.health, "BOTTOMLEFT", 0, -1)
     if spec.xp then
-        f.xp = Bar(body, shape, spec.bodyW, 4)
+        f.xp = Bar(body, shape, spec.bodyW, 5)
         f.xp:SetPoint("BOTTOMLEFT", body, "BOTTOMLEFT")
-        f.xp:SetStatusBarColor(0.55, 0.3, 0.82)
+        f.xp.back:SetColorTexture(0.02, 0.02, 0.04, 1)      -- a dark track, so the purple stands out
+        f.xp:SetStatusBarColor(0.78, 0.45, 1)
         -- rested reaches further than the experience, drawn behind it
         f.xp.rested = CreateFrame("StatusBar", nil, f.xp)
         f.xp.rested:SetStatusBarTexture(WHITE)
         f.xp.rested:SetAllPoints()
-        f.xp.rested:SetStatusBarColor(0.25, 0.49, 0.86, 0.45)
+        f.xp.rested:SetStatusBarColor(0.3, 0.7, 1, 0.8)
         Mask(f.xp.rested, f.xp.rested:GetStatusBarTexture(), shape, body)
     end
 
@@ -963,6 +1094,47 @@ local function Build(spec)
     face:SetPoint(spec.right and "TOPRIGHT" or "TOPLEFT")
     face:SetFrameLevel(f:GetFrameLevel() + 6)
     f.face = face
+    if spec.xp then
+        -- the experience as a ring round the portrait (an option): a dark track, rested behind, experience in front
+        local xr = CreateFrame("Frame", nil, f)
+        xr:SetPoint("CENTER", face, "CENTER")
+        xr:SetSize(spec.height + 12, spec.height + 12)
+        xr:SetFrameLevel(f:GetFrameLevel() + 7)
+        local track = xr:CreateTexture(nil, "BACKGROUND")
+        track:SetAllPoints()
+        track:SetTexture(MEDIA .. "xp_ring.tga")
+        track:SetVertexColor(0.10, 0.11, 0.16, 0.95)      -- a dark track; the gold marks show how many bubbles are still to earn
+        local function Clock(r, g, b, a)
+            local cd = CreateFrame("Cooldown", nil, xr, "CooldownFrameTemplate")
+            cd:SetAllPoints()
+            cd:SetSwipeTexture(MEDIA .. "xp_ring.tga")
+            cd:SetSwipeColor(r, g, b, a)
+            cd:SetDrawEdge(false); cd:SetDrawBling(false)
+            cd:SetReverse(true)
+            cd:SetHideCountdownNumbers(true)
+            cd.noCooldownCount = true
+            cd:Hide()
+            return cd
+        end
+        xr.rested = Clock(0.3, 0.7, 1, 0.8)
+        xr.fill = Clock(0.78, 0.45, 1, 1)
+        -- the marks: twenty little dividers across the ring, like the notches on the game's experience bar (a bubble is 5%)
+        local marks = CreateFrame("Frame", nil, xr)
+        marks:SetAllPoints()
+        marks:SetFrameLevel(xr:GetFrameLevel() + 6)
+        local mid = (spec.height + 2.5) / 2            -- the middle of the ring's band
+        for i = 0, 19 do
+            local ang = math.rad(i * 18)
+            local m = marks:CreateTexture(nil, "OVERLAY")
+            m:SetColorTexture(0.96, 0.78, 0.38, 0.95)
+            m:SetSize(1.6, 6)
+            m:SetPoint("CENTER", marks, "CENTER", mid * math.sin(ang), mid * math.cos(ang))
+            if m.SetRotation then m:SetRotation(-ang) end
+        end
+        xr.marks = marks
+        xr:Hide()
+        f.xpRing = xr
+    end
     Disc(face, "BACKGROUND", spec.height, RIM[1], RIM[2], RIM[3]):SetPoint("CENTER")
     Disc(face, "BORDER", spec.height - 4, 0.14, 0.14, 0.18):SetPoint("CENTER")
     f.flat = face:CreateTexture(nil, "ARTWORK")
@@ -998,6 +1170,9 @@ local function Build(spec)
     f.name:SetJustifyH(near)
     f.name:SetWordWrap(false)
     if not spec.small then
+        -- the name of the player and the target: bigger, so it reads at a glance
+        pcall(f.name.SetFont, f.name, STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF", 16, "OUTLINE")
+        f.name:SetWidth(130)
         f.hpText = Text(words, far, -into * 18)
         -- health is the number to read from across the room: bigger and outlined, the others stay small
         pcall(f.hpText.SetFont, f.hpText, STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF", 18, "OUTLINE")
@@ -1195,14 +1370,21 @@ local function Arrange(f)
     local db, spec = F.DB(), f.spec
     local flipped = db[spec.flip] == true
     local lift = 0
+    -- the player's debuffs stack above the buffs, clear of the action bars under the frame
+    local stacked = spec.key == "player" and not flipped
+    local rowH = (spec.icon or ICON) + 4
     for r, row in ipairs(spec.rows) do
         local above = (row.filter == "HELPFUL") ~= flipped
+        if stacked then above = true end
         local shown = db[row.option] ~= false
-        if above and shown then lift = (spec.icon or ICON) + 4 end
+        local up = 0
+        if stacked and row.filter == "HARMFUL" and db[spec.rows[1].option] ~= false then up = rowH end
+        if above and shown and not (stacked and row.filter == "HARMFUL") then lift = rowH end
+        if stacked and row.filter == "HARMFUL" and shown then lift = lift + rowH end
         for _, t in ipairs(f.rows[r]) do
-            Pin(t.ring, f, above, t.x - 1, 1)
+            Pin(t.ring, f, above, t.x - 1, 1 + up)
             if t.cancel then
-                Pin(t.cancel, f, above, t.x, 2)
+                Pin(t.cancel, f, above, t.x, 2 + up)
                 t.cancel:SetShown(shown)
             end
         end
@@ -1287,9 +1469,137 @@ end
 About({ "UNIT_HEALTH", "UNIT_MAXHEALTH", "UNIT_HEAL_PREDICTION", "UNIT_CONNECTION", "UNIT_FLAGS", "UNIT_FACTION" }, Health)
 About({ "UNIT_POWER_UPDATE", "UNIT_POWER_FREQUENT", "UNIT_MAXPOWER", "UNIT_DISPLAYPOWER" }, Power)
 About({ "UNIT_AURA" }, Auras)
+-- and look again every couple of seconds, so a missed or half-done aura update can never leave the icons blank for long
+do
+    local tick, acc = CreateFrame("Frame"), 0
+    tick:SetScript("OnUpdate", function(_, e)
+        acc = acc + e
+        if acc < 2 then return end
+        acc = 0
+        local f = frames.player
+        if f and f.rows and not InCombatLockdown() then Auras(f) end
+    end)
+end
+F.On("PLAYER_REGEN_ENABLED", function() local f = frames.player; if f and f.rows then Auras(f) end end)
 About({ "UNIT_PORTRAIT_UPDATE", "UNIT_MODEL_CHANGED" }, Portrait)
 About({ "UNIT_NAME_UPDATE", "UNIT_LEVEL", "UNIT_CLASSIFICATION_CHANGED" }, Name)
 
+-- hover the experience bar or the ring round the portrait for the details. It watches the cursor instead of taking the mouse,
+-- so it never gets in the way of clicking the frame.
+local function Thousands(n)
+    local s = tostring(math.floor((n or 0) + 0.5))
+    local out = s:reverse():gsub("(%d%d%d)", "%1,"):reverse()
+    return (out:gsub("^,", ""))
+end
+
+-- the quests in the journal that are finished but not handed in: how many, and the experience they would give
+local function DoneQuests()
+    local count, xp = 0, 0
+    local Q = C_QuestLog
+    if not (Q and Q.GetNumQuestLogEntries and Q.GetInfo) then return 0, 0 end
+    local ok, n = pcall(Q.GetNumQuestLogEntries)
+    if not ok or type(n) ~= "number" then return 0, 0 end
+    for i = 1, n do
+        local ok2, info = pcall(Q.GetInfo, i)
+        if ok2 and type(info) == "table" and not info.isHeader and info.questID then
+            local id = info.questID
+            local ready = false
+            pcall(function()
+                if Q.ReadyForTurnIn then ready = Q.ReadyForTurnIn(id) and true or false
+                elseif Q.IsComplete then ready = Q.IsComplete(id) and true or false end
+            end)
+            if ready then
+                count = count + 1
+                local give
+                pcall(function()
+                    if GetQuestLogRewardXP then give = GetQuestLogRewardXP(id) end
+                    if (type(give) ~= "number" or give == 0) and SelectQuestLogEntry and GetRewardXP then
+                        SelectQuestLogEntry(info.questLogIndex or i); give = GetRewardXP()
+                    end
+                end)
+                if type(give) == "number" then xp = xp + give end
+            end
+        end
+    end
+    return count, xp
+end
+
+local function XPTip(f)
+    local xp, top = Get(UnitXP, "player"), Get(UnitXPMax, "player")
+    if not (Has(xp) and Has(top) and type(xp) == "number" and type(top) == "number" and top > 0) then return false end
+    local owner = (f.xp and f.xp:IsShown()) and f.xp or f.face
+    GameTooltip:SetOwner(owner, "ANCHOR_TOP")
+    local level = Plain(UnitLevel, "player")
+    GameTooltip:AddLine("Experience" .. (level and ("  -  level " .. level) or ""), 1, 0.82, 0.3)
+    local pct = xp / top * 100
+    GameTooltip:AddDoubleLine("This level", string.format("%s / %s  (%.1f%%)", Thousands(xp), Thousands(top), pct), 0.8, 0.8, 0.85, 1, 1, 1)
+    GameTooltip:AddDoubleLine("To go", string.format("%s  (%.1f%%)", Thousands(top - xp), 100 - pct), 0.8, 0.8, 0.85, 1, 1, 1)
+    GameTooltip:AddDoubleLine("Bubbles left", string.format("%d of 20", math.ceil((top - xp) / top * 20 - 0.0001)), 0.8, 0.8, 0.85, 0.96, 0.78, 0.38)
+    local rested = Get(GetXPExhaustion)
+    if Has(rested) and type(rested) == "number" and rested > 0 then
+        GameTooltip:AddDoubleLine("Rested", string.format("%s  (%.0f%% of a level)", Thousands(rested), rested / top * 100), 0.3, 0.7, 1, 1, 1, 1)
+        GameTooltip:AddLine("Kills give double experience until it runs out.", 0.6, 0.6, 0.65, true)
+    else
+        GameTooltip:AddDoubleLine("Rested", "none", 0.3, 0.7, 1, 0.7, 0.7, 0.7)
+    end
+    local done, doneXP = DoneQuests()
+    if done > 0 then
+        GameTooltip:AddLine(" ")
+        GameTooltip:AddDoubleLine("Finished quests to hand in", tostring(done), 1, 0.82, 0.3, 1, 1, 1)
+        if doneXP > 0 then
+            local after = xp + doneXP
+            GameTooltip:AddDoubleLine("They would give", string.format("%s  (%.1f%% of a level)", Thousands(doneXP), doneXP / top * 100), 1, 0.82, 0.3, 1, 1, 1)
+            if after >= top then GameTooltip:AddLine("Enough to take you to the next level!", 0.35, 1, 0.45, true)
+            else GameTooltip:AddDoubleLine("You would be at", string.format("%.1f%% of this level", after / top * 100), 0.8, 0.8, 0.85, 1, 1, 1) end
+        end
+    else
+        GameTooltip:AddLine(" ")
+        GameTooltip:AddDoubleLine("Finished quests to hand in", "none", 1, 0.82, 0.3, 0.7, 0.7, 0.7)
+    end
+    if Plain(IsResting) then GameTooltip:AddLine("You are resting: rested experience is building.", 0.6, 0.9, 0.6, true) end
+    if f.bonusEnds and f.bonusEnds - GetTime() > 0 then
+        local left = f.bonusEnds - GetTime()
+        GameTooltip:AddDoubleLine("Bonus XP", left >= 3600 and string.format("%.1f hours left", left / 3600) or string.format("%d min left", math.ceil(left / 60)), 0.35, 1, 0.45, 1, 1, 1)
+    end
+    GameTooltip:Show()
+    return true
+end
+
+do
+    local watch, acc, shown = CreateFrame("Frame"), 0, false
+    watch:SetScript("OnUpdate", function(_, e)
+        acc = acc + e
+        if acc < 0.1 then return end
+        acc = 0
+        local f = frames.player
+        local over = false
+        if f and f.face and GameTooltip and f:IsVisible() then
+            local cx, cy = GetCursorPosition()
+            local s = f:GetEffectiveScale()
+            cx, cy = cx / s, cy / s
+            if f.xp and f.xp:IsShown() then
+                local l, r, t, b = f.xp:GetLeft(), f.xp:GetRight(), f.xp:GetTop(), f.xp:GetBottom()
+                if l and cx >= l - 2 and cx <= r + 2 and cy >= b - 3 and cy <= t + 3 then over = true end
+            end
+            if not over and f.xpRing and f.xpRing:IsShown() then
+                local mx, my = f.face:GetCenter()
+                if mx then
+                    local d = math.sqrt((cx - mx) ^ 2 + (cy - my) ^ 2)
+                    local half = f.spec.height / 2
+                    if d >= half - 2 and d <= half + 7 then over = true end
+                end
+            end
+        end
+        if over then
+            -- redraw about once a second so the numbers keep up
+            watch.n = ((watch.n or 0) + 1) % 10
+            if not shown or watch.n == 0 then shown = XPTip(f) end
+        elseif shown then
+            shown = false
+            if GameTooltip then GameTooltip:Hide() end
+        end
+    end)
+end
 F.On("INCOMING_RESURRECT_CHANGED", function() for _, f in pairs(frames) do Health(f) end end)
 
 local function Refresh(key) local f = frames[key]; if f then Update(f) end end

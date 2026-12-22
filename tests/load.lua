@@ -54,7 +54,7 @@ ForeverLazyDB = nil
 local files = {}
 for line in io.lines(dir .. "/ForeverLazy.toc") do
     line = line:gsub("\r$", "")
-    if line ~= "" and not line:find("^#") and line:find("%.lua$") then files[#files + 1] = line:gsub("\\", "/") end
+    if line ~= "" and not line:find("^#") and line:find("%.lua$") and not line:find("^libs") then files[#files + 1] = line:gsub("\\", "/") end
 end
 
 local ns = {}

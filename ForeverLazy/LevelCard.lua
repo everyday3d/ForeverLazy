@@ -4,6 +4,7 @@
 --   /lazy levelcard on|off    show it by itself when I level up, or not
 -- The counting is a handful of events and runs either way, so a card ticked part way through a level has its numbers.
 local ADDON, ns = ...
+if ns.addon and ns.addon.boxerExtras then return end   -- BoxerUI has this one
 local L = ns.L
 local addon = ns.addon
 local function LookSkin(b) return addon.Look and addon.Look.Skin(b) or b end

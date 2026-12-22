@@ -3,6 +3,7 @@
 --   /lazy pet on|off   turn the reminder on or off
 --   /lazy pet test     show the reminder for a few seconds
 local ADDON, ns = ...
+if ns.addon and ns.addon.boxerExtras then return end   -- BoxerUI has this one
 local L = ns.L
 local addon = ns.addon
 local Print = addon.Print

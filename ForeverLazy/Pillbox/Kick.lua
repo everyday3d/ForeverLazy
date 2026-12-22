@@ -63,6 +63,7 @@ function Kick.Spell()
         local name = SpellName(rank1)
         local id = name and have[name]
         if not id and IsSpellKnown and IsSpellKnown(rank1, true) then id = rank1 end     -- a pet's spell
+        if not id and IsPlayerSpell and IsPlayerSpell(rank1) then id = rank1 end         -- mine, if the book did not say
         if id then
             if Usable(id) then return id, rank1 end
             if not first then first, firstRank = id, rank1 end

@@ -2,7 +2,7 @@
 -- Shared by every kind of frame (raid now, unit frames later): settings, what the game will tell about a unit, events and
 -- commands. The game may hide some values from addons (health above all): those are only ever handed straight to the
 -- widgets that can draw them, never added up or compared.
---   /pillbox           options (/pbuf does the same)
+--   /pillbox           options (/pbuf and /pb do the same)
 --   /pillbox test [n]      preview with n sample players (5, 10, 25, 40); /pillbox test off
 --   /pillbox lock          lock the frames in place, or let them be dragged again
 --   /pillbox reset         put the frames back in the middle
@@ -27,6 +27,7 @@ function F.Wanted()
     local loaded = (C_AddOns and C_AddOns.IsAddOnLoaded) or IsAddOnLoaded
     if loaded and loaded("PillboxUF") then return false end
     local host = ns.host and ns.host.addon
+    if host and host.Boxer and host.Boxer("pillbox") then return false end      -- BoxerUI draws the unit frames
     local db = host and host.GetDB and host.GetDB()
     return db ~= nil and db.pillbox == true
 end
@@ -40,7 +41,7 @@ local DEFAULTS = {
         [40] = { width = 64, height = 36, spacing = 3, horizontal = false, x = -300, y = 80 },
     },
     mana = true, rangeFade = true, aggroTint = true, classColor = true, solo = false, heals = true, group = true, hideGame = true, locked = false, skin = "classic",
-    player = true, player3d = true, playerLively = true, playerXP = true, playerBuffs = true, playerDebuffs = true, playerFlip = false, playerTick = true, playerResting = true, playerCast = true, playerFlight = true, hideGameCast = true, targetFlip = false, totFlip = false, totBuffs = true, totDebuffs = true, hideGamePlayer = true, playerX = -330, playerY = -140,
+    player = true, player3d = true, playerLively = true, playerXP = true, playerXPRing = false, playerBuffs = true, playerDebuffs = true, playerFlip = false, playerTick = true, playerResting = true, playerCast = true, playerFlight = true, hideGameCast = true, targetFlip = false, totFlip = false, totBuffs = true, totDebuffs = true, hideGamePlayer = true, playerX = -330, playerY = -140,
     target = true, targettarget = true, targetDebuffs = true, targetBuffs = true, targetDispel = true, hideGameTarget = true,
     targetX = 90, targetY = -140, totX = 340, totY = -152,
     -- the extras, off to start with
@@ -56,7 +57,7 @@ F.DEFAULTS = DEFAULTS
 F.SKINS = {
     { key = "classic", name = "Classic" }, { key = "capsule", name = "Liquid capsule" }, { key = "royal", name = "Royal gryphon" },
     { key = "dragon", name = "Dragonfire" }, { key = "tavern", name = "Tavern oak" }, { key = "frost", name = "Frostbound" },
-    { key = "arcane", name = "Arcane" },
+    { key = "arcane", name = "Arcane" }, { key = "glass", name = "Glass" },
 }
 local function SkinAt(key)
     for i, s in ipairs(F.SKINS) do if s.key == key then return i end end
@@ -473,6 +474,7 @@ end
 local function AddCommands()
     SLASH_PILLBOXUF1 = "/pillbox"
     SLASH_PILLBOXUF2 = "/pbuf"
+    SLASH_PILLBOXUF3 = "/pb"
     SlashCmdList = SlashCmdList or {}
     SlashCmdList.PILLBOXUF = Command
 end

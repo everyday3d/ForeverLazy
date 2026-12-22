@@ -707,6 +707,9 @@ local function BuildControls(parent)
             addon.Print(L("type /reload to switch LazyBars ") .. (v and "on" or "off"))
         end)
     noConfirm = wasQuiet
+    Check(content, L("Use the new movable action bars instead (/lazy bars new for bar settings, then /reload)"), 16,
+        function() local b = DB().boxbars; return b and b.bars and b.bars.on == true or false end,
+        function(v) if addon.BoxBarsSet then addon.BoxBarsSet(v) end end)
     Check(content, L("Show empty slots on LazyBars"), 16,
         function() return DB().barsEmpty == true end, function(v) DB().barsEmpty = v or nil; if addon.BarsRefresh then addon.BarsRefresh() end end)
     Check(content, L("Show key names on LazyBars"), 16,
@@ -1643,7 +1646,7 @@ local function BuildControls(parent)
     Radio(content, "Fight:", "meterSegment", { { "current", "This fight" }, { "overall", "Everything since the last reset" } })
     Slider(content, L("Players shown at once"), 3, 20, 1, "%d", function() return DB().meterRows or 8 end, function(v) DB().meterRows = v end)
     Check(content, L("Live bars while I fight (a window over the Meter tab; the numbers are hidden from addons in a fight, so this is a try)"), 16,
-        function() return DB().meterLive == true end, function(v) DB().meterLive = v or nil; if not v and addon.MeterLiveOff then addon.MeterLiveOff() end end)
+        function() return DB().meterLive ~= false end, function(v) DB().meterLive = v and true or false; if not v and addon.MeterLiveOff then addon.MeterLiveOff() end end)
     Header(content, "My waypoints")
     Label(content, L("Set one with /lazy way <x> <y> [name], /lazy way here, or Ctrl + right-click on the world map."))
     y = y - 26
