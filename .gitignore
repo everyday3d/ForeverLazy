@@ -61,3 +61,12 @@ Deepster/Look.lua
 Deepster/UpdateCheck.lua
 Deepster/Meter.lua
 Deepster/LICENSE
+
+# Gabby: copies of shared files, made by tools/sync_gabby.ps1
+Gabby/Look.lua
+Gabby/UpdateCheck.lua
+Gabby/ChatTweaks.lua
+Gabby/Debug.lua
+Gabby/LICENSE
+Gabby/media/chat_round.tga
+Gabby/media/questmark.tga

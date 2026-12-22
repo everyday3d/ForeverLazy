@@ -209,7 +209,7 @@ local lastLines
 
 local function ClassColour(class)
     local c = class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
-    if c then return math.floor(c.r * 255), math.floor(c.g * 255), math.floor(c.b * 255), c.colorStr and c.colorStr:sub(3) or "ffffff" end
+    if c then return math.floor(c.r * 255), math.floor(c.g * 255), math.floor(c.b * 255), string.format("%02x%02x%02x", math.floor(c.r * 255), math.floor(c.g * 255), math.floor(c.b * 255)) end
     return 200, 200, 200, "c8c8c8"
 end
 
@@ -312,6 +312,150 @@ local function HookTooltips(f)
     end)
 end
 
+-- inside BoxerUI the choices are tabs standing on the panel the meter sits in, like the chat's tabs on the other side
+local TABS = {
+    { key = "damage", label = "Damage", tex = "Interface\\Icons\\Ability_DualWield", tip = "Show damage" },
+    { key = "healing", label = "Healing", tex = "Interface\\Icons\\Spell_Holy_FlashHeal", tip = "Show healing" },
+    { key = "total", label = "Total", gap = 4, tip = "Show totals" },
+    { key = "rate", label = "/sec", tip = "Show per second" },
+    { key = "current", label = "Fight", gap = 4, tip = "This fight" },
+    { key = "overall", label = "All", tip = "Everything since the last reset" },
+    { key = "reset", label = "Reset", gap = 4, tip = "Clear the numbers" },
+}
+local strip
+local function Boxed() return ns.embeddedIn == "BoxerUI" end
+local function Shown() local db = DB(); return db and db.meterMetric or "dps" end
+local function IsRate() local m = Shown(); return m == "dps" or m == "hps" end
+
+-- right-click on the Damage or Healing tab: every list the meter has, its own two first
+local OTHERS = { { "taken", "Damage taken" }, { "interrupts", "Interrupts" }, { "dispels", "Dispels" }, { "deaths", "Deaths" } }
+local TABMENU = { damage = { { "damage", "Damage done" }, { "dps", "Damage per second" } },
+                  healing = { { "healing", "Healing done" }, { "hps", "Healing per second" } } }
+local tabMenus = {}
+local function TabMenu(key, owner)
+    local m = tabMenus[key]
+    if not m then
+        local list = {}
+        for _, c in ipairs(TABMENU[key]) do list[#list + 1] = c end
+        for _, c in ipairs(OTHERS) do list[#list + 1] = c end
+        m = CreateFrame("Frame", NAMES .. "MeterTabMenu" .. key, UIParent)
+        m:SetSize(190, #list * 22 + 12)
+        m:SetFrameStrata("FULLSCREEN_DIALOG")
+        m:SetClampedToScreen(true)
+        m:EnableMouse(true)
+        local bg = m:CreateTexture(nil, "BACKGROUND"); bg:SetAllPoints(); bg:SetColorTexture(0.04, 0.07, 0.10, 0.97)
+        m.rows = {}
+        for i, choice in ipairs(list) do
+            local b = CreateFrame("Button", nil, m)
+            b:SetSize(178, 22)
+            b:SetPoint("TOPLEFT", 6, -6 - (i - 1) * 22)
+            local lit = b:CreateTexture(nil, "HIGHLIGHT"); lit:SetAllPoints(); lit:SetColorTexture(0.2, 0.84, 0.75, 0.2)
+            local text = b:CreateFontString(nil, "ARTWORK", "GameFontHighlight"); text:SetPoint("LEFT", 8, 0); text:SetText(choice[2])
+            b:SetScript("OnClick", function() m:Hide(); addon.MeterPick(choice[1]) end)
+            m.rows[i] = { text = text, key = choice[1] }
+        end
+        local away = 0
+        m:SetScript("OnShow", function() away = 0 end)
+        m:SetScript("OnUpdate", function(self, dt)
+            if self:IsMouseOver() then away = 0 else away = away + dt; if away > 2 then self:Hide() end end
+        end)
+        m:Hide()
+        tabMenus[key] = m
+    end
+    for other, o in pairs(tabMenus) do if other ~= key then o:Hide() end end
+    if m:IsShown() then m:Hide(); return end
+    for _, row in ipairs(m.rows) do
+        local on = Shown() == row.key
+        row.text:SetTextColor(1, on and 0.82 or 1, on and 0 or 1)
+    end
+    m:ClearAllPoints()
+    m:SetPoint("BOTTOMLEFT", owner, "TOPLEFT", 0, 2)
+    GameTooltip:Hide()
+    m:Show()
+end
+
+local function TabClick(key)
+    if key == "damage" then addon.MeterPick(IsRate() and "dps" or "damage")
+    elseif key == "healing" then addon.MeterPick(IsRate() and "hps" or "healing")
+    elseif key == "total" then
+        if IsRate() then addon.MeterPick(Shown() == "dps" and "damage" or "healing") end
+    elseif key == "rate" then
+        local rate = { damage = "dps", healing = "hps" }
+        if rate[Shown()] then addon.MeterPick(rate[Shown()]) end
+    elseif key == "reset" then addon.MeterAskReset()
+    else addon.MeterShow(key) end
+end
+
+-- the same rounded plate the chat tabs wear (from the chat module's picture)
+local ROUND = "Interface\\AddOns\\" .. ADDON .. "\\" .. "media\\gabby\\chat_round"      -- (split, so the build leaves the path alone)
+local function Pill(b, inset, layer)
+    local set, r = {}, 12 - inset
+    local function Piece(l, rt)
+        local x = b:CreateTexture(nil, "BACKGROUND", nil, layer)
+        x:SetTexture(ROUND); x:SetTexCoord(l, rt, 0, 1); set[#set + 1] = x
+        return x
+    end
+    local left, mid, right = Piece(0, 0.5), Piece(0.5, 0.5), Piece(0.5, 1)
+    left:SetPoint("TOPLEFT", inset, -inset); left:SetPoint("BOTTOMLEFT", inset, inset); left:SetWidth(r)
+    right:SetPoint("TOPRIGHT", -inset, -inset); right:SetPoint("BOTTOMRIGHT", -inset, inset); right:SetWidth(r)
+    mid:SetPoint("TOPLEFT", left, "TOPRIGHT"); mid:SetPoint("BOTTOMRIGHT", right, "BOTTOMLEFT")
+    return set
+end
+local function Tint(set, r, g, b, a) for _, x in ipairs(set) do x:SetVertexColor(r, g, b, a or 1) end end
+
+local function UpdateStrip()
+    if not (Boxed() and frame) then return end
+    if not strip then
+        strip = CreateFrame("Frame", NAMES .. "MeterButtons", frame)
+        strip.tabs = {}
+        local x = 0
+        for _, spec in ipairs(TABS) do
+            local b = CreateFrame("Button", nil, strip)
+            b.spec = spec
+            b.rim, b.fill = Pill(b, 0, 1), Pill(b, 1, 2)
+            b.label = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+            local wide = math.floor(#spec.label * 6.5 + 12)
+            if spec.tex then
+                wide = wide + 20
+                b.icon = b:CreateTexture(nil, "ARTWORK"); b.icon:SetSize(16, 16); b.icon:SetPoint("LEFT", 6, 0)
+                b.icon:SetTexture(spec.tex); b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+                b.label:SetPoint("LEFT", b.icon, "RIGHT", 4, 0)
+            else b.label:SetPoint("CENTER") end
+            b:SetSize(wide, 24)
+            x = x + (spec.gap or 0)
+            b:SetPoint("LEFT", strip, "LEFT", x, 0)
+            x = x + wide + 3
+            b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+            b:SetScript("OnClick", function(self, button)
+                if button == "RightButton" and TABMENU[self.spec.key] then TabMenu(self.spec.key, self) else TabClick(self.spec.key) end
+            end)
+            b:SetScript("OnEnter", function(self)
+                GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:AddLine(self.spec.tip)
+                if TABMENU[self.spec.key] then GameTooltip:AddLine("Right-click for more lists", 0.6, 0.6, 0.6) end
+                GameTooltip:Show()
+            end)
+            b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+            strip.tabs[#strip.tabs + 1] = b
+        end
+        strip:SetSize(x, 26)
+    end
+    local panel = _G.BoxerUIRightPanel
+    strip:ClearAllPoints()
+    if panel and panel.IsShown and panel:IsShown() then strip:SetPoint("BOTTOMLEFT", panel, "TOPLEFT", 8, 3)
+    else strip:SetPoint("BOTTOMLEFT", frame, "TOPLEFT", 0, 2) end
+    local metric, overall = Shown(), DB().meterSegment == "overall"
+    for _, b in ipairs(strip.tabs) do
+        local key = b.spec.key
+        local on = (key == "damage" and (metric == "damage" or metric == "dps"))
+            or (key == "healing" and (metric == "healing" or metric == "hps"))
+            or (key == "total" and not IsRate()) or (key == "rate" and IsRate())
+            or (key == "current" and not overall) or (key == "overall" and overall)
+        if on then Tint(b.rim, 0.35, 0.96, 0.86); Tint(b.fill, 0.07, 0.34, 0.33)
+        else Tint(b.rim, 0.13, 0.42, 0.40); Tint(b.fill, 0.05, 0.10, 0.13, 0.9) end
+        b.label:SetText((key == "reset" and "|cffff7777Reset|r") or b.spec.label)
+    end
+end
+
 -- returns the lines to show, or nil with a reason when the numbers are hidden (in combat)
 local function BuildLines()
     local s, err, metric = GetSession()
@@ -404,7 +548,7 @@ local function BuildLines()
         end
         local detail
         if per and per > 0 and not isRate then detail = string.format("%s, %d%%", Short(per), pct) else detail = string.format("%d%%", pct) end
-        local nameCol = src.isLocalPlayer and "ffffd100" or hex
+        local nameCol = src.isLocalPlayer and "ffd100" or hex
         local head = string.format("%s%d. |cff%s%s|r", icon, i, nameCol, linkName)
         local tail = string.format("%s |cff999999(%s)|r", Short(amount), detail)
         cards[#cards + 1] = { head = head, tail = tail, short = Short(amount), amount = amount, r = r, g = g, b = b }
@@ -450,8 +594,18 @@ local function BuildLines()
     local reset = "|Haddon:flmeter:reset|h|cffff7777[Reset]|r|h"
     local top = drop .. "  " .. Choice("current", "This fight") .. "  " .. Choice("overall", "Everything") .. "   " .. reset
     if not Fits(top) then top = drop .. " " .. Choice("current", "Fight") .. " " .. Choice("overall", "All") .. " " .. reset end
-    table.insert(lines, 1, top)
+    if not Boxed() then table.insert(lines, 1, top) end      -- (BoxerUI has them as buttons above)
     return lines
+end
+
+-- the list is written from the bottom up: blank lines under it carry it to the top of the panel
+local function PushUp(f, used)
+    local height = f.GetHeight and tonumber(f:GetHeight())
+    local _, size
+    if f.GetFont then _, size = f:GetFont() end
+    size = tonumber(size)
+    if not (height and size and size > 0) then return end
+    for _ = used + 1, math.floor(height / (size + 1)) do f:AddMessage(" ", 1, 1, 1) end
 end
 
 local function Draw(lines, note)
@@ -469,6 +623,7 @@ local function Draw(lines, note)
         if lines then
             for _, l in ipairs(lines) do f:AddMessage(l, 1, 1, 1) end
             if note then f:AddMessage("|cff888888" .. note .. "|r", 1, 1, 1) end
+            if Boxed() then PushUp(f, #lines + (note and 1 or 0)) end
         else
             f:AddMessage(L("|cffffd100Forever Lazy meter|r"), 1, 1, 1)
             f:AddMessage("|cff888888" .. tostring(note or "waiting") .. "|r", 1, 1, 1)
@@ -482,6 +637,7 @@ local function Refresh()
     if not db or db.meterOn ~= true then return end
     if hovering then return end
     CheckWraps()
+    if Boxed() and EnsureFrame() then pcall(UpdateStrip) end
     local lines, why = BuildLines()
     if lines then
         lastLines = lines

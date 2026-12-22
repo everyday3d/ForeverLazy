@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.63.1
+
+### Fixed
+- Errors about blocked action and stance bars in combat with the new action bars, and about casting from the spellbook.
+- The damage meter no longer shows a stray 00 before names.
+- A step where you only talk to someone shows a speech bubble on the compass, not a skull.
+
+### Changed
+- Quest, creature and item data updated from QuestieDB 1.1.16.
+
 ## 0.63.0
 
 Fully restart the game after updating (this version adds new files).

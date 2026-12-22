@@ -5,7 +5,7 @@
 <p align="center">
   <img alt="Game" src="https://img.shields.io/badge/WoW-Forever-4db8ff?style=for-the-badge">
   <img alt="Interface" src="https://img.shields.io/badge/interface-16001-ffd94d?style=for-the-badge">
-  <img alt="Version" src="https://img.shields.io/badge/version-0.63.0-6bd16b?style=for-the-badge">
+  <img alt="Version" src="https://img.shields.io/badge/version-0.63.1-6bd16b?style=for-the-badge">
   <img alt="License" src="https://img.shields.io/badge/license-GPL--3.0-ff9ad5?style=for-the-badge">
 </p>
 
@@ -29,6 +29,13 @@ It knows your quests, your bags, your professions and the MAP, and its COMPASS p
 Type `/lazy debug` in chat. It prints your version and any errors from this addon since you logged in. Do the thing that goes wrong, then type it. Screenshot the lines and send them with your report.
 
 ---
+
+## What's new in 0.63.1
+
+- **Fixed:** Errors about blocked action and stance bars in combat with the new action bars, and about casting from the spellbook.
+- **Fixed:** The damage meter no longer shows a stray 00 before names.
+- **Fixed:** A step where you only talk to someone shows a speech bubble on the compass, not a skull.
+- Quest, creature and item data updated from QuestieDB 1.1.16.
 
 ## What's new in 0.63.0
 

@@ -12,6 +12,7 @@ local ICON = {
     kill = "Interface\\TargetingFrame\\UI-RaidTargetingIcon_8",
     give = "Interface\\GossipFrame\\AvailableQuestIcon",
     turnin = "Interface\\GossipFrame\\ActiveQuestIcon",
+    talk = "Interface\\GossipFrame\\GossipGossipIcon",       -- only a word with someone: a speech bubble, not a skull
 }
 -- my body is a tombstone (our own drawing, tools/build_tombstone.lua)
 local TOMBSTONE = "Interface\\AddOns\\" .. ADDON .. "\\media\\tombstone.tga"
@@ -39,15 +40,17 @@ end
 -- which icon a target gets: "turnin", "give", "kill" (kill or collect) or nil (not a quest: it stays a coloured block)
 function addon.CompassKind(name, quests)
     local n = quests and #quests or 0
-    local turnin, give = true, true
+    local turnin, give, talk = true, true, true
     for i = 1, n > 0 and n or 1 do          -- (asked for every marker at every redraw: no list is made)
         local l
         if n > 0 then l = Clean(quests[i].label) else l = Clean(name) end
         if not l:find("^Turn in:") then turnin = false end
+        if not l:find("^Talk to") then talk = false end
         if not (l:find("^Pick up:") or l:find("^Accept") or l:find("^Class quest:")) then give = false end
     end
     if turnin then return "turnin" end
     if give then return "give" end
+    if talk then return "talk" end
     if quests and #quests > 0 then return "kill" end
     return nil
 end
@@ -560,10 +563,11 @@ function addon.CompassDraw(bar, drawn, facing, px, py)
         m.dist:ClearAllPoints(); m.dist:SetPoint("TOP", m, "BOTTOM", 0, pill and -4 or -1)
         local kind = info and not s[5] and not s[6] and (db.compassIcons == true or pill)
             and (PickedKind(info.wp) or addon.CompassKind(info.name, info.wp and info.wp.quests) or info.kind)
-        if kind and ICON[kind] then
+        local item = kind == "use" and info.icon          -- "use this here": the item's own picture
+        if item or (kind and ICON[kind]) then
             m.tex:SetColorTexture(0, 0, 0, 0)
-            m.icon:SetTexture(ICON[kind])
-            m.icon:SetTexCoord(0, 1, 0, 1)
+            m.icon:SetTexture(item or ICON[kind])
+            if item then m.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) else m.icon:SetTexCoord(0, 1, 0, 1) end
             m.icon:Show()
             m:SetSize(16, 18)
         end

@@ -12,6 +12,7 @@
 - **A route planner** that puts your quests in a smart order: XP for the time it takes, nearby quests counted, the little ones left out.
 - **An arrow that points at the nearest kill or collect spot,** stays in the zone you are in, and moves on when you have cleared it.
 - **Close hand-ins come first:** a finished quest you can hand in nearby goes before anything else (not the ones back in town). The arrow says why it points where it does.
+- **Follow a levelling route** (off until you tick it): the arrow follows a 1-60 route's order of quests (pick up, do, hand in, next) instead of the plan's own order.
 - **Level a whole zone** with `/lazy level`: what to get, from whom, where to kill or collect, and what to hand in.
 - **Autopilot** for vendor and trainer stops. The plan follows you across zones, boats, trams and flights.
 - **Dungeon help:** walk into a dungeon and it shows what your quests need in there.
@@ -65,6 +66,6 @@ Handy commands: `/lazy` (options), `/lazy plan` (build a plan), `/lazy level` (p
 - Bugs and ideas: https://github.com/everyday3d/ForeverLazy
 
 ## Credits
-Quest, NPC, item and drop data comes from [Questie](https://github.com/Questie/Questie) (GPL-3.0), an excellent addon, and Forever Lazy would not exist without their work. Quest item sparkles follow [Forever Loot Sparkles](https://www.curseforge.com/wow/addons/forever-loot-sparkles) by Ashtar Senior (GPL-3.0), and range colours are adapted from [tullaRange](https://github.com/tullamods/tullaRange) by Tuller (MIT). Built on HereBeDragons, AceComm, AceSerializer, CallbackHandler, LibDeflate and LibStub. Flight path info from the [wowforever.be](https://wowforever.be/guides/flight-paths/) guide. Not affiliated with Blizzard Entertainment or the Questie team.
+Quest, NPC, item and drop data comes from [Questie](https://github.com/Questie/Questie) (GPL-3.0), an excellent addon, and Forever Lazy would not exist without their work. Quest item sparkles follow [Forever Loot Sparkles](https://www.curseforge.com/wow/addons/forever-loot-sparkles) by Ashtar Senior (GPL-3.0), and range colours are adapted from [tullaRange](https://github.com/tullamods/tullaRange) by Tuller (MIT). Built on HereBeDragons, AceComm, AceSerializer, CallbackHandler, LibDeflate and LibStub. The optional levelling route follows PoleStar's 1-60 guides (GPL-3.0) as converted for OpenXP by mjared (GPL-3.0): [PoleStar](https://github.com/fitzforge/polestar), [OpenXP](https://github.com/mjared123/OpenXP). Flight path info from the [wowforever.be](https://wowforever.be/guides/flight-paths/) guide. Not affiliated with Blizzard Entertainment or the Questie team.
 
 *Brought to you by Sam Skinison and Tank Hanks.*

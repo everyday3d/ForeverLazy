@@ -280,6 +280,11 @@ end
 -- What is new
 --------------------------------------------------------------------------------
 local NEW = {
+    { "0.63.1", {
+        "FIXED: Errors about blocked action and stance bars in combat with the new action bars, and about casting from the spellbook.",
+        "FIXED: The damage meter no longer shows a stray 00 before names.",
+        "Quest, creature and item data updated from QuestieDB 1.1.16.",
+    } },
     { "0.63.0", {
         "Fully restart the game after updating (new files).",
         "NEW ACTION BARS! Eight movable glass bars, switched on one by one. Tick them under LazyBars or /lazy bars new on.",

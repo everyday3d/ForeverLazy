@@ -75,6 +75,18 @@ function B.Safe(fn)
     return true
 end
 
+-- A field an addon has touched stays "tainted", and the game then refuses to move its own bars in a fight (and to cast from the
+-- spellbook, which reads them). Clearing the field and making the table tidy itself hands it back clean.
+local function Purge(t, key)
+    if not issecurevariable then return end
+    t[key] = nil
+    local n = 42
+    repeat
+        if t[n] == nil then t[n] = nil end
+        n = n + 1
+    until issecurevariable(t, key) or n > 2000
+end
+
 -- park the game's bars: under a hidden frame, events off. Once, out of combat; never called on again.
 local parked
 function B.ParkGameBars()
@@ -87,6 +99,9 @@ function B.ParkGameBars()
         if f and f.SetParent and not (f.IsForbidden and f:IsForbidden()) then
             f:SetParent(hider)
             if f.UnregisterAllEvents then f:UnregisterAllEvents() end
+            if f.system then Purge(f, "isShownExternal") end
+            -- HideBase: the plain hide, without the Edit Mode steps that would run as ours
+            pcall(f.HideBase or f.Hide, f)
             -- invisible even if something (Edit Mode, a layout change) gives it back: the picture is kept at nothing
             pcall(f.SetAlpha, f, 0)
             if hooksecurefunc then pcall(hooksecurefunc, f, "SetAlpha", function(self, a) if a ~= 0 then self:SetAlpha(0) end end) end
