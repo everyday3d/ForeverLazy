@@ -280,6 +280,9 @@ end
 -- What is new
 --------------------------------------------------------------------------------
 local NEW = {
+    { "0.65.4", {
+        "BAGS IN A FIGHT! Open them mid-pull and they SHOW UP, instead of leaving you with the game's backpack. OHHHH!",
+    } },
     { "0.65.3", {
         "GUILD MAP: no more dot of YOURSELF following you around, and positions update every 4 seconds. OHHHH!",
         "RIGHT-CLICK a spell on the movable bars to cast it ON YOURSELF.",

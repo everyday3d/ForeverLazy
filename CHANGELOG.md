@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.65.4
+
+### Fixed
+- The bag window now draws when you open it during a fight. Before, you could be left with just the game's backpack.
+
 ## 0.65.3
 
 ### Fixed

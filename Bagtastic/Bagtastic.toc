@@ -1,0 +1,25 @@
+## Interface: 16001
+## Title: Bagtastic
+## Notes: All your bags in one window, with search, sections, your bank, your other characters' items, and tidy-up helpers.
+## Version: 0.5.3
+## X-Whats-New: 0.5.3 | The bags now show when you open them in a fight.
+## Author: everyday3d
+## License: GPL-3.0-or-later
+## X-Curse-Project-ID: 1852495
+## IconTexture: Interface\AddOns\Bagtastic\media\icon
+## SavedVariables: BagtasticDB, BagtasticSeen, LazyBagsDB, LazyBagsSeen
+## OptionalDeps: ForeverLazy, Bagnon, LazyBags
+
+WhatsNew.lua
+Debug.lua
+Core.lua
+Look.lua
+Report.lua
+Inventory.lua
+Protect.lua
+LootTools.lua
+BagWindow.lua
+BankSlots.lua
+Version.lua
+UpdateCheck.lua
+Options.lua

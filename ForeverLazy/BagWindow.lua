@@ -314,6 +314,12 @@ local function CatMatch(info, bag, slot)
     return CategoryOf({ info = info, bag = bag, slot = slot }) == catFilter
 end
 local frame, buttons, bagFrames, offButtons = nil, {}, {}, {}
+-- A fight only stops the window being drawn when the game has really locked it (it protects a frame that holds secure buttons).
+-- Where it has not, the bags open, lay out and size in combat as they do any other time.
+local function Locked()
+    if not (InCombatLockdown and InCombatLockdown()) then return false end
+    return not (frame and frame.IsProtected) or (frame:IsProtected() and true or false)
+end
 local view = { char = nil, place = "bags" }     -- char nil = me
 local searchText = ""
 local btnCount = 0
@@ -616,7 +622,7 @@ local function BuildNow()
         catFilter = (row.key ~= "all") and row.key or nil
         layoutNeeded = true
         frame.scroll:SetVerticalScroll(0)
-        if InCombatLockdown() then Print(L("the bags re-arrange when the fight is over")) end
+        if Locked() then Print(L("the bags re-arrange when the fight is over")) end
         Refresh()
     end
     frame.SideRow = function(i)
@@ -877,7 +883,7 @@ end
 -- set whenever the window is drawn AND again just before every right-click, so nothing that clears it can leave a slot dead. The
 -- game does not allow changing it in a fight; it was set before the fight and is set again after.
 local function ArmUse(b, bag, slot)
-    if not (b and b.SetAttribute and b.GetAttribute) or (InCombatLockdown and InCombatLockdown()) then return end
+    if not (b and b.SetAttribute and b.GetAttribute) or (InCombatLockdown and InCombatLockdown() and (not b.IsProtected or b:IsProtected())) then return end
     local want = bag .. " " .. slot
     if b:GetAttribute("type2") ~= "item" or b:GetAttribute("item2") ~= want then
         pcall(b.RegisterForClicks, b, "AnyUp")
@@ -1172,7 +1178,7 @@ local function HeaderClick(h, button)
         end
     else
         addon.BagFold(h.foldKey)
-        if InCombatLockdown() then Print(L("the heading folds when the fight is over")) end
+        if Locked() then Print(L("the heading folds when the fight is over")) end
     end
 end
 local function Header(i)
@@ -1362,7 +1368,7 @@ Refresh = function(contentOnly)
         for _, bag in ipairs(view.place == "bank" and BankList() or BagList()) do
             if not (view.place == "bags" and hiddenBags[bag]) then bags[#bags + 1] = bag end
         end
-        local combat = InCombatLockdown()
+        local combat = Locked()
         local canLayout = not combat
         -- hide the bag frames of the other place (out of combat only: they hold secure buttons)
         local want = {}
@@ -1468,7 +1474,7 @@ Refresh = function(contentOnly)
         frame.sort:Show()
     else
         -- another character, or the bank when I am not at it: the saved list
-        if not InCombatLockdown() then for _, bf in pairs(bagFrames) do bf:Hide() end; HideHeaders(0) end
+        if not Locked() then for _, bf in pairs(bagFrames) do bf:Hide() end; HideHeaders(0) end
         local shown = ShowOther()
         local rows = math.ceil(shown / cols)
         frame.body:SetSize(cols * (SZ + GAP), rows * (SZ + GAP))
@@ -1480,7 +1486,7 @@ Refresh = function(contentOnly)
     end
 
     frame.side:SetShown(sideHeight > 0)
-    if not InCombatLockdown() then
+    if not Locked() then
         -- at most about 60% of the screen tall; anything more scrolls
         local sideW = sideHeight > 0 and SIDE_W or 0
         local top = (TabsOn() and sideW == 0) and 76 or 54                         -- room above the items: the title bar, and the tab row when it is on
