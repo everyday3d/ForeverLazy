@@ -8,7 +8,8 @@ local addon = ns.addon
 
 local PREFIX = "FLGM"
 local OPENMAP, OM_STALE = "OpenMapLoc", 150          -- OpenMap sends once a minute when standing still
-local EVERY, HEARTBEAT, STALE = 15, 45, 90          -- seconds: a look at where I am, a send even when still, then forgotten
+local EVERY, HEARTBEAT, STALE = 4, 45, 90           -- seconds: a look at where I am, a send even when still, then forgotten
+local OM_EVERY = 15                                  -- OpenMap expects far fewer
 local DOT = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
 
 local G = {}
@@ -16,6 +17,10 @@ addon.GuildMap = G
 local members = {}                                   -- name -> { map, x, y, class, at }
 local worldRef, miniRef, worldPins, miniPins = {}, {}, {}, {}
 local lastSent, lastAt, sharing = nil, 0, false
+local omAt = -OM_EVERY
+-- my own messages come back to me from the guild channel, and the name on them is not always the one UnitName gives
+-- (a surname, for one). So a message that is word for word one I sent tells me which name is mine.
+local said, mine = {}, {}
 
 local function Lib(name) return LibStub and LibStub(name, true) end
 local function Short(name) return (tostring(name or ""):match("^([^%-]+)")) end
@@ -78,7 +83,10 @@ function G.Tell(now, force)
     local _, class = UnitClass("player")
     local msg = G.Compose(map, x, y, class or "PRIEST")
     if force or msg ~= lastSent or now - lastAt >= HEARTBEAT then
+        said[#said + 1] = msg; if #said > 8 then table.remove(said, 1) end
         Send(msg); lastSent, lastAt = msg, now
+        if not force and now - omAt < OM_EVERY then return end
+        omAt = now
         local level = UnitLevel and tonumber((UnitLevel("player"))) or 0
         Send(string.format("L1\t%d\t%.4f\t%.4f\t%s\t%d", map, x, y, class or "PRIEST", level), OPENMAP)
     end
@@ -156,7 +164,14 @@ end
 function G.Heard(msg, sender, now)
     if not Mine() then return end
     local who = Short(sender)
-    if not who or who == UnitName("player") then return end
+    if not who or who == UnitName("player") or mine[who] then return end
+    for _, own in ipairs(said) do
+        if msg == own then
+            mine[who] = true
+            if members[who] then members[who] = nil; G.Draw() end
+            return
+        end
+    end
     local kind, map, x, y, class = G.Parse(msg)
     if kind == "?" then
         -- someone just arrived: tell them where I am, a little later so a big guild does not answer all at once
@@ -172,7 +187,7 @@ end
 function G.HeardOpenMap(msg, sender, now)
     if not Mine() then return end
     local who = Short(sender)
-    if not who or who == UnitName("player") then return end
+    if not who or who == UnitName("player") or mine[who] then return end
     local kind, map, x, y, class = G.ParseOpenMap(msg)
     local had = members[who]
     if had and not had.om and now - had.at <= STALE then return end     -- ours is fresher, leave it

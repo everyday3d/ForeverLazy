@@ -58,6 +58,13 @@ test("a guild member appears on the map; my own echo and junk do not", function(
     assert(pinned == 1)
 end)
 
+test("my own message coming back under another name is known as mine", function()
+    G.Heard("P:1429:0.5000:0.2500:DRUID", "Me Surname-Realm", 100)
+    assert(not G.Members()["Me Surname"])
+    G.HeardOpenMap("L1\t1429\t0.6000\t0.4000\tDRUID\t20", "Me Surname-Realm", 100)
+    assert(not G.Members()["Me Surname"])
+end)
+
 test("they go when they switch off, or fall silent", function()
     G.Heard("X", "Pal-Realm", 101); assert(not G.Members().Pal and pinned == 0)
     G.Heard("P:1429:0.1000:0.2000:MAGE", "Pal-Realm", 100)

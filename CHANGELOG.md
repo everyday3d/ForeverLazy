@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.65.3
+
+### Fixed
+- Guild map: your own dot no longer shows on your minimap (a surname could stop your own messages being recognised), and positions update every 4 seconds instead of 15.
+
+### New
+- Right-click a spell on the movable action bars to cast it on yourself.
+
 ## 0.65.2
 
 ### Fixed

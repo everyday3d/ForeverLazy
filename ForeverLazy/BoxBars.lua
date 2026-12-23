@@ -208,6 +208,8 @@ local function Build(spec)
             hideElements = { macro = false, hotkey = false, equipped = false },
         })
         button:SetSize(SIZE, SIZE)
+        -- right click casts on yourself, with or without Shift and friends (the game's secure code reads this; keys are left clicks)
+        button:SetAttribute("*unit2", "player")
         Glass(button)
         -- every bar can show any of the six pages (slots 1-72, like the game's page arrows) and the form pages (7-10, bar 1 only)
         for page = 1, PAGES do button:SetState(page, "action", (page - 1) * 12 + i) end

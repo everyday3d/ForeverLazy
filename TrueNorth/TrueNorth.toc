@@ -1,0 +1,37 @@
+## Interface: 16001
+## Title: TrueNorth
+## Notes: A compass bar for WoW Forever: directions, your quest targets and hand-ins, your own map pins, your group and your body. Works with Questie.
+## Version: 0.5.2
+## X-Whats-New: 0.5.2 | Your own dot is gone from the guild map, and it updates faster.
+## Author: everyday3d
+## License: GPL-3.0-or-later
+## X-Website: https://github.com/everyday3d/TrueNorth
+## IconTexture: Interface\AddOns\TrueNorth\media\icon.tga
+## X-Curse-Project-ID: 1840119
+## SavedVariables: TrueNorthDB, TrueNorthSeen
+## OptionalDeps: Questie, QuestieDB, TomTom
+
+WhatsNew.lua
+Debug.lua
+libs\libs.xml
+Core.lua
+UpdateCheck.lua
+Data.lua
+data\Quests.lua
+data\Npcs.lua
+data\Objects.lua
+data\Items.lua
+data\Zones.lua
+CompassExtras.lua
+CompassBar.lua
+Quests.lua
+Pins.lua
+TurnIn.lua
+Questie.lua
+Party.lua
+Carrot.lua
+Thanks.lua
+Crafts.lua
+Bar.lua
+GuildMap.lua
+Options.lua

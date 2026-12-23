@@ -280,6 +280,10 @@ end
 -- What is new
 --------------------------------------------------------------------------------
 local NEW = {
+    { "0.65.3", {
+        "GUILD MAP: no more dot of YOURSELF following you around, and positions update every 4 seconds. OHHHH!",
+        "RIGHT-CLICK a spell on the movable bars to cast it ON YOURSELF.",
+    } },
     { "0.65.2", {
         "BLANK BAR? GONE! An action bar could log in on an empty page the mouse wheel had turned it to. Now every bar starts on its own page. OHHHH!",
         "Vendors and trainers the game hides from addons are skipped quietly.",
