@@ -241,14 +241,13 @@ local function Build(spec)
         self:SetAttribute("state", cur)
         control:ChildUpdate("state", cur)
     ]])
-    -- what page it is on, said for a moment, and remembered
+    -- what page it is on, said for a moment. Not saved: a bar always logs in on its own page
     bar.pageText = bar:CreateFontString(nil, "OVERLAY", "GameFontHighlightLarge")
     bar.pageText:SetPoint("BOTTOM", bar, "TOP", 0, 4)
     bar.pageText:SetAlpha(0)
     bar:HookScript("OnMouseWheel", function(self)
         local page = self:GetAttribute("manualpage") or self:GetAttribute("nativepage")
         if page then
-            B.BarDB(spec.id).page = self:GetAttribute("manualpage")
             self.pageText:SetText("Page " .. page); self.pageText:SetAlpha(1); self.pageShown = GetTime()
         end
     end)
@@ -294,9 +293,10 @@ function B.UpdateBars()
             local bar = bars[spec.id]
             if bar then
                 Place(bar, spec); BindKeys(bar, spec)
-                -- the page it was left on (or its own): set through the bar's secure code
-                local page = B.BarDB(spec.id).page or bar:GetAttribute("nativepage") or 1
-                bar:SetAttribute("manualpage", B.BarDB(spec.id).page)
+                -- the page turned to since login (else its own): set through the bar's secure code. Older versions saved it,
+                -- and one stray wheel notch left a bar showing empty slots for good, so what they saved is thrown away
+                B.BarDB(spec.id).page = nil
+                local page = bar:GetAttribute("manualpage") or bar:GetAttribute("nativepage") or 1
                 if SecureHandlerExecute then
                     pcall(SecureHandlerExecute, bar, "if (self:GetAttribute(\"driven\") or 1) == 1 then self:SetAttribute(\"state\", " .. page .. "); control:ChildUpdate(\"state\", " .. page .. ") end")
                 end

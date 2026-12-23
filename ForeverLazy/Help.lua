@@ -280,6 +280,10 @@ end
 -- What is new
 --------------------------------------------------------------------------------
 local NEW = {
+    { "0.65.2", {
+        "BLANK BAR? GONE! An action bar could log in on an empty page the mouse wheel had turned it to. Now every bar starts on its own page. OHHHH!",
+        "Vendors and trainers the game hides from addons are skipped quietly.",
+    } },
     { "0.65.1", {
         "HEYO: an Invite button at the top of a chat brings them into your group. OHHHH!",
     } },

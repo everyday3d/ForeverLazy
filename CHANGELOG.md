@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.65.2
+
+### Fixed
+- An action bar (the new movable bars) could log in blank. A bar remembered the page the mouse wheel last turned it to, so it kept coming back to an empty page. Bars now always log in on their own page. Your spells were never lost.
+- No more tripping over a vendor or trainer the game hides from addons.
+
 ## 0.65.1
 
 ### New
