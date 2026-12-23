@@ -599,7 +599,14 @@ function addon.CompassDraw(bar, drawn, facing, px, py)
             m.icon:Show()
             m:SetSize(18, 18)
         end
-        -- the tombstone does not wait for the icons option: it is the only thing on the bar then
+        -- a spot I typed or dropped myself: its own flag, so it is never mistaken for the plan's markers
+        if info and not service and (info.who == "My pin" or (info.wp and info.wp.typed)) then
+            m.tex:SetColorTexture(0, 0, 0, 0)
+            m.icon:SetTexture("Interface\\AddOns\\" .. tostring(ADDON) .. "\\media\\waypoint")
+            m.icon:SetTexCoord(0, 1, 0, 1)
+            m.icon:Show()
+            m:SetSize(20, 20)
+        end        -- the tombstone does not wait for the icons option: it is the only thing on the bar then
         if info and info.kind == "corpse" then
             m.tex:SetColorTexture(0, 0, 0, 0)
             m.icon:SetTexture(TOMBSTONE)

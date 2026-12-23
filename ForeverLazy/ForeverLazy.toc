@@ -1,8 +1,8 @@
 ## Interface: 16001
 ## Title: Forever Lazy
 ## Notes: Never think about where to go next. Arrows, an XP-weighted quest route planner, quest-chain guides, class quests, dungeons and library books for WoW Forever.
-## Version: 0.66.0
-## X-Whats-New: 0.66.0 | A Craft button that stops at your target skill, and a planner tab on the Professions window.
+## Version: 0.66.1
+## X-Whats-New: 0.66.1 | Waypoints you type show as a teal flag on the compass.
 ## Author: everyday3d
 ## License: GPL-3.0-or-later
 ## X-Website: https://github.com/everyday3d/ForeverLazy

@@ -280,6 +280,9 @@ end
 -- What is new
 --------------------------------------------------------------------------------
 local NEW = {
+    { "0.66.1", {
+        "YOUR /way SPOTS GET A FLAG! A big TEAL FLAG on the compass, so you KNOW which one is yours. OHHHHH!",
+    } },
     { "0.66.0", {
         "CRAFT BUTTON in the Skill-Up Planner! It STOPS when you hit the step's skill. Quit wasting your leather. OHHHH!",
         "A WORKBENCH TAB on the Professions window, a red line saying what you are MISSING, and compass skins you pick from a LIST. OH OH!",

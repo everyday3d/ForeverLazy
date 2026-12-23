@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.66.1
+
+### Changed
+- A waypoint you type with `/way` shows as a teal flag on the compass, so you can tell it from the plan's stops.
+
 ## 0.66.0
 
 ### New

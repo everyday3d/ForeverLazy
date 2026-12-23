@@ -1303,7 +1303,9 @@ function addon:HandleWayCommand(rest)
     if sub == "" or sub == "list" then
         self:ListWaypoints()
     elseif sub == "here" then
+        local n = #db.waypoints
         self:DropWaypointHere(arg)
+        if #db.waypoints > n then db.waypoints[1].typed = true end
     elseif sub == "clear" then
         self:ClearWaypoints()
     elseif sub == "export" then
@@ -1325,6 +1327,7 @@ function addon:HandleWayCommand(rest)
             local uiMapId = hbd:GetPlayerZone()
             if not uiMapId then Print(L("can't tell which zone you are in")); return end
             self:AddWaypointZone(uiMapId, a, b, name)
+            if db.waypoints[1] then db.waypoints[1].typed = true end          -- (it gets the flag on the compass)
         elseif tonumber(sub) and db.waypoints[tonumber(sub)] then
             local w = table.remove(db.waypoints, tonumber(sub))
             table.insert(db.waypoints, 1, w)
