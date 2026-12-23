@@ -48,6 +48,7 @@ end
 
 local function NpcId(unit)
     local guid = UnitGUID and UnitGUID(unit)
+    if issecretvalue and issecretvalue(guid) then return nil end
     return guid and tonumber((select(6, strsplit("-", guid))))
 end
 
