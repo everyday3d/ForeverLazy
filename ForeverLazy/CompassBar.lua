@@ -126,8 +126,76 @@ local function SkinFile(skin)
     return SKIN_PATH .. (faction == "Horde" and "banner_h" or "banner_a") .. ".tga"
 end
 
-local function ShowSkin(bar, skin)
-    if skin then
+-- picking a skin: every one shown as it looks, click it and the compass changes at once
+function addon.CompassSetSkin(key)
+    local db = addon.GetDB()
+    db.compassSkin = key ~= "usual" and key or nil
+    if addon.RefreshOptions then addon.RefreshOptions() end
+end
+
+local picker
+local ROW, WIDE = 40, 300
+local function PickerMarks()
+    local _, at = addon.CompassSkin(addon.GetDB())
+    for i, row in ipairs(picker.rows) do
+        row:SetBackdropBorderColor(0.31, 0.82, 0.77, i == at and 1 or 0)
+        row.name:SetText(SKINS[i].name)
+        if i == at then row.name:SetTextColor(0.31, 0.82, 0.77) else row.name:SetTextColor(0.85, 0.87, 0.92) end
+    end
+end
+local function BuildPicker()
+    local white = "Interface\\Buttons\\WHITE8X8"
+    local f = CreateFrame("Frame", "ForeverCompassSkins", UIParent, "BackdropTemplate")
+    f:SetSize(WIDE, 34 + #SKINS * ROW + 8)
+    f:SetPoint("CENTER")
+    f:SetFrameStrata("DIALOG")
+    f:SetBackdrop({ bgFile = white, edgeFile = white, edgeSize = 1 })
+    f:SetBackdropColor(0.04, 0.05, 0.09, 0.95); f:SetBackdropBorderColor(0.31, 0.82, 0.77, 0.6)
+    f:EnableMouse(true); f:SetMovable(true); f:SetClampedToScreen(true)
+    f:RegisterForDrag("LeftButton")
+    f:SetScript("OnDragStart", f.StartMoving); f:SetScript("OnDragStop", f.StopMovingOrSizing)
+    local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    title:SetPoint("TOPLEFT", 12, -10); title:SetText("Compass skin")
+    local x = CreateFrame("Button", nil, f, "UIPanelCloseButton")
+    x:SetPoint("TOPRIGHT", 0, 0); x:SetScript("OnClick", function() f:Hide() end)
+    f.rows = {}
+    for i, skin in ipairs(SKINS) do
+        local row = CreateFrame("Button", nil, f, "BackdropTemplate")
+        row:SetSize(WIDE - 16, ROW - 4)
+        row:SetPoint("TOPLEFT", 8, -34 - (i - 1) * ROW)
+        row:SetBackdrop({ edgeFile = white, edgeSize = 1 })
+        local art = row:CreateTexture(nil, "BACKGROUND")
+        art:SetPoint("TOPLEFT", 3, -3); art:SetSize(170, ROW - 10)
+        if i == 1 then art:SetColorTexture(0.12, 0.14, 0.2, 0.9) else art:SetTexture(SkinFile(skin)) end
+        local c = skin.letter or { 1, 0.82, 0 }
+        for n, letter in ipairs({ "W", "N", "E" }) do
+            local fs = row:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+            fs:SetPoint("CENTER", art, "LEFT", 40 + (n - 1) * 45, 0); fs:SetText(letter)
+            local col = (letter == "N" and skin.north) or c
+            fs:SetTextColor(col[1], col[2], col[3])
+        end
+        row.name = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        row.name:SetPoint("LEFT", art, "RIGHT", 10, 0)
+        local over = row:CreateTexture(nil, "HIGHLIGHT"); over:SetAllPoints(); over:SetColorTexture(0.31, 0.82, 0.77, 0.15)
+        row:SetScript("OnClick", function() addon.CompassSetSkin(skin.key); PickerMarks() end)
+        f.rows[i] = row
+    end
+    -- Escape closes it
+    if UISpecialFrames then
+        local n, sc = "ForeverCompassSkins", securecallfunction or function(fn, ...) return fn(...) end
+        if _G[n] then sc(rawset, _G, n, _G[n]) end
+        sc(table.insert, UISpecialFrames, n)
+    end
+    return f
+end
+function addon.CompassSkinPicker()
+    picker = picker or BuildPicker()
+    picker:Show()
+    PickerMarks()
+    return picker
+end
+
+local function ShowSkin(bar, skin)    if skin then
         if not bar.art then
             bar.art = bar:CreateTexture(nil, "BACKGROUND")
             bar.art:SetPoint("TOPLEFT", bar, "TOPLEFT", -20, 12)

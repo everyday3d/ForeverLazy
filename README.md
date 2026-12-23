@@ -5,7 +5,7 @@
 <p align="center">
   <img alt="Game" src="https://img.shields.io/badge/WoW-Forever-4db8ff?style=for-the-badge">
   <img alt="Interface" src="https://img.shields.io/badge/interface-16001-ffd94d?style=for-the-badge">
-  <img alt="Version" src="https://img.shields.io/badge/version-0.65.4-6bd16b?style=for-the-badge">
+  <img alt="Version" src="https://img.shields.io/badge/version-0.66.0-6bd16b?style=for-the-badge">
   <img alt="License" src="https://img.shields.io/badge/license-GPL--3.0-ff9ad5?style=for-the-badge">
 </p>
 
@@ -24,11 +24,20 @@ It knows your quests, your bags, your professions and the MAP, and its COMPASS p
 
 <p align="center">Get it on <a href="https://www.curseforge.com/wow/addons/foreverlazy">CurseForge</a>, or grab the zip from the <a href="https://github.com/everyday3d/ForeverLazy/releases/latest">latest release</a>.</p>
 
+## Try BoxerUI
+
+[**BoxerUI**](https://www.curseforge.com/wow/addons/boxerui) is out: your whole screen in one glass look, with bars, frames, chat, bags, a talent planner and more. It plays nicely with Forever Lazy.
+
 ## Something not working?
 
 Type `/lazy debug` in chat. It prints your version and any errors from this addon since you logged in. Do the thing that goes wrong, then type it. Screenshot the lines and send them with your report.
 
 ---
+
+## What's new in 0.66.0
+
+- Skill-Up Planner: a Craft button that stops at the step's skill, a tab on the Professions window, and a line saying what you are missing.
+- Compass skins are picked from a list that shows each one.
 
 ## What's new in 0.65.4
 

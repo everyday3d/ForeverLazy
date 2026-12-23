@@ -91,5 +91,58 @@ test("with no skills found, all eight crafts can still be picked and planned fro
     assert(LAST and LAST == "1 to 75", tostring(LAST))
     C_SkillInfo = nil
 end)
+test("Craft queues the step, and stops the moment the step's skill is reached", function()
+    local skill, made, stopped = 60, nil, false
+    C_SkillInfo = { GetNumSkillLines = function() return 1 end, GetSkillLineInfo = function() return { name = "Tailoring", rank = skill, maxRank = 150 } end }
+    C_TradeSkillUI = {
+        IsTradeSkillReady = function() return true end,
+        GetRecipeInfo = function() return { learned = true, numAvailable = 40 } end,
+        CraftRecipe = function(spell, n) made = { spell, n } end,
+        StopRecipeRepeat = function() stopped = true end,
+    }
+    local n2 = Boot(false)
+    local st = { r = { s = 7, n = "Bolt", i = 1 }, to = 75, safe = 20, expected = 14 }
+    n2.SkillUp.CraftStep(st, "Tailoring")
+    assert(made and made[1] == 7 and made[2] == 20)
+    local event = n2.SkillUp.WatchEvent
+    skill = 70; event(nil, "SKILL_LINES_CHANGED"); assert(not stopped)
+    skill = 75; event(nil, "SKILL_LINES_CHANGED"); assert(stopped, "kept crafting past the step")
+    C_TradeSkillUI, C_SkillInfo = nil, nil
+end)
+test("on the profession window the button is a side tab under the last one showing", function()
+    local function Tab(shown) return { Icon = {}, IsShown = function() return shown end } end
+    ProfessionsFrame = { ProfessionsOverviewTab = Tab(true), Professions1Tab = Tab(true), Professions2Tab = Tab(false),
+        HookScript = function() end, GetFrameLevel = function() return 1 end }
+    local n2 = Boot(false)
+    local b = n2.SkillUp.CraftButtons.ProfessionsFrame
+    assert(b and b.place and b.icon, "no side tab")
+    ProfessionsFrame = nil
+end)
+test("it says what is missing, down to what the part is made from", function()
+    local n2 = Boot(false)
+    n2.skillData = { recipes = { Leatherworking = { { s = 1, n = "Light Leather", i = 10, r = { { 11, 3 } } } } },
+        items = { [10] = { n = "Light Leather" }, [11] = { n = "Scraps" }, [12] = { n = "Thread" } } }
+    GetItemCount = function(id) return id == 11 and 2 or (id == 12 and 6 or 0) end
+    local short = n2.SkillUp.Missing({ r = { { 10, 3 }, { 12, 2 } } }, "Leatherworking")
+    assert(#short == 1 and short[1] == "3 x Light Leather (make it: 9 Scraps, you have 2)", tostring(short[1]))
+    GetItemCount = function() return 0 end
+end)
+test("a recipe the game numbers differently is found by its name", function()
+    local made
+    C_TradeSkillUI = {
+        GetRecipeInfo = function(id) if id == 99 then return { learned = true, name = "Gloves", numAvailable = 3 } end end,
+        GetAllRecipeIDs = function() return { 98, 99 } end,
+        CraftRecipe = function(spell, n) made = { spell, n } end,
+    }
+    local n2 = Boot(false)
+    n2.SkillUp.CraftStep({ r = { s = 7, n = "Gloves", i = 1, r = {} }, to = 75, safe = 5, expected = 4 }, "Leatherworking")
+    assert(made and made[1] == 99 and made[2] == 3, "not crafted")
+    C_TradeSkillUI = nil
+end)
+test("the planner covers the profession window without complaint", function()
+    local n2 = Boot(false)
+    SlashCmdList.SKILLBENCH("tailoring")
+    n2.SkillUp.CoverWindow({ IsShown = function() return true end, GetFrameLevel = function() return 1 end, HookScript = function() end })
+end)
 print(string.format("%d passed, %d failed", passed, failed))
 os.exit(failed == 0 and 0 or 1)

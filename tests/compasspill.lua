@@ -187,5 +187,19 @@ test("next skin goes round all of them and back to the usual", function()
     for _ = 1, #addon.CompassSkins do seen[#seen + 1] = addon.CompassNextSkin() end
     eq(#seen, 10); eq(seen[#seen], "Usual"); eq(db.compassSkin, nil)
 end)
+test("the picker shows every skin and a click sets it", function()
+    local old, made = CreateFrame, {}
+    local function F() local f = { scripts = {} }; f.SetScript = function(s, k, fn) s.scripts[k] = fn end
+        f.CreateTexture = function() return F() end; f.CreateFontString = function() return F() end
+        return setmetatable(f, { __index = function(_, k) if type(k) == "string" and k:match("^%u") then return function() end end end }) end
+    CreateFrame = function() local f = F(); made[#made + 1] = f; return f end
+    UnitClass, UnitFactionGroup = function() return "Druid", "DRUID" end, function() return "Alliance" end
+    db.compassSkin = nil
+    local picker = addon.CompassSkinPicker()
+    eq(#picker.rows, #addon.CompassSkins)
+    picker.rows[5].scripts.OnClick(picker.rows[5]); eq(db.compassSkin, addon.CompassSkins[5].key)
+    picker.rows[1].scripts.OnClick(picker.rows[1]); eq(db.compassSkin, nil)
+    CreateFrame = old
+end)
 print(string.format("\n%d passed, %d failed", passed, failed))
 os.exit(failed == 0 and 0 or 1)

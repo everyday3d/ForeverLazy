@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.66.0
+
+### New
+- Skill-Up Planner: a Craft button on your step. It crafts and stops when you reach the step's skill, so you do not waste materials.
+- A workbench tab on the Professions window opens the planner, right over that window.
+- A red line on the step says what you are missing, and what to make it from.
+
+### Changed
+- Steps now read "make X until skill N" with about how many crafts that usually takes, instead of a flat number.
+- Compass skins are picked from a list that shows each one.
+
+### Also
+- [BoxerUI](https://www.curseforge.com/wow/addons/boxerui) is out: the whole screen in one glass look, with a talent planner, from the same kennel.
+
 ## 0.65.4
 
 ### Fixed

@@ -280,6 +280,11 @@ end
 -- What is new
 --------------------------------------------------------------------------------
 local NEW = {
+    { "0.66.0", {
+        "CRAFT BUTTON in the Skill-Up Planner! It STOPS when you hit the step's skill. Quit wasting your leather. OHHHH!",
+        "A WORKBENCH TAB on the Professions window, a red line saying what you are MISSING, and compass skins you pick from a LIST. OH OH!",
+        "BOXERUI IS OUT! Your WHOLE SCREEN in one glass look, talent planner and all. Get it on CurseForge. OHHHHH!",
+    } },
     { "0.65.4", {
         "BAGS IN A FIGHT! Open them mid-pull and they SHOW UP, instead of leaving you with the game's backpack. OHHHH!",
     } },

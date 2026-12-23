@@ -162,7 +162,7 @@ local function Words(p, skill)
     local now = SU.StepAt(p, skill)
     for i, st in ipairs(p.steps) do
         local done = skill >= st.to
-        local line = string.format("%d.  Skill %d to %d: craft %d x %s  (about %d crafts, buy for %d)  (%s)", i, st.from, st.to, st.safe, st.r.n, math.ceil(st.expected - 1e-9), st.safe, SU.Money(st.cost))
+        local line = string.format("%d.  Make %s until skill %d  (from %d: usually about %d crafts, materials for %d)  (%s)", i, st.r.n, st.to, st.from, math.ceil(st.expected - 1e-9), st.safe, SU.Money(st.cost))
         if st.buyItem then
             line = line .. string.format("  - buy %s from a vendor (%s)", SU.ItemName(st.buyItem), SU.Money(st.fee))
         elseif not st.known and not st.byItem then
@@ -337,6 +337,118 @@ local function Clear(r)
     r:SetAlpha(1)
     r.bg:Hide(); r.stripe:Hide(); r.rule:Hide(); r.track:Hide(); r.fill:Hide()
     for _, fs in ipairs({ r.num, r.title, r.sub, r.right }) do fs:SetText(""); fs:ClearAllPoints() end
+    if rawget(r, "craft") then r.craft:Hide() end
+    if rawget(r, "lack") then r.lack:Hide() end
+end
+
+-- "Craft": hand the game this step's recipe and stop it the moment the step's skill is reached, so lucky skill-ups do not
+-- leave it making things that are no longer needed. The profession's own window has to be open.
+local watch, watcher
+local function SkillNow(prof) local mine = MySkills()[prof]; return mine and mine.rank or 0 end
+local function StopWatch() watch = nil; if watcher then watcher:UnregisterAllEvents() end end
+local function Watch(_, event)
+    if not watch then return StopWatch() end
+    if event == "UNIT_SPELLCAST_INTERRUPTED" then return StopWatch() end          -- moved, or stopped by hand
+    local T = C_TradeSkillUI
+    if SkillNow(watch.prof) >= watch.to then
+        StopWatch()
+        if T.StopRecipeRepeat and pcall(T.StopRecipeRepeat) then addon.Print("Step done: crafting stopped.") end
+    elseif event == "UNIT_SPELLCAST_SUCCEEDED" and T.GetRemainingRecasts then
+        local ok, left = pcall(T.GetRemainingRecasts)
+        if ok and type(left) == "number" and left <= 1 then StopWatch() end
+    end
+end
+
+-- what stands between me and one more of this: what is short in my bags, and for a part I make myself, what that takes
+function SU.Missing(r, prof)
+    local out = {}
+    local function InBags(id) return (GetItemCount and GetItemCount(id)) or 0 end
+    for _, need in ipairs(r.r or {}) do
+        local id, short = need[1], need[2] - InBags(need[1])
+        if short > 0 then
+            local line = short .. " x " .. SU.ItemName(id)
+            for _, maker in ipairs(SU.Data().recipes[prof] or {}) do
+                if maker.i == id then
+                    local parts = {}
+                    local times = math.ceil(short / (maker.c or 1))
+                    for _, part in ipairs(maker.r) do
+                        parts[#parts + 1] = string.format("%d %s, you have %d", part[2] * times, SU.ItemName(part[1]), InBags(part[1]))
+                    end
+                    line = line .. " (make it: " .. table.concat(parts, "; ") .. ")"
+                    break
+                end
+            end
+            out[#out + 1] = line
+        end
+    end
+    return out
+end
+
+-- the step's recipe as the open profession window knows it: by its number first, then by its name (the game's number for
+-- a recipe is not always the one in our list)
+local function OpenRecipe(T, r)
+    local info = T.GetRecipeInfo(r.s)
+    if info and info.learned then return info, r.s end
+    for _, id in ipairs(T.GetAllRecipeIDs and T.GetAllRecipeIDs() or {}) do
+        local other = T.GetRecipeInfo(id)
+        if other and other.learned and other.name == r.n then return other, id end
+    end
+    -- the game does not say "learned" for every recipe: trust it unless it says no
+    if info and info.learned ~= false then return info, r.s end
+end
+
+function SU.CraftStep(st, prof)
+    local T = C_TradeSkillUI
+    if not (T and T.CraftRecipe and T.GetRecipeInfo) then return addon.Print("This game will not let me start a craft.") end
+    -- short of something: say what, whichever window is open
+    local lacking = SU.Missing(st.r, prof)
+    if #lacking > 0 then return addon.Print("To make " .. st.r.n .. " you are missing " .. table.concat(lacking, ", ") .. ".") end
+    local info, recipe = OpenRecipe(T, st.r)
+    if not info then
+        local open = T.GetBaseProfessionInfo and T.GetBaseProfessionInfo()
+        return addon.Print(string.format("To craft %s, click the %s icon on your Professions window to open its recipe list, then press Craft again. (Window: %s, ready: %s, recipes listed: %d.)",
+            st.r.n, prof, tostring(open and open.professionName), tostring(T.IsTradeSkillReady and T.IsTradeSkillReady()),
+            #(T.GetAllRecipeIDs and T.GetAllRecipeIDs() or {})))
+    end
+    local can = info.numAvailable
+    if can == nil then can = #SU.Missing(st.r, prof) == 0 and st.safe or 0 end
+    if can < 1 then
+        local short = SU.Missing(st.r, prof)
+        if #short == 0 then return addon.Print("You cannot make " .. st.r.n .. " yet: check for a tool or a place it needs (anvil, fire).") end
+        return addon.Print("To make " .. st.r.n .. " you are missing " .. table.concat(short, ", ") .. ".")
+    end
+    -- enough for bad luck when we can stop it; only the usual number when we cannot
+    local n = T.StopRecipeRepeat and st.safe or math.ceil(st.expected - 1e-9)
+    n = math.max(1, math.min(can, n))
+    if T.StopRecipeRepeat then
+        watch = { prof = prof, to = st.to }
+        if not watcher then watcher = CreateFrame("Frame"); watcher:SetScript("OnEvent", Watch) end
+        watcher:RegisterEvent("SKILL_LINES_CHANGED")
+        for _, e in ipairs({ "UNIT_SPELLCAST_SUCCEEDED", "UNIT_SPELLCAST_INTERRUPTED" }) do
+            if watcher.RegisterUnitEvent then watcher:RegisterUnitEvent(e, "player") else watcher:RegisterEvent(e) end
+        end
+    end
+    T.CraftRecipe(recipe, n)
+    SU.WatchEvent = Watch
+    return n
+end
+
+-- our own glass button (dark, thin teal edge), so it never shows as the game's plain red one
+local function GlassButton(parent, text, w)
+    local b = CreateFrame("Button", nil, parent, "BackdropTemplate")
+    b.glassSkip = true
+    b:SetSize(w, 20)
+    b:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1 })
+    local function Paint(over)
+        b:SetBackdropColor(0.07, 0.12, 0.17, over and 1 or 0.9)
+        b:SetBackdropBorderColor(C.teal[1], C.teal[2], C.teal[3], over and 1 or 0.65)
+    end
+    local label = Fnt(b:CreateFontString(nil, "OVERLAY"), 12, C.text)
+    label:SetPoint("CENTER"); label:SetText(text)
+    b:SetScript("OnEnter", function() Paint(true) end)
+    b:SetScript("OnLeave", function() Paint(false) end)
+    Paint(false)
+    return b
 end
 
 local STYLE = {}
@@ -361,14 +473,14 @@ function STYLE.step(r, it)
     Fnt(r.num, 20, it.now and C.gold or C.muted, "OUTLINE"); r.num:SetPoint("LEFT", 14, 2); r.num:SetText(tostring(it.index))
     Fnt(r.title, 13, C.text)
     r.title:SetPoint("TOPLEFT", 44, -9); r.title:SetPoint("RIGHT", r, "RIGHT", -110, 0); r.title:SetJustifyH("LEFT")
-    r.title:SetText(string.format("Craft %d x %s", st.safe, st.r.n))
+    r.title:SetText(string.format("%s until skill %d", st.r.n, st.to))     -- a skill to stop at, not a number to make
     local how
     if st.known then how = "you know it"
     elseif st.buyItem then how = string.format("plans from a vendor, %s", SU.Money(st.fee))
     elseif st.byItem then how = "learn it from the recipe in your bags"
     else how = string.format("learn it at a trainer for %s%s", st.estimated and "about " or "", SU.Money(st.fee)) end
     Fnt(r.sub, 10, C.muted)
-    r.sub:SetPoint("TOPLEFT", 44, -28); r.sub:SetPoint("RIGHT", r, "RIGHT", -12, 0); r.sub:SetJustifyH("LEFT"); r.sub:SetText(string.format("Skill %d to %d  -  about %d crafts, buy for %d  -  %s", st.from, st.to, math.ceil(st.expected - 1e-9), st.safe, how))
+    r.sub:SetPoint("TOPLEFT", 44, -28); r.sub:SetPoint("RIGHT", r, "RIGHT", -12, 0); r.sub:SetJustifyH("LEFT"); r.sub:SetText(string.format("From %d  -  usually about %d crafts, materials for %d  -  %s", st.from, math.ceil(st.expected - 1e-9), st.safe, how))
     Fnt(r.right, 13, C.gold); r.right:SetPoint("TOPRIGHT", -12, -9); r.right:SetText(SU.Money(st.cost))
     -- where this step sits in the whole climb
     local span = math.max(1, it.plan.to - it.plan.from)
@@ -379,6 +491,24 @@ function STYLE.step(r, it)
     r.fill:SetPoint("BOTTOMLEFT", 44 + w * (st.from - it.plan.from) / span, 6)
     r.fill:SetSize(math.max(3, w * (st.to - st.from) / span), 3); r.fill:Show()
     if it.done then r:SetAlpha(0.55) end
+    -- the step you are on gets a button (not Enchanting: each enchant needs an item picked)
+    if it.now and not it.done and st.r.i and it.plan.prof ~= "Enchanting" then
+        if not rawget(r, "craft") then
+            r.craft = GlassButton(r, "Craft", 64)
+            r.craft:SetPoint("BOTTOMRIGHT", -10, 12)
+        end
+        r.craft:SetScript("OnClick", function() SU.CraftStep(st, it.plan.prof) end)
+        r.craft:Show()
+        r.sub:SetPoint("RIGHT", r, "RIGHT", -82, 0)
+        local short = SU.Missing(st.r, it.plan.prof)
+        if #short > 0 then
+            if not rawget(r, "lack") then r.lack = r:CreateFontString(nil, "OVERLAY") end
+            Fnt(r.lack, 10, C.red)
+            r.lack:ClearAllPoints(); r.lack:SetPoint("TOPLEFT", 44, -44); r.lack:SetPoint("RIGHT", r, "RIGHT", -10, 0)
+            r.lack:SetJustifyH("LEFT"); r.lack:SetText("Missing: " .. table.concat(short, ", "))
+            r.lack:Show()
+            r:SetHeight(52 + math.max(14, math.ceil((r.lack.GetStringHeight and tonumber(r.lack:GetStringHeight())) or 14)))
+        end    end
 end
 function STYLE.line(r, it)
     Clear(r); r:SetHeight(24)
@@ -412,7 +542,7 @@ local function PlanItems(p, skill)
     end
     for _, note in ipairs(p.notes) do Add({ kind = "note", text = note, colour = C.red }) end
     if p.guess then Add({ kind = "note", text = "Some prices are guesses. Scan the auction house, or install Auctionator or TradeSkillMaster, for real ones.", colour = C.amber }) end
-    Add({ kind = "head", text = "Steps", right = string.format("about %d crafts, buy for %d (9 in 10 enough)", math.ceil((p.expected or 0) - 1e-9), p.safe or 0) })
+    Add({ kind = "head", text = "Steps", right = string.format("usually about %d crafts, materials for %d (9 in 10 enough)", math.ceil((p.expected or 0) - 1e-9), p.safe or 0) })
     local now = SU.StepAt(p, skill)
     for i, st in ipairs(p.steps) do
         Add({ kind = "step", st = st, plan = p, index = i, done = skill >= st.to, now = (st == now) })
@@ -627,8 +757,8 @@ local function Build()
     banner:SetPoint("TOPLEFT", 1, -1); banner:SetPoint("TOPRIGHT", -1, -1)
     banner:SetHeight(578 / 8)
     banner:SetTexture("Interface\\AddOns\\" .. ADDON .. "\\media\\skillup_header")
-    local title = Fnt(f:CreateFontString(nil, "OVERLAY"), 17, C.gold, "OUTLINE")
-    title:SetPoint("TOPLEFT", 16, -14)
+    local title = Fnt(f:CreateFontString(nil, "OVERLAY"), ADDON == "BoxerUI" and 15 or 17, C.gold, "OUTLINE")
+    title:SetPoint("TOPLEFT", ADDON == "BoxerUI" and 32 or 16, -14)     -- BoxerUI's dog peeks over that corner
     title:SetText("Skill-Up Planner")
     local close = LookClose(CreateFrame("Button", nil, f, "UIPanelCloseButton"))
     close:SetPoint("TOPRIGHT", -2, -2)
@@ -835,4 +965,118 @@ events:RegisterEvent("TRAINER_UPDATE")
 events:SetScript("OnEvent", function() pcall(ReadTrainer) end)
 
 addon.SkillUpToggle = Toggle
+
+-- a button on the game's crafting window: opens the planner on the profession you are looking at
+local function OpenProfession()
+    local info = C_TradeSkillUI and C_TradeSkillUI.GetBaseProfessionInfo and C_TradeSkillUI.GetBaseProfessionInfo()
+    local prof = Match(info and info.professionName)
+    if not prof and GetTradeSkillLine then prof = Match((GetTradeSkillLine())) end
+    if not prof and GetCraftDisplaySkillLine then prof = Match((GetCraftDisplaySkillLine())) end
+    return prof
+end
+
+local craftButtons = {}
+
+-- opened from the profession window's tab, the planner is one of its pages: it sits over the window, with a solid
+-- backing so nothing shows round it. The window stays open underneath, which the game needs for Craft.
+local cover
+local function Covering() return cover ~= nil and cover:IsShown() end
+local function Uncover()
+    if not Covering() then return end
+    cover:Hide()
+    win:ClearAllPoints(); win:SetPoint("CENTER")
+end
+local function CoverWindow(f)
+    if not (win and win:IsShown() and f and f.IsShown and f:IsShown()) then return end
+    if not cover then
+        cover = CreateFrame("Frame", nil, win)
+        cover:EnableMouse(true)          -- clicks must not reach the window underneath
+        local back = cover:CreateTexture(nil, "BACKGROUND")
+        back:SetAllPoints(); back:SetColorTexture(0.03, 0.04, 0.08, 1)
+        win:HookScript("OnHide", Uncover)
+        f:HookScript("OnHide", function() if Covering() then win:Hide() end end)
+    end
+    win:ClearAllPoints(); win:SetPoint("CENTER", f, "CENTER", 0, 0)
+    win:SetFrameLevel(math.max(win:GetFrameLevel() or 1, (f:GetFrameLevel() or 1) + 100))
+    cover:ClearAllPoints()
+    cover:SetPoint("TOPLEFT", f, "TOPLEFT", -2, 2); cover:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 2, -2)
+    cover:SetFrameLevel(math.max(0, win:GetFrameLevel() - 1))
+    cover:Show()
+end
+SU.CoverWindow = CoverWindow
+
+local function Clicked(f)
+    Toggle(OpenProfession())
+    if win and win:IsShown() then
+        if f then CoverWindow(f) end
+        if win.Raise then win:Raise() end
+    end
+end
+
+-- the profession window has a column of picture tabs down its right side: ours is one more, under the last one showing
+local SIDE_TABS = { "ProfessionsOverviewTab", "Professions1Tab", "Professions2Tab", "Professions3Tab", "Professions4Tab",
+    "Professions5Tab", "Professions6Tab", "Professions7Tab" }
+local function PlaceTab(f, b)
+    local last
+    for _, key in ipairs(SIDE_TABS) do
+        local tab = f[key]
+        if tab and tab.IsShown and tab:IsShown() then last = tab end
+    end
+    if not last then return end
+    b:ClearAllPoints()
+    b:SetPoint("TOP", last.Icon or last, "BOTTOM", 0, -7)
+end
+
+local function SideTab(f)
+    local b = GlassButton(f, "", 46)
+    b:SetHeight(46)
+    local icon = b:CreateTexture(nil, "ARTWORK")
+    icon:SetPoint("TOPLEFT", 3, -3); icon:SetPoint("BOTTOMRIGHT", -3, 3)
+    icon:SetTexture("Interface\\AddOns\\" .. ADDON .. "\\media\\skillup_bench")
+    b.icon = icon
+    b:HookScript("OnEnter", function()
+        if not GameTooltip then return end
+        GameTooltip:SetOwner(b, "ANCHOR_RIGHT")
+        GameTooltip:SetText(ADDON == "ForeverLazy" and "Skill-Up planner" or "Skillbench")
+        GameTooltip:AddLine("Plan this profession: what to make, and until what skill.", 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    b:HookScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+    local function Place() PlaceTab(f, b) end
+    f:HookScript("OnShow", function() Place(); if C_Timer and C_Timer.After then C_Timer.After(0.1, Place) end end)
+    b.place = Place
+    -- picking one of the game's own tabs goes back to the window
+    for _, key in ipairs(SIDE_TABS) do
+        local tab = f[key]
+        if tab and tab.HookScript then tab:HookScript("OnMouseUp", function() if Covering() then win:Hide() end end) end
+    end
+    Place()
+    return b
+end
+local function AddCraftButtons()
+    for _, name in ipairs({ "ProfessionsFrame", "TradeSkillFrame", "CraftFrame" }) do
+        local f = _G[name]
+        if f and not craftButtons[name] then
+            local b
+            if f.ProfessionsOverviewTab then
+                b = SideTab(f)
+            else          -- the older crafting windows have no side tabs: a button on the title bar
+                b = GlassButton(f, ADDON == "ForeverLazy" and "Skill-Up" or "Skillbench", 90)
+                b:SetPoint("TOPRIGHT", f, "TOPRIGHT", -60, -2)
+                b:SetFrameLevel((f:GetFrameLevel() or 1) + 20)
+            end
+            local page = f.ProfessionsOverviewTab and f or nil
+            b:SetScript("OnClick", function() Clicked(page) end)
+            craftButtons[name] = b
+        elseif f and craftButtons[name].place then craftButtons[name].place()
+        end
+    end
+end
+SU.CraftButtons = craftButtons
+
+local buttonEvents = CreateFrame("Frame")
+for _, e in ipairs({ "ADDON_LOADED", "TRADE_SKILL_SHOW", "CRAFT_SHOW" }) do pcall(buttonEvents.RegisterEvent, buttonEvents, e) end
+buttonEvents:SetScript("OnEvent", function() pcall(AddCraftButtons) end)
+pcall(AddCraftButtons)
+
 do local ns2 = select(2, ...); if ns2 and ns2.addon then ns2.addon.loaded = ns2.addon.loaded or {}; ns2.addon.loaded["SkillUpUI.lua"] = true end end

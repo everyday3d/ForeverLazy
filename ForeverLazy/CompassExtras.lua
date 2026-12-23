@@ -269,9 +269,8 @@ function addon.CompassMenu()
             if addon.Print then addon.Print(L("compass bar off. /lazy compass brings it back.")) end
         end },
         Switch("Glow when closing in", "compassGlow"),
-        { text = L("Skin: ") .. L(addon.CompassSkinName and addon.CompassSkinName() or "Usual") .. L("  (click for the next)"), fn = function()
-            if addon.CompassNextSkin then addon.CompassNextSkin() end
-            if addon.RefreshOptions then addon.RefreshOptions() end
+        { text = L("Skin: ") .. L(addon.CompassSkinName and addon.CompassSkinName() or "Usual") .. L("  (pick one)"), fn = function()
+            if addon.CompassSkinPicker then addon.CompassSkinPicker() end
         end },
         { text = L("All the options"), fn = function() db.optPage = "Compass"; if addon.OpenOptions then addon:OpenOptions() end end },
     }, L("Compass"))
