@@ -1,8 +1,11 @@
 -- What's new, shown in the What's new window. Made from CHANGELOG.md by tools\make_whatsnew.ps1: do not edit by hand.
 local ADDON, ns = ...
 ns.NewsData = {
+    { version = "0.6.0", changes = {
+        "With Polestar installed, its quest item marks show on the items in the bag window.",
+    } },
     { version = "0.5.3", changes = {
-        "The bag window now draws when you open it during a fight.",
+        "The bag window now draws when you open it during a fight. Before, you could be left with just the game's backpack.",
     } },
     { version = "0.5.2", changes = {
         "An error when the \"Bags full? Toss this\" window looked through your bags.",
@@ -31,14 +34,5 @@ ns.NewsData = {
         "Items are filed by what they are: Weapons and Armor, Food & drink, Potions, Elixirs & flasks, Scrolls, Bandages, Cloth, Leather, Metal & stone, Herbs, Enchanting and more.",
         "Library books: a category that lists all 40 books for the Stormwind librarians, with a green check on the ones you have handed in and a count of how many you have completed. Books in your bags that are waiting to be handed in pulse gold.",
         "The Junk section is now called Gray.",
-    } },
-    { version = "0.3.8", changes = {
-        "Fully restart the game after updating (this version adds a new file).",
-        "Trinkets have their own section.",
-        "/lb debug: prints your version and any errors from the addon since you logged in, ready to screenshot for a bug report.",
-        "Gear you take off no longer shows as a new item.",
-    } },
-    { version = "0.3.7", changes = {
-        "Faster auto loot is on to start with. Loot windows empty the moment they open. Untick it in the options, or type /lb fastloot off. It needs the game's own Auto Loot turned on.",
     } },
 }

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.68.0
+
+### New
+- With Polestar installed, its quest item marks show on the items in our bag window.
+
 ## 0.67.1
 
 ### Fixed

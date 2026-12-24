@@ -280,6 +280,9 @@ end
 -- What is new
 --------------------------------------------------------------------------------
 local NEW = {
+    { "0.68.0", {
+        "POLESTAR marks its QUEST ITEMS right there in your BAGS! You will SEE them! OHHHHH!",
+    } },
     { "0.67.1", {
         "The CRAFT buttons TALK now! A box that STAYS PUT tells you what you are MISSING. OHHHHH!",
     } },

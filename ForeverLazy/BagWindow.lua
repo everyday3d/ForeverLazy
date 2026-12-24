@@ -958,6 +958,9 @@ local function UpdateButton(b, bag, slot)
         end
     end
     b.flLevel:SetText(lvlText)
+    -- Polestar offers its own marks to other bag windows (it only draws on the button)
+    local star = _G.Polestar and _G.Polestar.API
+    if star and star.PaintBagButton then pcall(star.PaintBagButton, b, bag, slot, info and info.hyperlink) end
     if addon.GearMark then pcall(addon.GearMark, b, info and info.hyperlink) end          -- a green ^ on an upgrade (GearAdvisor.lua)
     if r then b.flLevel:SetTextColor(r, g, bl) else b.flLevel:SetTextColor(1, 1, 1) end
     -- a pulsing blue glow on what has come in since I last looked; pointing at it is looking

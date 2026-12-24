@@ -1,5 +1,10 @@
 # Bagtastic changelog (formerly LazyBags)
 
+## 0.6.0
+
+### New
+- With Polestar installed, its quest item marks show on the items in the bag window.
+
 ## 0.5.3
 
 ### Fixed
