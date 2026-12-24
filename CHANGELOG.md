@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.67.0
+
+### New
+- Focus frame in the Pillbox unit frames: your focus with its buffs and debuffs, in place of the game's.
+- Action bars can be resized, from 60% to 160%: `/lazy bars new 1 size 120`, or the mouse wheel over a bar while moving the bars.
+- Elite, rare and boss targets get a crest on their frame (this can be turned off).
+- Skill-Up Planner: a part you can make from what is in your bags has its own Craft button.
+
 ## 0.66.2
 
 ### Fixed

@@ -44,6 +44,7 @@ local DEFAULTS = {
     player = true, player3d = true, playerLively = true, playerXP = true, playerXPRing = false, playerBuffs = true, playerDebuffs = true, playerFlip = false, playerTick = true, playerResting = true, playerCast = true, playerFlight = true, hideGameCast = true, targetFlip = false, totFlip = false, totBuffs = true, totDebuffs = true, hideGamePlayer = true, playerX = -330, playerY = -140,
     target = true, targettarget = true, targetDebuffs = true, targetBuffs = true, targetDispel = true, hideGameTarget = true,
     targetX = 90, targetY = -140, totX = 340, totY = -152,
+    focus = true, focusBuffs = true, focusDebuffs = true, focusFlip = false, focusX = 440, focusY = -260, hideGameFocus = true,
     -- the extras, off to start with
     swing = false, swingX = -100, swingY = -205,
     manaCall = false, manaCallAt = 60,
@@ -434,7 +435,7 @@ local function Command(text)
         if F.Apply then F.Apply() end
     elseif cmd == "reset" then
         for _, size in ipairs(F.SIZES) do db.sizes[size].x, db.sizes[size].y = DEFAULTS.sizes[size].x, DEFAULTS.sizes[size].y end
-        for _, k in ipairs({ "playerX", "playerY", "targetX", "targetY", "totX", "totY", "petX", "petY", "swingX", "swingY" }) do db[k] = DEFAULTS[k] end
+        for _, k in ipairs({ "playerX", "playerY", "targetX", "targetY", "totX", "totY", "focusX", "focusY", "petX", "petY", "swingX", "swingY" }) do db[k] = DEFAULTS[k] end
         if F.Apply then F.Apply() end
     elseif cmd == "skin" then
         local found, names = nil, {}

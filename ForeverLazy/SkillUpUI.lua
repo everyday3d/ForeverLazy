@@ -339,6 +339,8 @@ local function Clear(r)
     for _, fs in ipairs({ r.num, r.title, r.sub, r.right }) do fs:SetText(""); fs:ClearAllPoints() end
     if rawget(r, "craft") then r.craft:Hide() end
     if rawget(r, "lack") then r.lack:Hide() end
+    if rawget(r, "make") then r.make:Hide() end
+    for _, p in ipairs(rawget(r, "parts") or {}) do p.text:Hide(); p.button:Hide() end
 end
 
 -- "Craft": hand the game this step's recipe and stop it the moment the step's skill is reached, so lucky skill-ups do not
@@ -433,6 +435,39 @@ function SU.CraftStep(st, prof)
     return n
 end
 
+-- a part I can make myself from what is in my bags: the recipe, and how many crafts (no more than are wanted). Nil when
+-- there is no recipe for it in a craft of mine, or not enough for even one
+function SU.Part(id, prof, want)
+    if not want or want < 1 then return nil end
+    local mine = MySkills()
+    local order = { prof }
+    for name in pairs(mine) do if name ~= prof then order[#order + 1] = name end end
+    for _, p in ipairs(order) do
+        for _, maker in ipairs(SU.Data().recipes[p] or {}) do
+            if maker.i == id and (not mine[p] or (mine[p].rank or 0) >= (maker.req or 0)) then
+                local can
+                for _, part in ipairs(maker.r or {}) do
+                    local n = math.floor(((GetItemCount and GetItemCount(part[1])) or 0) / part[2])
+                    can = can and math.min(can, n) or n
+                end
+                if can and can >= 1 then return { r = maker, prof = p, id = id, n = math.min(can, math.ceil(want / (maker.c or 1))) } end
+            end
+        end
+    end
+end
+
+function SU.CraftPart(part)
+    local T = C_TradeSkillUI
+    if not (T and T.CraftRecipe and T.GetRecipeInfo) then return addon.Print("This game will not let me start a craft.") end
+    local info, recipe = OpenRecipe(T, part.r)
+    if not info then return addon.Print(string.format("To craft %s, open its recipe list from the %s icon on your Professions window, then press Craft again.", part.r.n, part.prof)) end
+    local n = math.min(part.n, info.numAvailable or part.n)
+    if n < 1 then return addon.Print("You cannot make " .. part.r.n .. " yet: check for a tool or a place it needs (anvil, fire).") end
+    StopWatch()                        -- a step's "stop at this skill" is not for its parts
+    T.CraftRecipe(recipe, n)
+    return n
+end
+
 -- our own glass button (dark, thin teal edge), so it never shows as the game's plain red one
 local function GlassButton(parent, text, w)
     local b = CreateFrame("Button", nil, parent, "BackdropTemplate")
@@ -448,6 +483,7 @@ local function GlassButton(parent, text, w)
     b:SetScript("OnEnter", function() Paint(true) end)
     b:SetScript("OnLeave", function() Paint(false) end)
     Paint(false)
+    b.label = label
     return b
 end
 
@@ -495,7 +531,7 @@ function STYLE.step(r, it)
     if it.now and not it.done and st.r.i and it.plan.prof ~= "Enchanting" then
         if not rawget(r, "craft") then
             r.craft = GlassButton(r, "Craft", 64)
-            r.craft:SetPoint("BOTTOMRIGHT", -10, 12)
+            r.craft:SetPoint("TOPRIGHT", -10, -24)
         end
         r.craft:SetScript("OnClick", function() SU.CraftStep(st, it.plan.prof) end)
         r.craft:Show()
@@ -508,14 +544,42 @@ function STYLE.step(r, it)
             r.lack:SetJustifyH("LEFT"); r.lack:SetText("Missing: " .. table.concat(short, ", "))
             r.lack:Show()
             r:SetHeight(52 + math.max(14, math.ceil((r.lack.GetStringHeight and tonumber(r.lack:GetStringHeight())) or 14)))
-        end    end
+        end
+        -- under it, each part of this step I can make right now, with its own Craft button
+        local y, shown = r:GetHeight() or 52, 0
+        for _, need in ipairs(st.r.r or {}) do
+            local bags = (GetItemCount and GetItemCount(need[1])) or 0
+            local want = need[2] * math.max(1, math.ceil((st.expected or 1) - 1e-9))
+            local part = SU.Part(need[1], it.plan.prof, want - bags)
+            if part then
+                shown = shown + 1
+                if not rawget(r, "parts") then r.parts = {} end
+                local p = r.parts[shown]
+                if not p then p = { text = r:CreateFontString(nil, "OVERLAY"), button = GlassButton(r, "Craft", 74) }; r.parts[shown] = p end
+                Fnt(p.text, 11, C.text)
+                p.text:ClearAllPoints(); p.text:SetPoint("TOPLEFT", 44, -(y + (shown - 1) * 22 + 3))
+                p.text:SetText(string.format("%s: you have %d of %d", Name(need[1]), bags, want))
+                p.button:ClearAllPoints(); p.button:SetPoint("TOPRIGHT", -10, -(y + (shown - 1) * 22))
+                p.button.label:SetText("Craft " .. part.n)
+                p.button:SetScript("OnClick", function() SU.CraftPart(part) end)
+                p.text:Show(); p.button:Show()
+            end
+        end
+        if shown > 0 then r:SetHeight(y + shown * 22 + 8) end
+    end
 end
 function STYLE.line(r, it)
     Clear(r); r:SetHeight(24)
     Tint(r.bg, C.card, 0.45); r.bg:Show()
     Tint(r.stripe, it.colour or C.edge, 1); r.stripe:Show()
     Fnt(r.title, 12, C.text); r.title:SetPoint("LEFT", 12, 0); r.title:SetText(it.text)
-    if it.right then Fnt(r.right, 11, it.rightColour or C.muted); r.right:SetPoint("RIGHT", -10, 0); r.right:SetText(it.right) end
+    if it.right then Fnt(r.right, 11, it.rightColour or C.muted); r.right:SetPoint("RIGHT", it.part and -86 or -10, 0); r.right:SetText(it.right) end
+    if it.part then
+        if not rawget(r, "make") then r.make = GlassButton(r, "Craft", 74); r.make:SetPoint("RIGHT", -4, 0) end
+        r.make.label:SetText("Craft " .. it.part.n)
+        r.make:SetScript("OnClick", function() SU.CraftPart(it.part) end)
+        r.make:Show()
+    end
 end
 
 local function Draw(items)
@@ -558,7 +622,7 @@ local function PlanItems(p, skill)
     table.sort(makes, function(a, b) return Name(a.id) < Name(b.id) end)
     if #makes > 0 then
         Add({ kind = "head", text = "Make along the way" })
-        for _, m in ipairs(makes) do Add({ kind = "line", text = Name(m.id), right = "x " .. m.n, colour = C.teal }) end
+        for _, m in ipairs(makes) do Add({ kind = "line", text = Name(m.id), right = "x " .. m.n, colour = C.teal, part = SU.Part(m.id, p.prof, m.n - ((GetItemCount and GetItemCount(m.id)) or 0)) }) end
     end
     local list = {}
     for id, n in pairs(p.mats) do list[#list + 1] = { id = id, n = n, need = p.need[id] or 0 } end
@@ -570,7 +634,7 @@ local function PlanItems(p, skill)
         if m.need == 0 then colour, right = C.green, string.format("%d needed - you have them", m.n)
         elseif have > 0 then colour, right = C.amber, string.format("%d needed - have %d, buy %d", m.n, have, m.need)
         else colour, right = C.red, string.format("%d needed - buy %d", m.n, m.need) end
-        Add({ kind = "line", text = Name(m.id), right = right, rightColour = colour, colour = colour })
+        Add({ kind = "line", text = Name(m.id), right = right, rightColour = colour, colour = colour, part = SU.Part(m.id, p.prof, m.need) })
     end
     return items
 end

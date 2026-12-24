@@ -31,6 +31,10 @@ local SPECS = {
       width = 150, height = 36, bodyX = 18, bodyW = 132, bodyH = 28, healthH = 20, powerH = 7, model = 24,
       watch = true, small = true, flip = "totFlip", icon = 14, icons = 6,
       rows = { { filter = "HELPFUL", option = "totBuffs" }, { filter = "HARMFUL", option = "totDebuffs" } } },
+    { key = "focus", unit = "focus", on = "focus", title = "Focus", pos = "focus", hide = "hideGameFocus", game = "FocusFrame",
+      width = 150, height = 36, bodyX = 18, bodyW = 132, bodyH = 28, healthH = 20, powerH = 7, model = 24,
+      watch = true, small = true, flip = "focusFlip", icon = 14, icons = 6,
+      rows = { { filter = "HELPFUL", option = "focusBuffs" }, { filter = "HARMFUL", option = "focusDebuffs" } } },
     { key = "pet", unit = "pet", on = "pet", title = "Pet", pos = "pet", hide = "hideGamePet", game = "PetFrame",
       width = 150, height = 36, bodyX = 18, bodyW = 132, bodyH = 28, healthH = 20, powerH = 7, model = 24,
       watch = true, small = true, flip = "petFlip", icon = 14, icons = 6,
@@ -1609,5 +1613,6 @@ F.On("UNIT_TARGET", function(_, unit) if unit == "target" then Refresh("targetta
 local function Mine() local f = frames.player; if f then Experience(f); Resting(f) end end
 for _, e in ipairs({ "PLAYER_XP_UPDATE", "UPDATE_EXHAUSTION", "PLAYER_UPDATE_RESTING" }) do F.On(e, Mine) end
 F.On("PLAYER_LEVEL_UP", function() Refresh("player") end)
+F.On("PLAYER_FOCUS_CHANGED", function() Refresh("focus") end)
 F.On("UNIT_PET", function(_, unit) if unit == "player" then Refresh("pet") end end)
 do local h = select(2, ...); if h and h.addon then h.addon.loaded = h.addon.loaded or {}; h.addon.loaded["Pillbox\\Units.lua"] = true end end

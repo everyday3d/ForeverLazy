@@ -21,7 +21,7 @@ function addon.BoxBarsSet(on)
 end
 
 local function Usage()
-    B.Print("action bars: /lazy bars new on|off, move, reset, import, or <1-8> on|off, buttons N, perrow N")
+    B.Print("action bars: /lazy bars new on|off, move, reset, import, or <1-8> on|off, buttons N, perrow N, size 60-160")
 end
 
 local moving
@@ -36,6 +36,7 @@ function addon.BoxBarsCommand(rest)
         if b == "on" or b == "off" then B.SetBar(id, "show", b == "on")
         elseif b == "buttons" and tonumber(c) then B.SetBar(id, "count", tonumber(c))
         elseif b == "perrow" and tonumber(c) then B.SetBar(id, "perRow", tonumber(c))
+        elseif b == "size" and tonumber(c) then B.SetBar(id, "scale", tonumber(c) / 100)
         else Usage() end
     else Usage() end
 end

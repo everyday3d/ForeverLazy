@@ -173,6 +173,30 @@ function B.BarsUnder(id)
     return n
 end
 
+-- a bar's size: 1 is the usual one
+function B.BarScale(id) return B.BarDB(id).scale or 1 end
+
+-- the height on screen of the unmoved bottom bars under this one, each at its own size
+function B.BarsStack(id)
+    local h = 0
+    for _, spec in ipairs(B.BARS) do
+        if spec.id == id then break end
+        local d = B.BarDB(spec.id)
+        if not spec.column and d.show and not d.pos then h = h + 44 * B.BarScale(spec.id) end
+    end
+    return h
+end
+
+-- how far in from the right edge an unmoved side bar stands: clear of the side bars before it, whatever their size
+local function SideIn(id)
+    local w = 12
+    for _, spec in ipairs(B.BARS) do
+        if spec.id == id then break end
+        if spec.column then w = w + 48 * B.BarScale(spec.id) end
+    end
+    return w
+end
+
 local function Place(bar, spec)
     local d = B.BarDB(spec.id)
     local count = math.max(1, math.min(12, d.count or 12))
@@ -192,8 +216,8 @@ local function Place(bar, spec)
     bar:SetAlpha(d.alpha or 1)
     bar:ClearAllPoints()
     if d.pos then bar:SetPoint(d.pos[1], UIParent, d.pos[4] or d.pos[1], d.pos[2], d.pos[3])
-    elseif spec.column then bar:SetPoint(spec.at[1], UIParent, spec.at[1], spec.at[2], spec.at[3])
-    else bar:SetPoint("BOTTOM", UIParent, "BOTTOM", 0, (B.BarsDB().low and 2 or 14) + 44 * B.BarsUnder(spec.id)) end
+    elseif spec.column then bar:SetPoint(spec.at[1], UIParent, spec.at[1], -SideIn(spec.id) / (d.scale or 1), spec.at[3])
+    else bar:SetPoint("BOTTOM", UIParent, "BOTTOM", 0, ((B.BarsDB().low and 2 or 14) + B.BarsStack(spec.id)) / (d.scale or 1)) end
     bar:SetShown(d.show and true or false)
 end
 -- the page a bar was left on is kept, so it comes back after a reload. A page with nothing on it is never kept: one stray
@@ -288,6 +312,12 @@ local function Build(spec)
     local label = mover:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     label:SetPoint("CENTER")
     label:SetText(spec.name)
+    -- the wheel over the handle sizes the bar
+    mover:EnableMouseWheel(true)
+    mover:SetScript("OnMouseWheel", function(_, delta)
+        B.SetBar(spec.id, "scale", B.BarScale(spec.id) + (delta > 0 and 0.1 or -0.1))
+        if B.FeaturesRefresh then B.FeaturesRefresh() end
+    end)
     mover:Hide()
     bar.mover = mover
     return bar
@@ -390,15 +420,21 @@ function B.SetBarsLow(low)
         if B.BuildStance then pcall(B.BuildStance) end
     end)
 end
--- one setting of one bar, from the window: "show", "count" or "perRow"
+-- one setting of one bar, from the window: "show", "count", "perRow" or "scale"
 function B.SetBar(id, key, value)
     if InCombatLockdown and InCombatLockdown() then B.Print("the bars can be changed after the fight"); return false end
     local d = B.BarDB(id)
-    local before = Rows()
+    local before = B.BarsStack(0)
     if key == "show" then d.show = value and true or false
     elseif key == "count" then d.count = math.max(1, math.min(12, value))
-    elseif key == "perRow" then d.perRow = math.max(1, math.min(12, value)); d.perSet = true end
-    if key == "show" and B.BarsOn() then MoveFrames((Rows() - before) * 44) end
+    elseif key == "perRow" then d.perRow = math.max(1, math.min(12, value)); d.perSet = true
+    elseif key == "scale" then
+        local old, new = d.scale or 1, math.floor(math.max(0.6, math.min(1.6, value)) * 10 + 0.5) / 10
+        -- a bar that has been dragged stays where it was put
+        if d.pos then d.pos[2], d.pos[3] = d.pos[2] * old / new, d.pos[3] * old / new end
+        d.scale = new
+    end
+    if (key == "show" or key == "scale") and B.BarsOn() then MoveFrames(B.BarsStack(0) - before) end
     B.UpdateBars()
     if B.BuildStance then pcall(B.BuildStance) end
     return true

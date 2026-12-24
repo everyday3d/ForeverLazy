@@ -382,6 +382,9 @@ local function Build()
     Row("Show it", "player", "Pillbox's own frame for you.")
     Row("Experience and rested strip", "playerXP", "A thin strip under the bars: experience, with rested experience behind it.")
     Row("Experience as a ring round the portrait", "playerXPRing", "Shows the experience (purple) and the rested part (blue) as a ring round your portrait instead of the strip, so the bars have the room.")
+    if _G.BoxerUIOwns then
+        Row("Keep BoxerUI's bottom experience bar as well", "keepXPBar", "With the ring on, BoxerUI puts away its experience bar along the bottom. Tick this to have both.")
+    end
     Row("Mana tick spark (MP5)", "playerTick", "For mana users: a spark on the mana bar that times your mana ticks, and the pause after casting.")
     Row("Energy tick spark", "energyTick", "For rogues, and druids in cat form: a spark on the energy bar that times your energy ticks.")
     Row("Crests on elite, rare and boss targets", "eliteLook", "A gold crest and rim for elites, silver for rares, and a red iron crest with a skull for bosses, on the frame of whatever you target.")
@@ -422,6 +425,7 @@ local function Build()
         { "Target's cast bar", "targetCast", "What your target is casting or channelling fills their mana bar, with the spell's name." },
         { "My interrupt on that cast bar", "interrupt", "Tick the target's cast bar too. Your class's interrupt shows beside the bar when the cast can be stopped, with its cooldown on it. For a paladin that is Hammer of Justice, left out on raid bosses." },
         { "Combo points on the target", "combo", "Five pips on the target frame for rogues, and druids in cat form. It also puts the game's own away; after unticking, /reload to get those back." },
+        { "Focus frame", "focus", "A small frame for your focus. Click it to target them. After unticking, /reload to get the game's focus frame back." },
         { "Pet frame, with a hunter pet's mood", "pet", "A small frame for your pet, with a face showing how happy a hunter pet is. After unticking, /reload to get the game's pet frame back." },
     }) do
         local after = row[2] == "swing" and function() if F.Swing then F.Swing.Preview() end end or nil
