@@ -42,8 +42,8 @@ function GetInstanceInfo() return "Eastvale", "none" end
 RAID_CLASS_COLORS = { WARRIOR = { r = 0.78, g = 0.61, b = 0.43, colorStr = "ffc79c6e" } }
 Enum = { DamageMeterType = { Dps = 1 }, DamageMeterSessionType = { Current = 1, Overall = 0 } }
 local sources = {
-    { name = "Tank", totalAmount = 5000, classFilename = "WARRIOR" },
-    { name = "Healer", totalAmount = 3000, classFilename = "PRIEST" },
+    { name = "Tank", totalAmount = 5000, amountPerSecond = 500, classFilename = "WARRIOR" },
+    { name = "Healer", totalAmount = 3000, amountPerSecond = 300, classFilename = "PRIEST" },
 }
 C_DamageMeter = { GetCombatSessionFromType = function() return { combatSources = sources, maxAmount = 5000 } end }
 function AbbreviateNumbers(n) return tostring(n) end
@@ -93,12 +93,12 @@ test("when switched off: nothing is drawn (and it is on by default)", function()
 end)
 
 test("a number the bar cannot take: the window steps aside instead of showing junk", function()
-    sources[1].totalAmount = {}               -- stands in for a value the client would refuse
-    sources[2].totalAmount = {}
+    sources[1].amountPerSecond = {}           -- stands in for a value the client would refuse
+    sources[2].amountPerSecond = {}
     listener.scripts.OnEvent(listener, "PLAYER_REGEN_DISABLED")
     assert(not liveFrame().shown, "hidden so the tab shows its last picture")
     listener.scripts.OnEvent(listener, "PLAYER_REGEN_ENABLED")
-    sources[1].totalAmount = 5000; sources[2].totalAmount = 3000
+    sources[1].amountPerSecond = 500; sources[2].amountPerSecond = 300
 end)
 
 test("the live commands", function()

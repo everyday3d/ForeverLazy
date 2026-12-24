@@ -47,6 +47,50 @@ local function Me()
     return me
 end
 
+-- MONEY BEGIN
+-- what each character was last seen holding, for the bag window's money tooltip
+local function SaveMoney()
+    local copper = GetMoney and GetMoney()
+    if type(copper) == "number" and not (issecretvalue and issecretvalue(copper)) then
+        local me = Me()
+        me.money, me.moneyTime = copper, time and time() or 0
+    end
+end
+
+-- every character with a known amount (me first, then richest first), and the total of them all
+function addon.MoneyRows()
+    SaveMoney()
+    local mine, found, total = Key(), {}, 0
+    for key, c in pairs(Store()) do
+        if type(c) == "table" and (c.name or type(c.money) == "number") then          -- no amount yet: still listed
+            found[#found + 1] = { name = c.full or c.name or key, short = c.name or key:match("^([^%-]*)"), realm = c.realm or key:match("%-(.*)$") or "",
+                class = c.class, money = c.money, me = key == mine, when = c.moneyTime or 0 }
+        end
+    end
+    -- one character can be on file twice, once without the realm's name: count the newest of the two only
+    table.sort(found, function(a, b)
+        if a.me ~= b.me then return a.me end
+        if (a.money == nil) ~= (b.money == nil) then return b.money == nil end
+        if a.when ~= b.when then return a.when > b.when end
+        return a.realm > b.realm
+    end)
+    local rows = {}
+    for _, r in ipairs(found) do
+        local twice = false
+        for _, kept in ipairs(rows) do
+            if kept.short == r.short and (kept.realm == r.realm or kept.realm == "" or r.realm == "") then twice = true; break end
+        end
+        if not twice then rows[#rows + 1] = r; total = total + (r.money or 0) end
+    end
+    table.sort(rows, function(a, b)
+        if a.me ~= b.me then return a.me end
+        if a.money ~= b.money then return (a.money or -1) > (b.money or -1) end
+        return a.name < b.name
+    end)
+    return rows, total
+end
+-- MONEY END
+
 --------------------------------------------------------------------------------
 -- Reading what I have
 --------------------------------------------------------------------------------
@@ -214,13 +258,14 @@ end
 local bankOpen = false
 local pending
 local ev = CreateFrame("Frame")
-for _, e in ipairs({ "PLAYER_LOGIN", "BAG_UPDATE_DELAYED", "PLAYER_EQUIPMENT_CHANGED", "BANKFRAME_OPENED",
+for _, e in ipairs({ "PLAYER_LOGIN", "PLAYER_MONEY", "BAG_UPDATE_DELAYED", "PLAYER_EQUIPMENT_CHANGED", "BANKFRAME_OPENED",
                      "BANKFRAME_CLOSED", "MAIL_INBOX_UPDATE", "MAIL_CLOSED", "GUILDBANKFRAME_OPENED", "GUILDBANKBAGSLOTS_CHANGED" }) do
     pcall(ev.RegisterEvent, ev, e)
 end
 ev:SetScript("OnEvent", function(_, event)
     if not C_Timer or not C_Timer.After then return end
-    if event == "BANKFRAME_OPENED" then
+    if event == "PLAYER_MONEY" then pcall(SaveMoney)
+    elseif event == "BANKFRAME_OPENED" then
         bankOpen = true
         C_Timer.After(0.6, function() if bankOpen then pcall(ScanBank) end end)
     elseif event == "BANKFRAME_CLOSED" then
@@ -235,7 +280,7 @@ ev:SetScript("OnEvent", function(_, event)
     elseif event == "PLAYER_EQUIPMENT_CHANGED" then
         C_Timer.After(0.5, function() pcall(ScanWorn) end)
     elseif event == "PLAYER_LOGIN" then
-        C_Timer.After(4, function() pcall(ScanBags); pcall(ScanWorn) end)
+        C_Timer.After(4, function() pcall(ScanBags); pcall(ScanWorn); pcall(SaveMoney) end)
     else
         -- bags changed: one scan a moment later, however many events came
         if pending then return end

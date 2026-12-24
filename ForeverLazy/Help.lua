@@ -280,6 +280,10 @@ end
 -- What is new
 --------------------------------------------------------------------------------
 local NEW = {
+    { "0.70.0", {
+        "HOVER YOUR MONEY in the bags! EVERY character's GOLD and the TOTAL! OHHHHH!",
+        "The meter's PER SECOND view shows PER SECOND again! AAAAHH!",
+    } },
     { "0.69.0", {
         "SPLITTING STACKS is EASY NOW! SHIFT-CLICK it, pick HOW MANY, and it lands in an EMPTY SLOT! And it STAYS SPLIT till you close the bags! OHHHHH!",
     } },

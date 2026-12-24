@@ -22,7 +22,7 @@ function CreateFrame(kind, name) local f = Make(kind, name); made[#made + 1] = f
 UIParent = Make("u"); GameTooltip = Make("g")
 function GetTime() return 100 end
 Enum = { DamageMeterType = { Dps = 1, DamageDone = 2, Hps = 3, HealingDone = 4 }, DamageMeterSessionType = { Current = 1, Overall = 2 } }
-C_DamageMeter = { GetCombatSessionFromType = function() return { combatSources = { { name = "Shiftly", totalAmount = 10, isLocalPlayer = true } }, totalAmount = 10, durationSeconds = 5 } end }
+C_DamageMeter = { GetCombatSessionFromType = function() return { combatSources = { { name = "Shiftly", totalAmount = 4000, amountPerSecond = 71, isLocalPlayer = true } }, totalAmount = 10, durationSeconds = 5 } end }
 
 local db = { meterOn = true, meterMetric = "dps", meterSegment = "current" }
 local addon = { meterNames = "T_", GetDB = function() return db end, Print = function() end }
@@ -35,6 +35,7 @@ assert(names.T_MeterButtons, "FAIL no button strip")
 local all = table.concat(drawn, "\n")
 assert(all:find("Shiftly") and not all:find("flmeter:reset"), "FAIL the list still has the choice line")
 assert(all:find("|cffffd100Shiftly", 1, true) or all:find("|cffffd100|Haddon", 1, true) or not all:find("ffffd100", 1, true), "FAIL own name colour")
+assert(all:find("71 |cff999999", 1, true) and not all:find("4000", 1, true) and not all:find("4K", 1, true) and not all:find("4.0K", 1, true), "FAIL per second shows the total: " .. all)
 local buttons = {}
 for _, f in ipairs(made) do if f.kind == "Button" and f.scripts.OnClick then buttons[#buttons + 1] = f end end
 assert(#buttons >= 6, "FAIL six buttons")

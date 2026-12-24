@@ -832,6 +832,25 @@ local function BuildNow()
 
     frame.free = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     frame.money = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightLarge")
+    -- point at the money: what every character holds, and the lot together
+    local purse = CreateFrame("Frame", nil, frame)
+    purse:SetAllPoints(frame.money)
+    purse:EnableMouse(true)
+    purse:SetScript("OnEnter", function(self)
+        if not addon.MoneyRows then return end
+        local rows, total = addon.MoneyRows()
+        GameTooltip:SetOwner(self, "ANCHOR_TOPRIGHT")
+        GameTooltip:AddLine("Money")
+        for _, r in ipairs(rows) do
+            local c = RAID_CLASS_COLORS and r.class and RAID_CLASS_COLORS[r.class]
+            GameTooltip:AddDoubleLine(r.name, r.money and addon.CoinText(r.money) or "|cff888888log in to see|r", c and c.r or 1, c and c.g or 1, c and c.b or 1, 1, 1, 1)
+        end
+        GameTooltip:AddLine(" ")
+        GameTooltip:AddDoubleLine("All together", addon.CoinText(total), 1, 0.82, 0, 1, 1, 1)
+        GameTooltip:AddLine("Only the amounts shown are added up.", 0.6, 0.6, 0.6)
+        GameTooltip:Show()
+    end)
+    purse:SetScript("OnLeave", function() GameTooltip:Hide() end)
     return frame
 end
 

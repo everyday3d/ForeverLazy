@@ -50,7 +50,7 @@ ChatFrame1.AddMessage = function(_, line) drawn[#drawn + 1] = line end
 ChatFrame1.Clear = function() drawn = {} end
 Enum = { DamageMeterType = { Dps = 1 }, DamageMeterSessionType = { Current = 1, Overall = 0 } }
 local many = {}
-for i = 1, 25 do many[i] = { name = "Player" .. i, totalAmount = 1000 - i, classFilename = "MAGE" } end
+for i = 1, 25 do many[i] = { name = "Player" .. i, totalAmount = 1000 - i, amountPerSecond = 1000 - i, classFilename = "MAGE" } end
 C_DamageMeter = { GetCombatSessionFromType = function() return { combatSources = many } end }
 DeepsterDB.meterMetric = "dps"
 addon.MeterScroll(0)
@@ -78,7 +78,7 @@ end
 ChatFrame1.GetHeight = function() return 120 end
 C_DamageMeter = { GetCombatSessionFromType = function() return { combatSources = {
     { name = "Phanshift Forever", totalAmount = 18800, amountPerSecond = 90, classFilename = "DRUID" },
-    { name = "Tank", totalAmount = 1900, classFilename = "PALADIN" } } } end }
+    { name = "Tank", totalAmount = 1900, amountPerSecond = 9, classFilename = "PALADIN" } } } end }
 DeepsterDB.meterMetric = "dps"
 addon.MeterShow("current")
 assert(drawn[1]:find("flmeter:reset"), "buttons first")
@@ -86,7 +86,7 @@ for _, line in ipairs(drawn) do assert(Seen(line) <= 296, "wraps: " .. line) end
 C_DamageMeter = nil
 -- and when the game still wraps a row, the meter takes room away until it does not
 local function Bar() for _, l in ipairs(drawn) do local n = 0; for w in l:gmatch("WHITE8X8:10:(%d+)") do n = n + tonumber(w) end; if n > 0 then return n end end return 0 end
-C_DamageMeter = { GetCombatSessionFromType = function() return { combatSources = { { name = "Ann", totalAmount = 100, classFilename = "MAGE" } } } end }
+C_DamageMeter = { GetCombatSessionFromType = function() return { combatSources = { { name = "Ann", totalAmount = 100, amountPerSecond = 100, classFilename = "MAGE" } } } end }
 addon.MeterShow("overall")
 local before = Bar()
 ChatFrame1.visibleLines = { { IsShown = function() return true end, GetText = function() return "x" end, GetNumLines = function() return 2 end } }

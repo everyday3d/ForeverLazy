@@ -477,14 +477,16 @@ local function BuildLines()
         end
     end
     if #rows == 0 and hiddenCount > 0 then return nil, "the numbers are hidden while you fight" end
-    table.sort(rows, function(a, b) return (a.totalAmount or 0) > (b.totalAmount or 0) end)
-    local maxAmount = (rows[1] and rows[1].totalAmount) or 0
+    local isRate = (metric.enum == "Dps" or metric.enum == "Hps")
+    local function Value(r) return tonumber(isRate and r.amountPerSecond or (not isRate and r.totalAmount)) or 0 end
+    table.sort(rows, function(a, b) return Value(a) > Value(b) end)
+    local maxAmount = (rows[1] and Value(rows[1])) or 0
     -- the group total: the game's number when it can be read, else the sum of the rows shown
     local total = 0
-    if not IsSecret(s.totalAmount) and type(s.totalAmount) == "number" then
+    if not isRate and not IsSecret(s.totalAmount) and type(s.totalAmount) == "number" then
         total = s.totalAmount
     else
-        for _, r in ipairs(rows) do total = total + (r.totalAmount or 0) end
+        for _, r in ipairs(rows) do total = total + Value(r) end
     end
     local seg = (db.meterSegment == "overall") and "Overall" or "Current fight"
     local dur = (not IsSecret(s.durationSeconds)) and tonumber(s.durationSeconds) or 0
@@ -520,7 +522,7 @@ local function BuildLines()
     local cards = {}
     for slot, i in ipairs(order) do
         local src = rows[i]
-        local amount = tonumber(src.totalAmount) or 0
+        local amount = Value(src)
         local r, g, b, hex = ClassColour(src.classFilename)
         -- a Details-style bar: the class colour for the share of the top player, a dark track for the rest
 
@@ -534,7 +536,6 @@ local function BuildLines()
         local name = tostring(src.name or "?"):match("^([^%-]+)") or tostring(src.name or "?")
         local pct = (total > 0) and math.floor(amount / total * 100 + 0.5) or 0
         local per = tonumber(src.amountPerSecond)
-        local isRate = (metric.enum == "Dps" or metric.enum == "Hps")
         local extra = ""        -- "total (per second, percent)" like Details; a rate metric has no separate per second
         -- the name is a link, so hovering it gives the tooltip (guid and creature id are only used when readable)
         local guid = (not IsSecret(src.sourceGUID)) and src.sourceGUID or nil
@@ -718,15 +719,17 @@ local function UpdateLive()
     local fit = math.max(1, math.floor(((f:GetHeight() or 120) - 22) / (ROWH + 1)))
     local n = math.min(#list, fit, math.min(20, math.max(3, tonumber(db.meterRows) or 8)))
     local drawn, failed = 0, 0
+    local field = (metric.enum == "Dps" or metric.enum == "Hps") and "amountPerSecond" or "totalAmount"
     for i = 1, n do
         local src, row = list[i], LiveRow(f, i)
         local ok = pcall(function()
             -- the biggest number sets the bar length: the game's own maximum, else the first player (the list comes highest first)
-            row:SetMinMaxValues(0, s.maxAmount or list[1].totalAmount)
-            row:SetValue(src.totalAmount)
+            if field == "totalAmount" then row:SetMinMaxValues(0, s.maxAmount or list[1].totalAmount)
+            else row:SetMinMaxValues(0, list[1][field]) end
+            row:SetValue(src[field])
             row.name:SetText(src.name)
-            local text = src.totalAmount
-            if _G.AbbreviateNumbers then text = _G.AbbreviateNumbers(src.totalAmount) end
+            local text = src[field]
+            if _G.AbbreviateNumbers then text = _G.AbbreviateNumbers(src[field]) end
             row.val:SetText(text)
         end)
         if ok then

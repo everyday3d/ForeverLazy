@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.70.0
+
+### New
+- Hover the money in the bags to see what each of your characters has, and the total. A character's amount shows once you have logged in on it.
+
+### Fixed
+- The damage meter's per-second views show damage per second again, not the total.
+
+
 ## 0.69.0
 
 ### New
