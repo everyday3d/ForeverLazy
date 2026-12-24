@@ -280,6 +280,9 @@ end
 -- What is new
 --------------------------------------------------------------------------------
 local NEW = {
+    { "0.69.0", {
+        "SPLITTING STACKS is EASY NOW! SHIFT-CLICK it, pick HOW MANY, and it lands in an EMPTY SLOT! And it STAYS SPLIT till you close the bags! OHHHHH!",
+    } },
     { "0.68.1", {
         "HOLD SHIFT to SCROLL your action bars! One stray wheel and your spells were GONE! NOT ANYMORE! OHHHHH!",
     } },

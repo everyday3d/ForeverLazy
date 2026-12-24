@@ -265,6 +265,12 @@ local function AskName(itemID)
     nameBox.edit:SetFocus()
 end
 
+-- stacks split by hand (by our box, the game's splitter or anything else): auto sort waits until the window is closed
+local splitHold = false
+if hooksecurefunc and C_Container and C_Container.SplitContainerItem then
+    hooksecurefunc(C_Container, "SplitContainerItem", function() splitHold = true end)
+end
+
 -- Everything below (up to the end of "Open, close") is ONE bag window. At the bank there are two of them side by side:
 -- the main one shows my bags, the second (isBank) shows the bank, so things can be moved from one to the other.
 local function NewWindow(id, isBank)
@@ -431,6 +437,7 @@ local function BuildNow()
     frame:SetScale((DB() and DB().bagsScale) or 1)
     if UISpecialFrames then do local n = "ForeverBagtasticFrame" .. GN; local sc = securecallfunction or function(fn, ...) return fn(...) end; if _G[n] then sc(rawset, _G, n, _G[n]) end; sc(table.insert, UISpecialFrames, n) end end
     frame:Hide()
+    frame:HookScript("OnHide", function() splitHold = false end)
     -- closing my bags counts as having looked at what was new
     if not isBank then frame:HookScript("OnHide", function() if addon.AllItemsSeen then addon.AllItemsSeen() end end) end
 
@@ -899,6 +906,126 @@ local function GuardUse(b)
     end)
 end
 -- ARM END
+
+-- SPLIT BEGIN
+-- Shift-click a stack: a small box of our own says how many, and the new stack goes straight into an empty slot (the game's
+-- own splitter leaves it on the cursor for you to find a place). After any split, auto sort waits until the window is closed,
+-- or it would put the stacks straight back together.
+local splitBox
+
+local function SlotCount(bag, slot)
+    local info = C_Container.GetContainerItemInfo(bag, slot)
+    if not info then return 0 end
+    return info.stackCount or 0, info.isLocked, info.hyperlink
+end
+
+-- an empty slot that will take it: in its own bag first, then any ordinary bag of the same side (bags, or bank)
+local function FreeSlot(bag)
+    local list = { bag }
+    local others = (bag >= 0 and bag <= 4) and { 0, 1, 2, 3, 4 } or { -1, 5, 6, 7, 8, 9, 10, 11 }
+    for _, other in ipairs(others) do if other ~= bag then list[#list + 1] = other end end
+    for i, b in ipairs(list) do
+        local _, family = C_Container.GetContainerNumFreeSlots(b)
+        if i == 1 or (family or 0) == 0 then
+            for slot = 1, C_Container.GetContainerNumSlots(b) or 0 do
+                if not C_Container.GetContainerItemInfo(b, slot) then return b, slot end
+            end
+        end
+    end
+end
+
+-- true when n of the stack now sit in a slot of their own; else false and why
+local function SplitStack(bag, slot, n)
+    local count, locked = SlotCount(bag, slot)
+    if locked or (CursorHasItem and CursorHasItem()) then return false, "That stack is busy." end
+    if n < 1 or n >= count then return false, "Pick fewer than the whole stack." end
+    local toBag, toSlot = FreeSlot(bag)
+    if not toBag then return false, "No empty slot for the new stack." end
+    C_Container.SplitContainerItem(bag, slot, n)
+    C_Container.PickupContainerItem(toBag, toSlot)
+    return true
+end
+
+local function BuildSplitBox()
+    local box = CreateFrame("Frame", nil, UIParent, "BackdropTemplate")
+    box:SetSize(226, 108)
+    box:SetFrameStrata("FULLSCREEN_DIALOG")
+    box:SetClampedToScreen(true)
+    box:EnableMouse(true)
+    box:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1 })
+    box:SetBackdropColor(0.04, 0.04, 0.06, 0.96)
+    box:SetBackdropBorderColor(0.31, 0.82, 0.77, 0.9)
+    box.title = box:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    box.title:SetPoint("TOPLEFT", 10, -9)
+    box.title:SetWidth(190)
+    box.title:SetJustifyH("LEFT")
+    box.title:SetWordWrap(false)
+    local function Btn(text, w, x, y, onClick)
+        local b = CreateFrame("Button", nil, box, "UIPanelButtonTemplate")
+        b:SetSize(w, 22)
+        b:SetPoint("TOPLEFT", x, y)
+        b:SetText(text)
+        b:SetScript("OnClick", onClick)
+        return b
+    end
+    local function Do(n)
+        local ok, why = SplitStack(box.bag, box.slot, n)
+        if ok then box:Hide() else box.note:SetText(why) end
+    end
+    local function Pick(n)
+        box.n = math.max(1, math.min((box.count or 2) - 1, n))
+        box.amount:SetText(box.n)
+    end
+    box.Pick = Pick
+    Btn("x", 20, 200, -4, function() box:Hide() end)
+    box.quick = { Btn("1", 46, 10, -28, function() Do(1) end), Btn("5", 46, 62, -28, function() Do(5) end),
+                  Btn("10", 46, 114, -28, function() Do(10) end), Btn("Half", 50, 166, -28, function() Do(math.floor(box.count / 2)) end) }
+    Btn("-", 26, 10, -56, function() Pick(box.n - 1) end)
+    box.amount = box:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+    box.amount:SetPoint("TOPLEFT", 40, -59)
+    box.amount:SetWidth(46)
+    Btn("+", 26, 90, -56, function() Pick(box.n + 1) end)
+    Btn("Split", 90, 126, -56, function() Do(box.n) end)
+    box.note = box:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    box.note:SetPoint("BOTTOMLEFT", 10, 9)
+    box:EnableMouseWheel(true)
+    box:SetScript("OnMouseWheel", function(_, delta) Pick(box.n + delta) end)
+    box:SetScript("OnUpdate", function() if box.from and not box.from:IsVisible() then box:Hide() end end)
+    box:Hide()
+    return box
+end
+
+local function ShowSplit(b)
+    local count, locked, link = SlotCount(b.flBag, b.flSlot)
+    if count < 2 or locked then return end
+    splitBox = splitBox or BuildSplitBox()
+    local box = splitBox
+    box.from, box.bag, box.slot, box.count = b, b.flBag, b.flSlot, count
+    box.title:SetText("Split " .. (link or "stack") .. " x" .. count)
+    box.note:SetText("The new stack goes into an empty slot.")
+    for i, n in ipairs({ 1, 5, 10 }) do box.quick[i]:SetEnabled(n < count) end
+    box.Pick(math.floor(count / 2))
+    box:ClearAllPoints()
+    box:SetPoint("BOTTOMRIGHT", b, "TOPRIGHT", 0, 6)
+    box:Show()
+end
+
+local function GuardSplit(b)
+    if b.flSplit or not b.HookScript then return end
+    b.flSplit = true
+    b:HookScript("PostClick", function(self, button)
+        if button ~= "LeftButton" or not self.flBag then return end
+        if not (IsModifiedClick and IsModifiedClick("SPLITSTACK")) then return end
+        -- with a chat box open, Shift-click links the item instead
+        if ChatEdit_GetActiveWindow and ChatEdit_GetActiveWindow() then return end
+        if CursorHasItem and CursorHasItem() then return end
+        local count = SlotCount(self.flBag, self.flSlot)
+        if count < 2 then return end
+        if StackSplitFrame and StackSplitFrame:IsShown() then StackSplitFrame:Hide() end
+        ShowSplit(self)
+    end)
+end
+-- SPLIT END
 
 local function BagFrame(bag, parent)
     local bf = bagFrames[bag]
@@ -1406,6 +1533,7 @@ Refresh = function(contentOnly)
                 if b then
                     b.flBag, b.flSlot = bag, slot
                     GuardUse(b)
+                    GuardSplit(b)
                     ArmUse(b, bag, slot)
                 end
                 local info = SlotInfo(bag, slot)
@@ -1681,6 +1809,7 @@ local function AutoSort()
     sortPending = false
     local db = DB()
     if not db or db.bagsAutoSort == false or ByCat() or not Takeover() then return end
+    if splitHold then return end                              -- stacks split by hand: left alone until the window closes
     if InCombatLockdown() or (CursorHasItem and CursorHasItem()) or main.Searching() then return end
     if GetTime() - lastSort < 3 then return end
     local f = (C_Container and C_Container.SortBags) or SortBags
