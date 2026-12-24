@@ -267,10 +267,10 @@ local function Build(spec)
         ]])
         RegisterStateDriver(bar, "page", PAGE)
     end
-    -- the mouse wheel over a bar turns its pages (up = the next one). In the game's secure code, so it works in combat too.
+    -- Shift + mouse wheel over a bar turns its pages (up = the next one); the wheel alone never does. In the game's secure code, so it works in combat too.
     bar:EnableMouseWheel(true)
     bar:SetAttribute("_onmousewheel", [[
-        if (self:GetAttribute("driven") or 1) ~= 1 or (self:GetAttribute("nativepage") or 1) > 6 then return end
+        if not IsShiftKeyDown() or (self:GetAttribute("driven") or 1) ~= 1 or (self:GetAttribute("nativepage") or 1) > 6 then return end
         local cur = self:GetAttribute("manualpage") or self:GetAttribute("nativepage") or 1
         if delta > 0 then cur = cur + 1 else cur = cur - 1 end
         if cur > 6 then cur = 1 elseif cur < 1 then cur = 6 end
@@ -283,6 +283,7 @@ local function Build(spec)
     bar.pageText:SetPoint("BOTTOM", bar, "TOP", 0, 4)
     bar.pageText:SetAlpha(0)
     bar:HookScript("OnMouseWheel", function(self)
+        if not IsShiftKeyDown() then return end
         local page = self:GetAttribute("manualpage") or self:GetAttribute("nativepage")
         if page then
             B.KeepPage(spec, page)

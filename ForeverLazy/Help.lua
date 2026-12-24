@@ -280,6 +280,9 @@ end
 -- What is new
 --------------------------------------------------------------------------------
 local NEW = {
+    { "0.68.1", {
+        "HOLD SHIFT to SCROLL your action bars! One stray wheel and your spells were GONE! NOT ANYMORE! OHHHHH!",
+    } },
     { "0.68.0", {
         "POLESTAR marks its QUEST ITEMS right there in your BAGS! You will SEE them! OHHHHH!",
     } },

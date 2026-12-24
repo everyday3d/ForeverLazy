@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.68.1
+
+### Changed
+- The action bars only turn their pages when you hold Shift and use the mouse wheel, so a stray scroll no longer swaps your spells.
+
 ## 0.68.0
 
 ### New
