@@ -346,6 +346,40 @@ end
 -- "Craft": hand the game this step's recipe and stop it the moment the step's skill is reached, so lucky skill-ups do not
 -- leave it making things that are no longer needed. The profession's own window has to be open.
 local watch, watcher
+
+-- what the Craft buttons have to say goes in a small window of its own, newest at the bottom: a chat line is easy to miss
+-- behind the planner. Without frames to draw with, it is said in chat.
+local box, said = nil, {}
+local function Tell(msg)
+    said[#said + 1] = msg
+    while #said > 6 do table.remove(said, 1) end
+    if not box then
+        local ok = pcall(function()
+            local f = CreateFrame("Frame", nil, UIParent, "BackdropTemplate")
+            f:SetSize(380, 80); f:SetPoint("TOP", UIParent, "TOP", 0, -150)
+            f:SetFrameStrata("TOOLTIP"); f:SetClampedToScreen(true); if f.SetToplevel then f:SetToplevel(true) end
+            f:SetMovable(true); f:EnableMouse(true); f:RegisterForDrag("LeftButton")
+            f:SetScript("OnDragStart", f.StartMoving); f:SetScript("OnDragStop", f.StopMovingOrSizing)
+            f:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1 })
+            f:SetBackdropColor(0.04, 0.06, 0.1, 0.96); f:SetBackdropBorderColor(0.31, 0.82, 0.77, 0.8)
+            local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+            title:SetPoint("TOPLEFT", 12, -10); title:SetText("Crafting")
+            f.text = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+            f.text:SetPoint("TOPLEFT", 12, -30); f.text:SetWidth(356); f.text:SetJustifyH("LEFT"); f.text:SetSpacing(3)
+            local x = CreateFrame("Button", nil, f, "UIPanelCloseButton")
+            x:SetPoint("TOPRIGHT", 2, 2)
+            x:SetScript("OnClick", function() f:Hide(); while #said > 0 do table.remove(said) end end)
+            box = f
+        end)
+        if not (ok and box) then return addon.Print(msg) end
+    end
+    box.text:SetText(table.concat(said, "\n"))
+    box:SetHeight(44 + math.max(16, tonumber(box.text.GetStringHeight and box.text:GetStringHeight()) or 16))
+    box:Show()
+    if box.Raise then box:Raise() end
+end
+SU.Tell = Tell
+
 local function SkillNow(prof) local mine = MySkills()[prof]; return mine and mine.rank or 0 end
 local function StopWatch() watch = nil; if watcher then watcher:UnregisterAllEvents() end end
 local function Watch(_, event)
@@ -354,7 +388,7 @@ local function Watch(_, event)
     local T = C_TradeSkillUI
     if SkillNow(watch.prof) >= watch.to then
         StopWatch()
-        if T.StopRecipeRepeat and pcall(T.StopRecipeRepeat) then addon.Print("Step done: crafting stopped.") end
+        if T.StopRecipeRepeat and pcall(T.StopRecipeRepeat) then Tell("Step done: crafting stopped.") end
     elseif event == "UNIT_SPELLCAST_SUCCEEDED" and T.GetRemainingRecasts then
         local ok, left = pcall(T.GetRemainingRecasts)
         if ok and type(left) == "number" and left <= 1 then StopWatch() end
@@ -390,7 +424,7 @@ end
 -- a recipe is not always the one in our list)
 local function OpenRecipe(T, r)
     local info = T.GetRecipeInfo(r.s)
-    if info and info.learned then return info, r.s end
+    if info and info.learned and (info.name == nil or info.name == r.n) then return info, r.s end
     for _, id in ipairs(T.GetAllRecipeIDs and T.GetAllRecipeIDs() or {}) do
         local other = T.GetRecipeInfo(id)
         if other and other.learned and other.name == r.n then return other, id end
@@ -401,14 +435,14 @@ end
 
 function SU.CraftStep(st, prof)
     local T = C_TradeSkillUI
-    if not (T and T.CraftRecipe and T.GetRecipeInfo) then return addon.Print("This game will not let me start a craft.") end
+    if not (T and T.CraftRecipe and T.GetRecipeInfo) then return Tell("This game will not let me start a craft.") end
     -- short of something: say what, whichever window is open
     local lacking = SU.Missing(st.r, prof)
-    if #lacking > 0 then return addon.Print("To make " .. st.r.n .. " you are missing " .. table.concat(lacking, ", ") .. ".") end
+    if #lacking > 0 then return Tell("To make " .. st.r.n .. " you are missing " .. table.concat(lacking, ", ") .. ".") end
     local info, recipe = OpenRecipe(T, st.r)
     if not info then
         local open = T.GetBaseProfessionInfo and T.GetBaseProfessionInfo()
-        return addon.Print(string.format("To craft %s, click the %s icon on your Professions window to open its recipe list, then press Craft again. (Window: %s, ready: %s, recipes listed: %d.)",
+        return Tell(string.format("To craft %s, click the %s icon on your Professions window to open its recipe list, then press Craft again. (Window: %s, ready: %s, recipes listed: %d.)",
             st.r.n, prof, tostring(open and open.professionName), tostring(T.IsTradeSkillReady and T.IsTradeSkillReady()),
             #(T.GetAllRecipeIDs and T.GetAllRecipeIDs() or {})))
     end
@@ -416,8 +450,8 @@ function SU.CraftStep(st, prof)
     if can == nil then can = #SU.Missing(st.r, prof) == 0 and st.safe or 0 end
     if can < 1 then
         local short = SU.Missing(st.r, prof)
-        if #short == 0 then return addon.Print("You cannot make " .. st.r.n .. " yet: check for a tool or a place it needs (anvil, fire).") end
-        return addon.Print("To make " .. st.r.n .. " you are missing " .. table.concat(short, ", ") .. ".")
+        if #short == 0 then return Tell("You cannot make " .. st.r.n .. " yet: check for a tool or a place it needs (anvil, fire).") end
+        return Tell("To make " .. st.r.n .. " you are missing " .. table.concat(short, ", ") .. ".")
     end
     -- enough for bad luck when we can stop it; only the usual number when we cannot
     local n = T.StopRecipeRepeat and st.safe or math.ceil(st.expected - 1e-9)
@@ -456,14 +490,38 @@ function SU.Part(id, prof, want)
     end
 end
 
+-- did the game start casting after I asked? It says nothing when it quietly refuses, so I look, and report what I asked for
+local listen, heard
+local function Expect(what, recipe, info)
+    if not (C_Timer and C_Timer.After) then return end
+    if not listen then
+        listen = CreateFrame("Frame")
+        listen:SetScript("OnEvent", function() heard = true end)
+    end
+    heard = false
+    for _, e in ipairs({ "UNIT_SPELLCAST_SENT", "UNIT_SPELLCAST_START" }) do
+        if listen.RegisterUnitEvent then listen:RegisterUnitEvent(e, "player") else listen:RegisterEvent(e) end
+    end
+    C_Timer.After(1.5, function()
+        listen:UnregisterAllEvents()
+        if heard then return end
+        local T = C_TradeSkillUI
+        local open = T.GetBaseProfessionInfo and T.GetBaseProfessionInfo()
+        Tell(string.format("The game did not start %s. (recipe %s, can make %s, learned %s, window %s)", what, tostring(recipe),
+            tostring(info.numAvailable), tostring(info.learned), tostring(open and open.professionName)))
+    end)
+end
+
 function SU.CraftPart(part)
     local T = C_TradeSkillUI
-    if not (T and T.CraftRecipe and T.GetRecipeInfo) then return addon.Print("This game will not let me start a craft.") end
+    if not (T and T.CraftRecipe and T.GetRecipeInfo) then return Tell("This game will not let me start a craft.") end
     local info, recipe = OpenRecipe(T, part.r)
-    if not info then return addon.Print(string.format("To craft %s, open its recipe list from the %s icon on your Professions window, then press Craft again.", part.r.n, part.prof)) end
+    if not info then return Tell(string.format("To craft %s, open its recipe list from the %s icon on your Professions window, then press Craft again.", part.r.n, part.prof)) end
     local n = math.min(part.n, info.numAvailable or part.n)
-    if n < 1 then return addon.Print("You cannot make " .. part.r.n .. " yet: check for a tool or a place it needs (anvil, fire).") end
+    if n < 1 then return Tell("You cannot make " .. part.r.n .. " yet: check for a tool or a place it needs (anvil, fire).") end
     StopWatch()                        -- a step's "stop at this skill" is not for its parts
+    Tell(string.format("Crafting %d x %s.", n, part.r.n))
+    Expect(part.r.n, recipe, info)
     T.CraftRecipe(recipe, n)
     return n
 end

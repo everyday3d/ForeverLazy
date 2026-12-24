@@ -280,6 +280,9 @@ end
 -- What is new
 --------------------------------------------------------------------------------
 local NEW = {
+    { "0.67.1", {
+        "The CRAFT buttons TALK now! A box that STAYS PUT tells you what you are MISSING. OHHHHH!",
+    } },
     { "0.67.0", {
         "A FOCUS FRAME! Your focus, RIGHT THERE, with every buff and debuff on it. OHHHHH!",
         "Your BARS come in ANY SIZE! Big ones! Little ones! And the skill planner CRAFTS THE PARTS for you. OH OH!",

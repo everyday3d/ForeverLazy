@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.67.1
+
+### Fixed
+- The skill planner's Craft buttons now say what happened in a small box above the planner: what you are missing, or that the game did not start the craft.
+
 ## 0.67.0
 
 ### New
