@@ -52,7 +52,8 @@ local function Count()
     since = now
     local money = GetMoney and GetMoney()
     if money then
-        if r.money and money > r.money then r.earned = r.earned + (money - r.money) end      -- what came in; spending is not taken off
+        if r.money and money > r.money then r.earned = r.earned + (money - r.money) end      -- what came in
+        if r.money and money < r.money then r.spent = (r.spent or 0) + (r.money - money) end      -- and what went out, kept apart
         r.money = money
     end
     return r
@@ -113,7 +114,7 @@ local function Boss(name, success)
 end
 
 local ICONS = "Interface\\Icons\\"
-local ICON = { time = "INV_Misc_PocketWatch_01", quests = "INV_Misc_Note_01", walk = "INV_Boots_05", money = "INV_Misc_Coin_01",
+local ICON = { time = "INV_Misc_PocketWatch_01", quests = "INV_Misc_Note_01", walk = "INV_Boots_05", money = "INV_Misc_Coin_01", spent = "INV_Misc_Coin_03",
                deaths = "INV_Misc_Bone_HumanSkull_01", dungeon = "INV_Misc_Key_03", more = "INV_Misc_Map_01" }
 
 -- the rows of a card: { label, value, picture }
@@ -123,7 +124,10 @@ function addon.LevelCardRows(card)
     if card.yards and card.yards >= 1 and addon.PedometerFormat then
         rows[#rows + 1] = { L("Distance walked"), addon.PedometerFormat(card.yards), ICONS .. ICON.walk }
     end
-    if (card.earned or 0) > 0 then rows[#rows + 1] = { L("Money made"), Money(card.earned), ICONS .. ICON.money } end
+    if (card.earned or 0) > 0 or (card.spent or 0) > 0 then
+        rows[#rows + 1] = { L("Money made"), Money(card.earned or 0), ICONS .. ICON.money }
+        rows[#rows + 1] = { L("Money spent"), Money(card.spent or 0), ICONS .. ICON.spent }
+    end
     rows[#rows + 1] = { L("Deaths"), tostring(card.deaths or 0), ICONS .. ICON.deaths }
     local dungeons = card.dungeons or {}
     for i = 1, math.min(#dungeons, SHOWN) do
@@ -180,7 +184,7 @@ local function Make()
     f.under = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     f.under:SetPoint("TOP", 0, -42)
     f.rows = {}
-    for i = 1, 9 do
+    for i = 1, 10 do
         local a = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
         a:SetPoint("TOPLEFT", 40, -42 - i * 18)
         local b = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
@@ -244,7 +248,7 @@ local function SoFar()
     local r = Count()
     if not r then return nil end
     local p = DB().pedo
-    return { level = r.level, played = r.played, quests = r.quests, deaths = r.deaths, earned = r.earned, dungeons = r.dungeons,
+    return { level = r.level, played = r.played, quests = r.quests, deaths = r.deaths, earned = r.earned, spent = r.spent, dungeons = r.dungeons,
              yards = p and DB().pedometer ~= false and p.level or nil, whole = r.whole }
 end
 
@@ -256,7 +260,7 @@ local function Ding(newLevel)
     if not r then return end
     Count()
     local card = { done = true, level = tonumber(newLevel) or (r.level + 1), played = r.played, quests = r.quests,
-                   deaths = r.deaths, earned = r.earned, whole = r.whole, dungeons = r.dungeons }
+                   deaths = r.deaths, earned = r.earned, spent = r.spent, whole = r.whole, dungeons = r.dungeons }
     local fresh = { level = card.level, played = 0, quests = 0, deaths = 0, earned = 0, money = r.money, whole = true, last = card }
     addon.GetRoot().levelCards[Key()] = fresh
     local function Finish()

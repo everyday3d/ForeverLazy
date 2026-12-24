@@ -5,7 +5,7 @@
 <p align="center">
   <img alt="Game" src="https://img.shields.io/badge/WoW-Forever-4db8ff?style=for-the-badge">
   <img alt="Interface" src="https://img.shields.io/badge/interface-16001-ffd94d?style=for-the-badge">
-  <img alt="Version" src="https://img.shields.io/badge/version-0.66.1-6bd16b?style=for-the-badge">
+  <img alt="Version" src="https://img.shields.io/badge/version-0.66.2-6bd16b?style=for-the-badge">
   <img alt="License" src="https://img.shields.io/badge/license-GPL--3.0-ff9ad5?style=for-the-badge">
 </p>
 
@@ -34,14 +34,13 @@ Type `/lazy debug` in chat. It prints your version and any errors from this addo
 
 ---
 
+## What's new in 0.66.2
+
+- An action bar stays on the page you leave it on, and the level-up card shows money spent.
+
 ## What's new in 0.66.1
 
 - A waypoint you type with `/way` shows as a teal flag on the compass.
-
-## What's new in 0.66.0
-
-- Skill-Up Planner: a Craft button that stops at the step's skill, a tab on the Professions window, and a line saying what you are missing.
-- Compass skins are picked from a list that shows each one.
 
 ## What's new in 0.65.4
 

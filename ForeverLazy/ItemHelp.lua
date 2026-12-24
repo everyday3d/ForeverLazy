@@ -156,6 +156,7 @@ local function Strip(s) return (s:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):
 -- "Reagents: Top Half, Bottom Half (2)" -> { { name, need }, ... }, or nil when the line is something else
 function addon.ParseReagents(line)
     if type(line) ~= "string" then return nil end
+    if issecretvalue and issecretvalue(line) then return nil end      -- a hidden line cannot be read
     local head = _G.SPELL_REAGENTS or "Reagents: "
     local text = Strip(line)
     head = Strip(head):gsub("%s+$", "")

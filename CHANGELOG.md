@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.66.2
+
+### Fixed
+- An action bar you scroll to another page stays on that page after a reload or login. Scroll each bar to your spells once after updating.
+- A hidden line in an item tooltip no longer causes an error.
+
+### New
+- The level-up card shows the money you spent that level next to the money you made.
+
 ## 0.66.1
 
 ### Changed

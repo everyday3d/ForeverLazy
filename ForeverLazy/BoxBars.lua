@@ -193,9 +193,20 @@ local function Place(bar, spec)
     bar:ClearAllPoints()
     if d.pos then bar:SetPoint(d.pos[1], UIParent, d.pos[4] or d.pos[1], d.pos[2], d.pos[3])
     elseif spec.column then bar:SetPoint(spec.at[1], UIParent, spec.at[1], spec.at[2], spec.at[3])
-    else bar:SetPoint("BOTTOM", UIParent, "BOTTOM", 0, 14 + 44 * B.BarsUnder(spec.id)) end
+    else bar:SetPoint("BOTTOM", UIParent, "BOTTOM", 0, (B.BarsDB().low and 2 or 14) + 44 * B.BarsUnder(spec.id)) end
     bar:SetShown(d.show and true or false)
 end
+-- the page a bar was left on is kept, so it comes back after a reload. A page with nothing on it is never kept: one stray
+-- wheel notch must not leave a bar blank for good.
+function B.KeepPage(spec, page)
+    if not page then return end
+    local d = B.BarDB(spec.id)
+    if page == math.floor((spec.first - 1) / 12) + 1 then d.home = nil; return end
+    for i = 1, 12 do
+        if HasAction and HasAction((page - 1) * 12 + i) then d.home = page; return end
+    end
+end
+
 local function Build(spec)
     local lab = LAB()
     local bar = CreateFrame("Frame", "ForeverLazyBoxBar" .. spec.id, UIParent, "SecureHandlerStateTemplate, SecureHandlerMouseWheelTemplate")
@@ -243,13 +254,14 @@ local function Build(spec)
         self:SetAttribute("state", cur)
         control:ChildUpdate("state", cur)
     ]])
-    -- what page it is on, said for a moment. Not saved: a bar always logs in on its own page
+    -- what page it is on, said for a moment
     bar.pageText = bar:CreateFontString(nil, "OVERLAY", "GameFontHighlightLarge")
     bar.pageText:SetPoint("BOTTOM", bar, "TOP", 0, 4)
     bar.pageText:SetAlpha(0)
     bar:HookScript("OnMouseWheel", function(self)
         local page = self:GetAttribute("manualpage") or self:GetAttribute("nativepage")
         if page then
+            B.KeepPage(spec, page)
             self.pageText:SetText("Page " .. page); self.pageText:SetAlpha(1); self.pageShown = GetTime()
         end
     end)
@@ -366,6 +378,18 @@ end
 
 local function Rows() return B.BarsUnder(0) end      -- there is no bar 0, so every bottom bar is counted
 
+-- with no experience bar along the bottom, the bars (and the frames above them) drop into its room, and come back up with it
+function B.SetBarsLow(low)
+    low = low and true or false
+    if not B.BarsOn() or (B.BarsDB().low or false) == low then return end
+    B.Safe(function()
+        if (B.BarsDB().low or false) == low then return end
+        B.BarsDB().low = low
+        if Rows() > 0 then MoveFrames(low and -12 or 12) end      -- only frames that sit on bars left at the bottom
+        B.UpdateBars()
+        if B.BuildStance then pcall(B.BuildStance) end
+    end)
+end
 -- one setting of one bar, from the window: "show", "count" or "perRow"
 function B.SetBar(id, key, value)
     if InCombatLockdown and InCombatLockdown() then B.Print("the bars can be changed after the fight"); return false end
@@ -378,6 +402,24 @@ function B.SetBar(id, key, value)
     B.UpdateBars()
     if B.BuildStance then pcall(B.BuildStance) end
     return true
+end
+
+-- as the bars load, each goes to the page it was left on (else its own); a form or stealth page still wins
+function B.BarsHome()
+    B.Safe(function()
+        if not SecureHandlerExecute then return end
+        for _, spec in ipairs(B.BARS) do
+            local bar, home = bars[spec.id], B.BarDB(spec.id).home
+            if bar then
+                pcall(SecureHandlerExecute, bar, "self:SetAttribute(\"manualpage\", " .. (tonumber(home) or "nil") .. ")\n" .. [[
+                    if (self:GetAttribute("driven") or 1) == 1 then
+                        local page = self:GetAttribute("manualpage") or self:GetAttribute("nativepage") or 1
+                        self:SetAttribute("state", page); control:ChildUpdate("state", page)
+                    end
+                ]])
+            end
+        end
+    end)
 end
 
 -- layout mode: the handles show over the bars (only out of combat)
@@ -400,10 +442,17 @@ function B.StartBars()
         B.ParkGameBars()
         for _, spec in ipairs(B.BARS) do bars[spec.id] = Build(spec) end
         B.UpdateBars()
+        B.BarsHome()          -- at once, so a bar is never seen on the wrong page
     end)
     local ev = CreateFrame("Frame")
     ev:RegisterEvent("UPDATE_BINDINGS")
     ev:RegisterEvent("PLAYER_ENTERING_WORLD")
-    ev:SetScript("OnEvent", function() B.UpdateBars() end)
+    ev:SetScript("OnEvent", function(_, event, login, reload)
+        B.UpdateBars()
+        if event == "PLAYER_ENTERING_WORLD" and (login or reload) then
+            B.BarsHome()
+            if C_Timer and C_Timer.After then C_Timer.After(3, B.BarsHome) end      -- in case the slots were not ready yet
+        end
+    end)
     return true
 end

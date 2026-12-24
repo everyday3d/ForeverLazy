@@ -280,6 +280,10 @@ end
 -- What is new
 --------------------------------------------------------------------------------
 local NEW = {
+    { "0.66.2", {
+        "Your BARS STAY PUT! Scroll to your spells ONCE and they are STILL THERE after a reload. OHHHHH!",
+        "The ding card tells you what you SPENT. Yes, ALL of it. OH OH!",
+    } },
     { "0.66.1", {
         "YOUR /way SPOTS GET A FLAG! A big TEAL FLAG on the compass, so you KNOW which one is yours. OHHHHH!",
     } },
