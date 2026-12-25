@@ -280,6 +280,10 @@ end
 -- What is new
 --------------------------------------------------------------------------------
 local NEW = {
+    { "0.71.2", {
+        "WHAT IS THAT LINK!!! AAAHHH!",
+        "POINT AT IT! In Heyo the item TELLS YOU what it is! And the plain ones are GREEN so you can SEE them! OHHH OHHHH!",
+    } },
     { "0.71.1", {
         "FLY IT ONCE!!! AAAHHH!",
         "Flight times are SHARED by EVERY CHARACTER now! You do NOT time that gryphon TWICE! OHHH OHHHH!",

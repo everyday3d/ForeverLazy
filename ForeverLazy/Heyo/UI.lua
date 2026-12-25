@@ -571,6 +571,13 @@ local function HoverLink(b)
     end
     if hit == b.hover then return end
     b.hover = hit
+    if not GameTooltip then return end
+    if hit then
+        GameTooltip:SetOwner(b, "ANCHOR_CURSOR"); pcall(GameTooltip.SetHyperlink, GameTooltip, hit.link); GameTooltip:Show()
+        b.tipOn = true
+    elseif b.tipOn then
+        GameTooltip:Hide(); b.tipOn = nil
+    end
 end
 
 -- a rounded background: a 9-slice of media\bubble.tga that takes Tint() like a plain texture does
@@ -706,7 +713,12 @@ local function Fill(b, m, showTime)
     if m.pinned then text = "|cfff5c761*|r " .. text end
     if m.from and not m.out then text = "|cff67d8c8" .. m.from .. "|r\n" .. text end
     -- links keep their quality colour in plain bubbles; on blue or green they go white so they can be read
-    if not m.unsent and PlatColour(m) then text = text:gsub("|c[%w_:]+(|H.-|h.-|h)|r", "|cffffffff%1|r") end
+    if not m.unsent and PlatColour(m) then text = text:gsub("|c[%w_:]+(|H.-|h.-|h)|r", "|cffffffff%1|r")
+    elseif not m.unsent and not m.out then
+        -- a common item's white looks like any other word on the dark bubble: show it green, so it reads as a link
+        text = text:gsub("|cnIQ1:(|H.-|h.-|h)|r", "|cff1eff00%1|r"):gsub("|cffffffff(|H.-|h.-|h)|r", "|cff1eff00%1|r")
+        if not text:find("|c[%w_:]+|H") then text = text:gsub("(|Hitem:.-|h.-|h)", "|cff1eff00%1|r") end
+    end
     local qh = m.quote and 14 or 0
     b.quote:SetShown(m.quote ~= nil)
     if m.quote then b.quote:SetText("> " .. m.quote) end

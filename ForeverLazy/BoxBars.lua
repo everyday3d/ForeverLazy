@@ -1,4 +1,5 @@
 -- Made from BoxerUI\Bars.lua by tools/sync_boxerui.ps1: change it there, not here.
+BoxerUIAccent = BoxerUIAccent or { 0.31, 0.82, 0.77, hex = "4fd1c4" }; BoxerUITint = BoxerUITint or { 1, 1, 1 }
 -- Forever Lazy's action bars (experimental, off to start with).
 --
 -- Why this is built the way it is. The action bar errors we had before ("cooldown, flyout and pet bar errors" that a /reload
@@ -136,8 +137,8 @@ local function Glass(button)
     back:SetPoint("BOTTOMRIGHT", 2, -2)
     back:SetFrameLevel(math.max(0, button:GetFrameLevel() - 1))
     back:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1 })
-    back:SetBackdropColor(0.04, 0.04, 0.06, 0.9)
-    back:SetBackdropBorderColor(0.31, 0.82, 0.77, 0.55)
+    back:SetBackdropColor(0.04 * BoxerUITint[1], 0.04 * BoxerUITint[2], 0.06 * BoxerUITint[3], 0.9)
+    back:SetBackdropBorderColor(BoxerUIAccent[1], BoxerUIAccent[2], BoxerUIAccent[3], 0.55)
     button.glass = back
 end
 
@@ -301,7 +302,7 @@ local function Build(spec)
     mover:SetAllPoints(bar)
     mover:SetFrameStrata("DIALOG")
     mover:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8" })
-    mover:SetBackdropColor(0.31, 0.82, 0.77, 0.35)
+    mover:SetBackdropColor(BoxerUIAccent[1], BoxerUIAccent[2], BoxerUIAccent[3], 0.35)
     mover:EnableMouse(true)
     mover:RegisterForDrag("LeftButton")
     mover:SetScript("OnDragStart", function() B.Safe(function() bar:StartMoving() end) end)

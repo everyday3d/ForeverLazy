@@ -7,6 +7,13 @@ local ADDON = "Heyo"
 
 ns.WhatsNew = {
     {
+        version = "0.3.3", date = "2026-12-25",
+        changes = {
+            "Point at an item link in a message to see its tooltip.",
+            "Common items show green on incoming messages, so they read as links.",
+        },
+    },
+    {
         version = "0.3.2", date = "2026-12-22",
         changes = {
             "Invite button at the top of a chat: brings that person into your group. In a Heyo group chat it invites everyone in it.",

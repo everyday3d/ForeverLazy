@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.71.2
+
+### Changed
+- Heyo: point at an item link in a message to see its tooltip.
+- Heyo: common items show green on incoming messages, so they read as links.
+
+
 ## 0.71.1
 
 ### Fixed

@@ -5,7 +5,7 @@
 <p align="center">
   <img alt="Game" src="https://img.shields.io/badge/WoW-Forever-4db8ff?style=for-the-badge">
   <img alt="Interface" src="https://img.shields.io/badge/interface-16001-ffd94d?style=for-the-badge">
-  <img alt="Version" src="https://img.shields.io/badge/version-0.71.1-6bd16b?style=for-the-badge">
+  <img alt="Version" src="https://img.shields.io/badge/version-0.71.2-6bd16b?style=for-the-badge">
   <img alt="License" src="https://img.shields.io/badge/license-GPL--3.0-ff9ad5?style=for-the-badge">
 </p>
 
@@ -34,7 +34,11 @@ Type `/lazy debug` in chat. It prints your version and any errors from this addo
 
 ---
 
-## What's new in 0.71.1
+## What's new in 0.71.2
+  
+  - Heyo item links show a tooltip when you point at them, and common items show green.
+  
+  ## What's new in 0.71.1
 
 - Flight times are shared by all your characters and profiles.
 
