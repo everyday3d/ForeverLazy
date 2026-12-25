@@ -395,6 +395,19 @@ local function PillLook()
     local d = DB()
     return d ~= nil and d.blessPlain ~= true
 end
+-- the usual look folds away against the left edge, in glass, behind a slim tab (blessFold = false keeps it floating)
+local function Fold()
+    local d = DB()
+    return d ~= nil and d.blessPlain ~= true and d.blessFold ~= false
+end
+local TEAL = { 0.31, 0.82, 0.77 }
+local function Glass(f, alpha)
+    if not f.SetBackdrop then return end
+    f:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+        edgeSize = 12, insets = { left = 3, right = 3, top = 3, bottom = 3 } })
+    f:SetBackdropColor(0.04, 0.05, 0.08, alpha)
+    f:SetBackdropBorderColor(TEAL[1], TEAL[2], TEAL[3], 0.8)
+end
 local function Shape(parts)
     return {
         Colour = function(r, g, b) for _, t in ipairs(parts) do t:SetVertexColor(r, g, b, 1) end end,
@@ -431,6 +444,18 @@ local function Rounded(f, radius, grow, sub)
 end
 
 local function StylePanel(f, pill)
+    local glass = Fold()
+    if glass then
+        if not _G.BoxerUIDrawer then Glass(f, 0.92) elseif f.SetBackdrop then f:SetBackdrop(nil) end
+        if f.edge then f.edge.Shown(false); f.fill.Shown(false) end
+        if f.back then f.back:SetShown(false) end
+        if f.title then
+            f.title:ClearAllPoints(); f.title:SetPoint("CENTER", 0, -1)
+            f.title:SetTextColor(TEAL[1], TEAL[2], TEAL[3])
+        end
+        return
+    end
+    if f.SetBackdrop then f:SetBackdrop(nil) end
     if pill and not f.edge then
         f.edge, f.fill = Rounded(f, 14, 2, -8), Rounded(f, 12, 0, -7)
         f.edge.Colour(0.42, 0.35, 0.16)
@@ -491,7 +516,7 @@ local function StyleRow(r, pill)
 end
 
 local function Build()
-    local f = CreateFrame("Frame", NAMES.panel, UIParent)
+    local f = CreateFrame("Frame", NAMES.panel, UIParent, "SecureHandlerBaseTemplate,BackdropTemplate")
     f:SetSize(190, 60)
     f:SetFrameStrata("MEDIUM")
     f:SetClampedToScreen(true)
@@ -502,7 +527,7 @@ local function Build()
     local title = CreateFrame("Button", nil, f)
     title:SetPoint("TOPLEFT"); title:SetPoint("TOPRIGHT"); title:SetHeight(16)
     title:RegisterForDrag("LeftButton")
-    title:SetScript("OnDragStart", function() if not DB().locked then f:StartMoving() end end)
+    title:SetScript("OnDragStart", function() if not DB().locked and not Fold() and not InCombatLockdown() then f:StartMoving() end end)
     title:SetScript("OnDragStop", function()
         f:StopMovingOrSizing()
         local point, _, _, x, y = f:GetPoint()
@@ -515,8 +540,10 @@ local function Build()
     local close = LookClose(CreateFrame("Button", nil, f, "UIPanelCloseButton"))
     close:SetSize(18, 18); close:SetPoint("TOPRIGHT", 1, 1)
     close:SetScript("OnClick", function()
+        if InCombatLockdown() then Print(L("blessings: it can be closed after the fight")); return end
         DB().blessPanel = false
         f:Hide()
+        if addon.BlessFoldOff then addon.BlessFoldOff() end
         Print(L("blessings: panel closed. /lazy blessings brings it back."))
     end)
     -- the one button (secure: its target is set between fights)
@@ -615,8 +642,126 @@ local function Row(i)
     return r
 end
 
+--------------------------------------------------------------------------------
+-- Folding away at the left edge.
+-- The panel holds spell buttons, so in a fight only the game's secure code may show or hide it: the tab does that with a
+-- small secure snippet (point at it: open; move away: closed). Out of a fight it slides, and a click on the tab pins it.
+--------------------------------------------------------------------------------
+local DOCK, SLIDE = 24, 0.18
+local tab, slide, away          -- slide = { t, out }
+local function Height() local p = DB().pos and DB().pos.fold; return p or 60 end
+local function Dock(x)
+    local at = x or (_G.BoxerUIDrawer and 16 or DOCK)
+    frame:ClearAllPoints()
+    frame:SetPoint("LEFT", UIParent, "LEFT", at, Height())
+    if not tab then return end
+    tab:ClearAllPoints(); tab:SetPoint("LEFT", UIParent, "LEFT", 0, Height())
+    if not (tab.shape and frame.shape) then return end
+    local tall = (tonumber(frame:GetHeight()) or 60) + 28
+    tab:SetSize(16, tall)
+    tab.shape.place(Height(), tall, 16)
+    frame.shape.place(Height(), tall, at + (tonumber(frame:GetWidth()) or 190) + 8)
+end
+local function FoldTick(_, dt)
+    if tab and tab.shape and frame then
+        local gone = not frame:IsShown()
+        tab.shape.shown(gone); tab.icon:SetShown(gone)
+        if tab.dot then tab.dot:SetShown(gone) end
+    end
+    if not (frame and tab and Fold()) or InCombatLockdown() or not frame:IsShown() then slide, away = nil, 0; return end
+    if slide then
+        slide.t = slide.t + (dt or 0)
+        local k = math.min(1, slide.t / SLIDE)
+        local open = slide.out and (1 - k) or k
+        Dock((_G.BoxerUIDrawer and 16 or DOCK) - (1 - open) * 214)
+        frame:SetAlpha(open)
+        if k >= 1 then
+            local out = slide.out
+            slide = nil
+            if out then frame:Hide() end
+            frame:SetAlpha(1); Dock()          -- always left in its place, ready for a fight
+        end
+    end
+    if DB().blessKeepOut then return end
+    if frame:IsMouseOver(14, -14, -16, 8) or tab:IsMouseOver() then
+        away = 0
+        if slide and slide.out then slide = { t = SLIDE - math.min(slide.t, SLIDE), out = false } end
+    else
+        away = (away or 0) + (dt or 0)
+        if away > 0.6 and not slide then slide = { t = 0, out = true } end
+    end
+end
+local function BuildTab()
+    tab = CreateFrame("Button", NAMES.panel .. "Tab", UIParent, "SecureHandlerEnterLeaveTemplate,BackdropTemplate")
+    tab:SetSize(22, 58)
+    tab:SetFrameStrata("MEDIUM")
+    Glass(tab, 0.92)
+    tab.icon = tab:CreateTexture(nil, "ARTWORK")
+    tab.icon:SetSize(16, 16); tab.icon:SetPoint("CENTER", 0, 8); tab.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    tab.dot = tab:CreateTexture(nil, "OVERLAY")
+    tab.dot:SetTexture(DISC); tab.dot:SetSize(10, 10); tab.dot:SetPoint("CENTER", 0, -14)
+    if _G.BoxerUIDrawer then
+        if tab.SetBackdrop then tab:SetBackdrop(nil) end
+        tab.shape, frame.shape = _G.BoxerUIDrawer(tab, false), _G.BoxerUIDrawer(frame, true)
+        tab.icon:SetSize(11, 11)
+    end
+    if tab.SetFrameRef then tab:SetFrameRef("panel", frame) end
+    tab:SetAttribute("_onenter", [==[
+        if not PlayerInCombat() then return end
+        local p = self:GetFrameRef("panel")
+        if not p then return end
+        p:Show()
+        if PlayerInCombat() and not self:GetAttribute("pinned") then
+            p:RegisterAutoHide(1)
+            p:AddToAutoHide(self)
+        else
+            p:UnregisterAutoHide()
+        end
+    ]==])
+    tab:HookScript("OnEnter", function() if not InCombatLockdown() then frame:Show() end end)
+    tab:RegisterForClicks("RightButtonUp")          -- right-click keeps it out, as on the quest tracker
+    tab:SetScript("OnClick", function(self)
+        if InCombatLockdown() then return end
+        DB().blessKeepOut = not DB().blessKeepOut or nil
+        self:SetAttribute("pinned", DB().blessKeepOut)
+        if DB().blessKeepOut then frame:Show() end
+        Print(DB().blessKeepOut and L("blessings: pinned open") or L("blessings: folds away again"))
+    end)
+    tab:RegisterForDrag("LeftButton")
+    tab:SetScript("OnDragStart", function(self)
+        if DB().locked or InCombatLockdown() then return end
+        self:SetScript("OnUpdate", function()
+            if InCombatLockdown() or not GetCursorPosition then return end
+            local _, y = GetCursorPosition()
+            DB().pos = DB().pos or {}
+            DB().pos.fold = math.floor(y / UIParent:GetEffectiveScale() - UIParent:GetHeight() / 2)
+            Dock()
+        end)
+    end)
+    tab:SetScript("OnDragStop", function(self) self:SetScript("OnUpdate", nil) end)
+    frame:HookScript("OnShow", function() if Fold() and not InCombatLockdown() and not DB().blessKeepOut then slide, away = { t = 0 }, 0 end end)
+    local ticker = CreateFrame("Frame")
+    ticker:SetScript("OnUpdate", FoldTick)
+    -- a fight is about to start (the last moment an addon may touch it): put it away, or in its place if pinned
+    ticker:RegisterEvent("PLAYER_REGEN_DISABLED")
+    ticker:RegisterEvent("PLAYER_REGEN_ENABLED")
+    ticker:SetScript("OnEvent", function(_, event)
+        if not (frame and Fold()) then return end
+        if event == "PLAYER_REGEN_ENABLED" then          -- the fight's own tuck-away is over: the slide takes charge again
+            if SecureHandlerExecute then SecureHandlerExecute(tab, [==[local p = self:GetFrameRef("panel"); if p then p:UnregisterAutoHide() end]==]) end
+            return
+        end
+        slide = nil
+        frame:SetAlpha(1); Dock()
+        if not DB().blessKeepOut then frame:Hide() end
+    end)
+end
+function addon.BlessFoldOff() if tab and not InCombatLockdown() then tab:Hide() end end
+
 local function Place()
     if not frame then return end
+    frame:SetClampedToScreen(not Fold())
+    if Fold() then if not slide then Dock() end return end
     local p = DB().pos and DB().pos.bless or { point = "LEFT", x = 20, y = 60 }
     frame:ClearAllPoints()
     frame:SetPoint(p.point, UIParent, p.point, p.x, p.y)
@@ -860,7 +1005,8 @@ local function Refresh()
     addon.blessWhy = nil
     if Quiet() then
         addon.blessWhy = "Forever Lazy is installed, so its own blessing panel is in charge"
-        if frame then frame:Hide() end
+        if frame and not InCombatLockdown() then frame:Hide() end
+        addon.BlessFoldOff()
         return
     end
     if not On() then addon.blessWhy = "the panel is switched off (/lazy blessings turns it on)"
@@ -872,7 +1018,8 @@ local function Refresh()
         Print(L("the paladin blessing panel is now off until you turn it on: /lazy blessings on (or the options, My class)"))
     end
     if addon.blessWhy then
-        if frame then frame:Hide() end
+        if frame and not InCombatLockdown() then frame:Hide() end
+        addon.BlessFoldOff()
         return
     end
     if InCombatLockdown() then waiting = true; addon.blessWhy = "you are in combat, it shows after the fight"; return end
@@ -1031,9 +1178,22 @@ local function Refresh()
     StyleButton(button, pill)
     for _, r in ipairs(rows) do StyleRow(r, pill) end
     Place()
-    frame:Show()
+    if Fold() then
+        if not tab then BuildTab() end
+        tab.icon:SetTexture((button.ready and button.icon.GetTexture and button.icon:GetTexture()) or "Interface\\Icons\\Spell_Holy_GreaterBlessingofKings")
+        if button.ready then tab.dot:SetVertexColor(1, 0.35, 0.35, 1) else tab.dot:SetVertexColor(0.3, 0.85, 0.4, 1) end
+        tab:SetAttribute("pinned", DB().blessKeepOut)
+        tab:Show()
+        if DB().blessKeepOut then frame:Show() end
+        Dock()
+    else
+        addon.BlessFoldOff()
+        frame:Show()
+    end
 end
 addon.BlessingsRefresh = Refresh
+-- is there anything of it on screen to keep up to date?
+local function Watching() return (frame and frame:IsShown()) or (tab and tab:IsShown()) or false end
 
 --------------------------------------------------------------------------------
 -- Keeping it fresh
@@ -1057,7 +1217,7 @@ ev:SetScript("OnEvent", function(_, event, unit)
     end
     if event == "UNIT_AURA" then
         if not unit or not (unit == "player" or unit:find("^party") or unit:find("^raid")) then return end
-        if not frame or not frame:IsShown() then return end
+        if not Watching() then return end
     end
     if event == "PLAYER_REGEN_ENABLED" and not waiting then Soon(); return end
     if event == "GROUP_ROSTER_UPDATE" or event == "PLAYER_ENTERING_WORLD" then HelloSoon() end       -- ask the other paladins for theirs
@@ -1068,7 +1228,7 @@ ev:SetScript("OnUpdate", function(_, dt)
     acc = acc + dt
     if acc < 2 then return end
     acc = 0
-    if frame and frame:IsShown() then Soon() end          -- blessings run out
+    if Watching() then Soon() end          -- blessings run out
 end)
 
 --------------------------------------------------------------------------------
@@ -1177,6 +1337,8 @@ function addon:HandleExtraCommand(cmd, rest)
             if a == "pill on" then db.blessPlain = nil elseif a == "pill off" then db.blessPlain = true else db.blessPlain = not db.blessPlain or nil end
             Print(db.blessPlain and L("blessings: the old look") or L("blessings: the soft pill look"))
             if addon.BlessingsRefresh then pcall(addon.BlessingsRefresh) end
+        elseif a == "fold" then db.blessFold = db.blessFold == false
+            Print(db.blessFold == false and L("blessings: floating panel") or L("blessings: folds away at the left edge"))
         elseif a == "reset" then db.blessings = nil; db.blessPlayers = nil; Print(L("blessings: back to the usual choices (Might for fighters, Wisdom for casters)"))
         elseif a == "share off" then db.blessShare = false; Print(L("blessings: not sharing with other paladins (each paladin then casts what they chose)"))
         elseif a == "share on" or a == "share" then db.blessShare = nil; Print(L("blessings: sharing with other paladins who have Forever Lazy (the one first in the alphabet casts a blessing two paladins both chose)")); addon.BlessSend("H")
@@ -1193,7 +1355,7 @@ function addon:HandleExtraCommand(cmd, rest)
         local ok, err = pcall(Refresh)
         if not ok then Print(L("blessings: an error stopped the panel: ") .. tostring(err))
         elseif addon.blessWhy then Print(L("blessings: the panel is not showing because ") .. addon.blessWhy)
-        elseif frame and frame:IsShown() then Print(L("blessings: the panel is showing (left side of the screen, drag its title to move it)")) end
+        elseif Watching() then Print(L("blessings: point at the tab on the left edge to open it; right-click the tab to keep it out")) end
         return true
     end
     if prev then return prev(self, cmd, rest) end

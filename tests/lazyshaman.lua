@@ -65,6 +65,7 @@ end)
 test("on its own: the totem bar is on at once, under its own names", function()
     local addon = Load()
     assert(LazyShamanDB.shamTotemBar == true)
+    LazyShamanDB.shamFold = false
     addon.ShamanRefresh()
     assert(LazyShaman_Shaman.shown and LazyShaman_Totem2.attrs.macrotext1 == "/cast Searing Totem")
     assert(LazyShaman_DropTotems.attrs.macrotext1:find("Searing Totem"))

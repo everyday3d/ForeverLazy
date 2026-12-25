@@ -39,7 +39,7 @@ NOW, ZONE = 100, "Westfall"
 local ns = {}
 _G.GetTime = function() return NOW end
 _G.GetZoneText = function() return ZONE end
-for _, f in ipairs({ "BragBook/Jokes.lua", "BragBook/Jokes2.lua", "BragBook/Jokes3.lua", "BragBook/Core.lua", "BragBook/Bosses.lua", "BragBook/Extra.lua", "BragBook/OldWindow.lua", "BragBook/Window.lua" }) do assert(loadfile(f))("BragBook", ns) end
+for _, f in ipairs({ "BragBook/Jokes.lua", "BragBook/Jokes2.lua", "BragBook/Jokes3.lua", "BragBook/Core.lua", "BragBook/Bosses.lua", "BragBook/Extra.lua", "BragBook/OldWindow.lua", "BragBook/Window.lua", "BragBook/Records.lua" }) do assert(loadfile(f))("BragBook", ns) end
 local addon = ns.addon
 addon.InitDB()
 
@@ -67,6 +67,42 @@ test("a better fight is a new record, a worse one is not", function()
     assert(addon.Get("bestDamage") == 500 and addon.Get("damage") == 800 and #said == 0)
     damage = 900; addon.FightOver()
     assert(addon.Get("bestDamage") == 900 and said[1]:find("New record"))
+end)
+
+test("the biggest move is told in chat and in a toast when beaten", function()
+    _G.C_Spell = { GetSpellName = function() return "Mortal Strike" end, GetSpellTexture = function() return 132355 end }
+    local move = 300
+    local DM = _G.C_DamageMeter
+    DM.GetCombatSessionSourceFromType = function() return { combatSpells = { { spellID = 1, totalAmount = move - 100 }, { spellID = 2, totalAmount = move } } } end
+    local seen; local was = addon.Toast; addon.Toast = function(lines) seen = lines end
+    addon.FightOver()
+    assert(seen == nil, "the first only sets the number")
+    said = {}; move = 450; addon.FightOver()
+    local all = table.concat(said, "|")
+    assert(all:find("Biggest Mortal Strike yet: 450 in one fight", 1, true) and all:find("|T132355:16|t", 1, true), all)
+    assert(seen and #seen == 1 and seen[1]:find("Biggest Mortal Strike yet: 450 in one fight", 1, true), "toast")
+    assert(addon.Value("bestMove") == "450 (Mortal Strike)", addon.Value("bestMove"))
+    seen = nil; addon.Command("toast"); assert(seen and seen[1]:find("Biggest Mortal Strike yet", 1, true), "preview")
+    addon.Toast = was
+    DM.GetCombatSessionSourceFromType = nil
+end)
+
+test("the first hit and move records are wiped once", function()
+    BragBookDB.hitReset = nil; BragBookDB.characters["Alt-Realm"] = { bestMove = 1872, bestMoveName = "Frostbolt", bestHit = 9, bestDamage = 5 }
+    addon.InitDB()
+    local alt = BragBookDB.characters["Alt-Realm"]
+    assert(alt.bestMove == nil and alt.bestHit == nil and alt.bestMoveName == nil and alt.bestDamage == 5)
+    alt.bestMove = 7; addon.InitDB(); assert(alt.bestMove == 7, "only once")
+    BragBookDB.characters["Alt-Realm"] = nil
+end)
+
+test("a move record from the trial starts over, once", function()
+    BragBookDB.characters["Alt-Realm"] = { bestMove = 3252, bestMoveName = "Frostbolt", hitsHidden = 5 }
+    addon.InitDB()
+    local alt = BragBookDB.characters["Alt-Realm"]
+    assert(alt.bestMove == nil and alt.hitsHidden == nil)
+    alt.bestMove = 7; addon.InitDB(); assert(alt.bestMove == 7)
+    BragBookDB.characters["Alt-Realm"] = nil
 end)
 
 test("only my own blue and purple loot counts", function()
@@ -456,5 +492,23 @@ test("reset needs a yes", function()
     assert(addon.Get("kills") == 0 and addon.Session("kills") == 0)
 end)
 
+test("spell records: ranks share one, only a beaten record makes noise, an ignored spell stays quiet", function()
+    _G.C_Spell = { GetSpellName = function(id) return ({ [1] = "Frostbolt", [2] = "Frostbolt", [3] = "Blizzard" })[id] end }
+    addon.InitDB().spells = nil
+    assert(#addon.NoteSpells({ { spellID = 1, totalAmount = 100 }, { spellID = 2, totalAmount = 50 }, { spellID = 3, totalAmount = 900 } }) == 0)
+    local list = addon.SpellList()
+    assert(#list == 2 and list[1].name == "Blizzard" and list[2].best == 150 and not list[2].prev)
+    addon.IgnoreSpell("Blizzard", true)
+    local told = {}
+    addon.SpellRecords({ { spellID = 1, totalAmount = 400 }, { spellID = 3, totalAmount = 1000 } }, told)
+    assert(#told == 1 and told[1]:find("Frostbolt", 1, true), tostring(told[1]))
+    list = addon.SpellList()
+    assert(list[1].best == 1000 and list[2].best == 400 and list[2].prev == 150)
+    local lines = {}
+    _G.GameTooltip = { AddLine = function(_, l) lines[#lines + 1] = l end }
+    addon.SpellTip(_G.GameTooltip, { id = 2 })
+    assert(#lines == 1 and lines[1]:find("400", 1, true), tostring(lines[1]))
+    _G.GameTooltip, _G.C_Spell = nil, nil
+end)
 print(string.format("%d passed, %d failed", passed, failed))
 os.exit(failed == 0 and 0 or 1)

@@ -280,6 +280,11 @@ end
 -- What is new
 --------------------------------------------------------------------------------
 local NEW = {
+    { "0.71.0", {
+        "MERRY CHRISTMAS!!! AAAAHHH!",
+        "ALL RECIPES! One button on the Skill-Up window and EVERY RECIPE is THERE! Which ones you KNOW, and where to GET the REST! OHHHHH!",
+        "Blessings and totems FOLD INTO THE LEFT EDGE! POINT at the tab! RIGHT-CLICK it to KEEP IT OUT! AAAAHH!",
+    } },
     { "0.70.0", {
         "HOVER YOUR MONEY in the bags! EVERY character's GOLD and the TOTAL! OHHHHH!",
         "The meter's PER SECOND view shows PER SECOND again! AAAAHH!",

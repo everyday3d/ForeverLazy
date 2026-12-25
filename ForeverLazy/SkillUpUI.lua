@@ -28,6 +28,7 @@ local function LookClose(b) return addon.Look and addon.Look.SkinClose(b) or b e
 local CALLER = ADDON
 local CMD = (ADDON == "ForeverLazy") and "/lazy skillup" or "/skillbench"          -- what to type, said in my own words
 local win, plan, chosenProf, goal, query, results
+local browsing, openCats, picked = false, {}, nil          -- the "All recipes" view: folded groups and the recipe opened up
 
 --------------------------------------------------------------------------------
 -- What the game says
@@ -330,11 +331,14 @@ local function NewRow(parent)
     r.right = Fnt(r:CreateFontString(nil, "OVERLAY"), 12, C.gold)
     r.track = r:CreateTexture(nil, "ARTWORK")
     r.fill = r:CreateTexture(nil, "OVERLAY")
+    if r.SetScript then r:SetScript("OnMouseUp", function(self) local go = rawget(self, "onClick"); if go then go() end end) end
     return r
 end
 
 local function Clear(r)
     r:SetAlpha(1)
+    r.onClick = nil; r:EnableMouse(false)
+    r.title:SetWidth(0)
     r.bg:Hide(); r.stripe:Hide(); r.rule:Hide(); r.track:Hide(); r.fill:Hide()
     for _, fs in ipairs({ r.num, r.title, r.sub, r.right }) do fs:SetText(""); fs:ClearAllPoints() end
     if rawget(r, "craft") then r.craft:Hide() end
@@ -556,7 +560,7 @@ end
 function STYLE.note(r, it)
     Clear(r)
     Fnt(r.title, 11, it.colour or C.muted)
-    r.title:SetPoint("TOPLEFT", 4, -4); r.title:SetWidth(ROW_W - 8); r.title:SetJustifyH("LEFT"); r.title:SetText(it.text)
+    r.title:SetPoint("TOPLEFT", it.indent or 4, -4); r.title:SetWidth(ROW_W - (it.indent or 4) - 4); r.title:SetJustifyH("LEFT"); r.title:SetText(it.text)
     r:SetHeight(math.max(20, (r.title:GetStringHeight() or 14) + 8))
 end
 function STYLE.step(r, it)
@@ -632,6 +636,7 @@ function STYLE.line(r, it)
     Tint(r.stripe, it.colour or C.edge, 1); r.stripe:Show()
     Fnt(r.title, 12, C.text); r.title:SetPoint("LEFT", 12, 0); r.title:SetText(it.text)
     if it.right then Fnt(r.right, 11, it.rightColour or C.muted); r.right:SetPoint("RIGHT", it.part and -86 or -10, 0); r.right:SetText(it.right) end
+    if it.click then r.onClick = it.click; r:EnableMouse(true) end
     if it.part then
         if not rawget(r, "make") then r.make = GlassButton(r, "Craft", 74); r.make:SetPoint("RIGHT", -4, 0) end
         r.make.label:SetText("Craft " .. it.part.n)
@@ -697,6 +702,52 @@ local function PlanItems(p, skill)
     return items
 end
 
+-- every recipe of a profession, grouped as the game groups them. A group opens on a click, and so does a recipe.
+local Show
+local function BrowseItems(prof, rank)
+    local items, cats, names, known = {}, {}, {}, 0
+    local ctx = Context()
+    local all = SU.Data().recipes[prof] or {}
+    for _, r in ipairs(all) do
+        local cat = r.cat or "Other"
+        if not cats[cat] then cats[cat] = { known = 0 }; names[#names + 1] = cat end
+        table.insert(cats[cat], r)
+        if ctx.known(r.s) then known = known + 1; cats[cat].known = cats[cat].known + 1 end
+    end
+    table.sort(names)
+    for _, cat in ipairs(names) do
+        local list, key = cats[cat], prof .. "|" .. cat
+        local open = openCats[key]
+        items[#items + 1] = { kind = "line", text = (open and "-  " or "+  ") .. cat, colour = C.teal,
+            right = list.known > 0 and string.format("%d recipes, you know %d", #list, list.known) or string.format("%d recipes", #list),
+            click = function() openCats[key] = not open; Show() end }
+        if open then
+            table.sort(list, function(a, b) if (a.req or 1) ~= (b.req or 1) then return (a.req or 1) < (b.req or 1) end return a.n < b.n end)
+            for _, r in ipairs(list) do
+                local req, right, colour = r.req or 1
+                if ctx.known(r.s) then right, colour = "you know it", C.green
+                else
+                    right = string.format("skill %d, %s", req, r.ri and "from a recipe" or (r.start and "from the start" or "trainer"))
+                    colour = (rank and rank >= req) and C.amber or C.muted
+                end
+                items[#items + 1] = { kind = "line", text = "      " .. r.n, right = right, rightColour = colour, colour = colour,
+                    click = function() picked = (picked ~= r.s) and r.s or nil; Show() end }
+                if picked == r.s then
+                    local words = { string.format("Skill: orange %d, yellow %d, green %d, grey %d", req, r.y or 0, r.g or 0, r.gr or 0) }
+                    for _, l in ipairs(HowLearned(r, prof)) do words[#words + 1] = l end
+                    local mats = {}
+                    for _, re in ipairs(r.r or {}) do mats[#mats + 1] = string.format("%d x %s (you have %d)", re[2], Name(re[1]), (GetItemCount and GetItemCount(re[1], true)) or 0) end
+                    if #mats > 0 then words[#words + 1] = "Needs: " .. table.concat(mats, ", ") end
+                    items[#items + 1] = { kind = "note", text = table.concat(words, "\n"), colour = C.muted, indent = 36 }
+                end
+            end
+        end
+    end
+    return items, #all, known
+end
+SU.BrowseItems = BrowseItems
+function SU.BrowseOpen(prof, cat, spell) openCats[prof .. "|" .. cat] = true; picked = spell end
+
 local function RefreshTabs()
     if not (win and win.tabs) then return end
     local mine = MySkills()
@@ -707,8 +758,9 @@ local function RefreshTabs()
     end
 end
 
-local function Show()
+function Show()
     if not win then return end
+    if win.browseChip then win.browseChip.label:SetText(browsing and "Back to the plan" or "All recipes") end
     local searching = query and #query > 0
     if searching then
         results = SU.Search(query, 8)
@@ -731,6 +783,16 @@ local function Show()
     local skills = MySkills()
     local mine = skills[chosenProf]
     local skill = mine and mine.rank or 1
+    local labels = browsing and { "Your skill", "Recipes", "You know" } or { "Skill", "Whole plan", "Still to pay" }
+    for i, s in ipairs(win.stats) do if s.cap then s.cap:SetText(labels[i]) end end
+    if browsing then
+        local items, total, known = BrowseItems(chosenProf, mine and mine.rank)
+        win.stats[1].value:SetText(mine and tostring(mine.rank) or "none")
+        win.stats[2].value:SetText(tostring(total)); win.stats[3].value:SetText(tostring(known))
+        Draw(items)
+        RefreshTabs()
+        return
+    end
     local ctx = Context()
     ctx.skill, ctx.target, ctx.max = skill, goal or SU.RankCap(skill), mine and mine.max or nil
     local why
@@ -968,7 +1030,7 @@ local function Build()
         value:SetPoint("TOPLEFT", 10, -9)
         local cap = Fnt(card:CreateFontString(nil, "OVERLAY"), 10, C.muted)
         cap:SetPoint("BOTTOMLEFT", 10, 6); cap:SetText(label)
-        f.stats[i] = { frame = card, value = value }
+        f.stats[i] = { frame = card, value = value, cap = cap }
     end
 
     local scroll = CreateFrame("ScrollFrame", nil, f, "UIPanelScrollFrameTemplate")
@@ -987,6 +1049,12 @@ local function Build()
     list:SetPoint("BOTTOMLEFT", 18, 16)
     local send = Chip(f, "Send to Auctionator", 170, true, SendToAuctionator)
     send:SetPoint("LEFT", list, "RIGHT", 10, 0)
+    f.browseChip = Chip(f, "All recipes", 130, false, function()
+        browsing = not browsing
+        query = nil; f.findBox:SetText(""); f.findHint:Show()
+        Show()
+    end)
+    f.browseChip:SetPoint("BOTTOMRIGHT", -18, 16)
 
     f:RegisterEvent("SKILL_LINES_CHANGED")
     f:RegisterEvent("BAG_UPDATE_DELAYED")

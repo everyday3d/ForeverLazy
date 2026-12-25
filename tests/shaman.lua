@@ -44,7 +44,7 @@ UIParent, GameTooltip = Frame(), Frame()
 
 local known = {}
 local said = {}
-local db = { pos = {}, scale = 1 }
+local db = { pos = {}, scale = 1, shamFold = false }          -- the floating panel; folding has its own test
 local addon = { GetDB = function() return db end, Print = function(s) said[#said + 1] = s end, SpellsKnown = function() return known end }
 local where = { 0, 0, 1 }
 local ns = { L = function(s) return s end, addon = addon, api = { hbd = { GetPlayerWorldPosition = function() return table.unpack(where) end } } }
@@ -336,5 +336,25 @@ test("a paladin sees no panel", function()
     class = "SHAMAN"
 end)
 
+test("folded at the left edge: the panel waits behind its tab, and the warnings carry on", function()
+    PlayerInCombat = function() return combat end
+    db.shamFold = nil
+    local frame = Find("ForeverLazy_Shaman")
+    frame:Hide()
+    addon.ShamanRefresh()
+    local tab = Find("ForeverLazy_ShamanTab")
+    assert(tab and tab.shown and not frame.shown, "the tab shows, the panel stays away")
+    assert(tab.attrs._onenter and tab.attrs._onenter:find("RegisterAutoHide", 1, true))
+    tab.scripts.OnEnter(tab)
+    assert(frame.shown, "pointing at the tab opens it")
+    for _ = 1, 8 do for _, f in ipairs(frames) do if f.scripts.OnUpdate then f.scripts.OnUpdate(f, 0.25) end end end
+    assert(not frame.shown, "the mouse is elsewhere: it slides back in on its own")
+    tab.scripts.OnClick(tab)
+    assert(frame.shown and tab.attrs.pinned == true, "a click pins it open")
+    tab.scripts.OnClick(tab)
+    db.shamFold = false
+    addon.ShamanRefresh()
+    assert(frame.shown and not tab.shown, "floating again, no tab")
+end)
 print(string.format("\n%d passed, %d failed", passed, failed))
 os.exit(failed == 0 and 0 or 1)

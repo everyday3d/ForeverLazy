@@ -127,6 +127,21 @@ test("it says what is missing, down to what the part is made from", function()
     assert(#short == 1 and short[1] == "3 x Light Leather (make it: 9 Scraps, you have 2)", tostring(short[1]))
     GetItemCount = function() return 0 end
 end)
+test("a part I can make gets its own craft, only as many as wanted and as I have for", function()
+    local made
+    C_TradeSkillUI = { GetRecipeInfo = function() return { learned = true, numAvailable = 50 } end, CraftRecipe = function(spell, n) made = { spell, n } end }
+    local n2 = Boot(false)
+    n2.skillData = { recipes = { Leatherworking = { { s = 5, n = "Light Leather", i = 10, req = 1, r = { { 11, 3 } } } } }, items = {} }
+    GetItemCount = function(id) return id == 11 and 14 or 0 end
+    local part = n2.SkillUp.Part(10, "Leatherworking", 30)
+    assert(part and part.n == 4, "as many as the scraps allow")
+    assert(n2.SkillUp.Part(10, "Leatherworking", 2).n == 2 and not n2.SkillUp.Part(10, "Leatherworking", 0))
+    assert(not n2.SkillUp.Part(12, "Leatherworking", 3), "no recipe, no button")
+    n2.SkillUp.CraftPart(part)
+    assert(made and made[1] == 5 and made[2] == 4)
+    GetItemCount = function() return 0 end
+    C_TradeSkillUI = nil
+end)
 test("a recipe the game numbers differently is found by its name", function()
     local made
     C_TradeSkillUI = {
@@ -143,6 +158,24 @@ test("the planner covers the profession window without complaint", function()
     local n2 = Boot(false)
     SlashCmdList.SKILLBENCH("tailoring")
     n2.SkillUp.CoverWindow({ IsShown = function() return true end, GetFrameLevel = function() return 1 end, HookScript = function() end })
+end)
+test("All recipes: groups fold, a recipe opens to show where it comes from and what it needs", function()
+    local n2 = Boot(false)
+    n2.skillData = { recipes = { Tailoring = {
+        { s = 2, n = "Robe", i = 20, req = 100, ri = 900, cat = "Chest", r = { { 11, 2 } } },
+        { s = 1, n = "Shirt", i = 10, req = 1, cat = "Chest", r = { { 11, 1 } } },
+        { s = 3, n = "Bag", i = 30, req = 45, cat = "Bags", r = {} },
+    } }, items = { [11] = { n = "Linen" }, [900] = { n = "Pattern: Robe" } } }
+    IsPlayerSpell = function(s) return s == 1 end
+    local items, total, known = n2.SkillUp.BrowseItems("Tailoring", 50)
+    assert(#items == 2 and total == 3 and known == 1 and items[1].text:find("Bags"), "folded groups only")
+    items[2].click()
+    n2.SkillUp.BrowseOpen("Tailoring", "Chest", 2)
+    items = n2.SkillUp.BrowseItems("Tailoring", 50)
+    assert(items[3].text:find("Shirt") and items[3].right == "you know it", tostring(items[3].right))
+    assert(items[4].text:find("Robe") and items[4].right == "skill 100, from a recipe")
+    assert(items[5].kind == "note" and items[5].text:find("Pattern: Robe", 1, true) and items[5].text:find("2 x Linen", 1, true), items[5].text)
+    IsPlayerSpell = nil
 end)
 print(string.format("%d passed, %d failed", passed, failed))
 os.exit(failed == 0 and 0 or 1)

@@ -5,7 +5,7 @@
 <p align="center">
   <img alt="Game" src="https://img.shields.io/badge/WoW-Forever-4db8ff?style=for-the-badge">
   <img alt="Interface" src="https://img.shields.io/badge/interface-16001-ffd94d?style=for-the-badge">
-  <img alt="Version" src="https://img.shields.io/badge/version-0.70.0-6bd16b?style=for-the-badge">
+  <img alt="Version" src="https://img.shields.io/badge/version-0.71.0-6bd16b?style=for-the-badge">
   <img alt="License" src="https://img.shields.io/badge/license-GPL--3.0-ff9ad5?style=for-the-badge">
 </p>
 
@@ -34,10 +34,12 @@ Type `/lazy debug` in chat. It prints your version and any errors from this addo
 
 ---
 
-## What's new in 0.70.0
+## What's new in 0.71.0
 
-- Hover the money in the bags to see what each of your characters has, and the total. A character's amount shows once you have logged in on it.
-- The damage meter's per-second views show damage per second again, not the total.
+Merry Christmas!
+
+- All recipes: every recipe of a profession in the Skill-Up window, the ones you know marked.
+- The blessing and shaman panels fold into the left edge.
 
 ## What's new in 0.69.0
 

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.71.0
+
+Merry Christmas!
+
+### New
+- All recipes: a button on the Skill-Up window lists every recipe of a profession, marks the ones you know, and shows where the rest come from.
+- The paladin blessing panel and the shaman panel fold into the left edge behind a slim tab. Point at it to slide them out; right-click it to keep them out.
+
+
 ## 0.70.0
 
 ### New

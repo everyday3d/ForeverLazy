@@ -382,18 +382,156 @@ local function FillMenu(menu, pick)
     end
 end
 
+--------------------------------------------------------------------------------
+-- Folding away at the left edge, in glass, behind a slim tab (shamFold = false keeps the floating panel).
+-- The panel holds spell buttons, so in a fight only the game's secure code may show or hide it: the tab does that with a
+-- small secure snippet (point at it: open; move away: closed). Out of a fight it slides, and a click on the tab pins it.
+--------------------------------------------------------------------------------
+local TEAL = { 0.31, 0.82, 0.77 }
+local DOCK, SLIDE = 24, 0.18
+local tab, slide, away, plain          -- slide = { t, out }
+local function Fold() local o = Own(); return o ~= nil and o.shamFold ~= false end
+local function Glass(f, alpha)
+    if not f.SetBackdrop then return end
+    f:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+        edgeSize = 12, insets = { left = 3, right = 3, top = 3, bottom = 3 } })
+    f:SetBackdropColor(0.04, 0.05, 0.08, alpha)
+    f:SetBackdropBorderColor(TEAL[1], TEAL[2], TEAL[3], 0.8)
+end
+local function Height() return DB().pos and DB().pos.shamFold or -80 end
+local function Dock(x)
+    local scale = S.Scale()
+    local at = x or (_G.BoxerUIDrawer and 16 * scale or DOCK)
+    frame:SetScale(scale)
+    frame:ClearAllPoints()
+    frame:SetPoint("LEFT", UIParent, "LEFT", at / scale, Height() / scale)
+    if not tab then return end
+    tab:ClearAllPoints(); tab:SetPoint("LEFT", UIParent, "LEFT", 0, Height())
+    if not (tab.shape and frame.shape) then return end
+    local tall = (tonumber(frame:GetHeight()) or 60) + 28          -- in the panel's own units
+    tab:SetSize(16 * scale, tall * scale)
+    tab.shape.place(Height(), tall * scale, 16 * scale)
+    frame.shape.place(Height() / scale, tall, at / scale + (tonumber(frame:GetWidth()) or 176) + 8)
+end
+-- the mouse is on the panel, its tab, or an open totem list
+local function Over()
+    if frame:IsMouseOver(14, -14, -16, 8) or tab:IsMouseOver() then return true end
+    for _, m in ipairs(menus) do if m:IsShown() and m:IsMouseOver() then return true end end
+    return false
+end
+local function FoldTick(_, dt)
+    if tab and tab.shape and frame then
+        local gone = not frame:IsShown()
+        tab.shape.shown(gone); tab.icon:SetShown(gone)
+        if tab.dot then tab.dot:SetShown(gone) end
+    end
+    if not (frame and tab and Fold()) or InCombatLockdown() or not frame:IsShown() then slide, away = nil, 0; return end
+    if slide then
+        slide.t = slide.t + (dt or 0)
+        local k = math.min(1, slide.t / SLIDE)
+        local open = slide.out and (1 - k) or k
+        Dock((_G.BoxerUIDrawer and 16 * S.Scale() or DOCK) - (1 - open) * 214)
+        frame:SetAlpha(open)
+        if k >= 1 then
+            local out = slide.out
+            slide = nil
+            if out then frame:Hide() end
+            frame:SetAlpha(1); Dock()          -- always left in its place, ready for a fight
+        end
+    end
+    if Own().shamKeepOut then return end
+    if Over() then
+        away = 0
+        if slide and slide.out then slide = { t = SLIDE - math.min(slide.t, SLIDE), out = false } end
+    else
+        away = (away or 0) + (dt or 0)
+        if away > 0.6 and not slide then slide = { t = 0, out = true } end
+    end
+end
+local function BuildTab()
+    tab = CreateFrame("Button", NAME .. "ShamanTab", UIParent, "SecureHandlerEnterLeaveTemplate,BackdropTemplate")
+    tab:SetSize(22, 58)
+    tab:SetFrameStrata("MEDIUM")
+    Glass(tab, 0.92)
+    tab.icon = tab:CreateTexture(nil, "ARTWORK")
+    tab.icon:SetSize(16, 16); tab.icon:SetPoint("CENTER"); tab.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    if _G.BoxerUIDrawer then
+        if tab.SetBackdrop then tab:SetBackdrop(nil) end
+        tab.shape, frame.shape = _G.BoxerUIDrawer(tab, false), _G.BoxerUIDrawer(frame, true)
+        tab.icon:SetSize(11, 11)
+    end
+    if tab.SetFrameRef then
+        tab:SetFrameRef("panel", frame)
+        for i, m in ipairs(menus) do tab:SetFrameRef("list" .. i, m) end
+    end
+    tab:SetAttribute("_onenter", [==[
+        if not PlayerInCombat() then return end
+        local p = self:GetFrameRef("panel")
+        if not p then return end
+        p:Show()
+        p:UnregisterAutoHide()
+        if PlayerInCombat() and not self:GetAttribute("pinned") then
+            p:RegisterAutoHide(1)
+            p:AddToAutoHide(self)
+            for i = 1, 4 do
+                local m = self:GetFrameRef("list" .. i)
+                if m then p:AddToAutoHide(m) end
+            end
+        end
+    ]==])
+    tab:HookScript("OnEnter", function() if not InCombatLockdown() then frame:Show() end end)
+    tab:RegisterForClicks("RightButtonUp")          -- right-click keeps it out, as on the quest tracker
+    tab:SetScript("OnClick", function(self)
+        if InCombatLockdown() then return end
+        Own().shamKeepOut = not Own().shamKeepOut or nil
+        self:SetAttribute("pinned", Own().shamKeepOut)
+        if Own().shamKeepOut then frame:Show() end
+        Print(Own().shamKeepOut and L("shaman panel: pinned open") or L("shaman panel: folds away again"))
+    end)
+    tab:RegisterForDrag("LeftButton")
+    tab:SetScript("OnDragStart", function(self)
+        if Own().shamLocked or InCombatLockdown() then return end
+        self:SetScript("OnUpdate", function()
+            if InCombatLockdown() or not GetCursorPosition then return end
+            local _, y = GetCursorPosition()
+            DB().pos = DB().pos or {}
+            DB().pos.shamFold = math.floor(y / UIParent:GetEffectiveScale() - UIParent:GetHeight() / 2)
+            Dock()
+        end)
+    end)
+    tab:SetScript("OnDragStop", function(self) self:SetScript("OnUpdate", nil) end)
+    frame:HookScript("OnShow", function() if Fold() and not InCombatLockdown() and not Own().shamKeepOut then slide, away = { t = 0 }, 0 end end)
+    local ticker = CreateFrame("Frame")
+    ticker:SetScript("OnUpdate", FoldTick)
+    -- a fight is about to start (the last moment an addon may touch it): put it away, or in its place if pinned
+    ticker:RegisterEvent("PLAYER_REGEN_DISABLED")
+    ticker:RegisterEvent("PLAYER_REGEN_ENABLED")
+    ticker:SetScript("OnEvent", function(_, event)
+        if not (frame and Fold()) then return end
+        if event == "PLAYER_REGEN_ENABLED" then          -- the fight's own tuck-away is over: the slide takes charge again
+            if SecureHandlerExecute then SecureHandlerExecute(tab, [==[local p = self:GetFrameRef("panel"); if p then p:UnregisterAutoHide() end]==]) end
+            return
+        end
+        slide = nil
+        frame:SetAlpha(1); Dock()
+        if not Own().shamKeepOut then frame:Hide() end
+    end)
+end
+local function TabAway() if tab and not InCombatLockdown() then tab:Hide() end end
+
 local function Build()
-    local f = CreateFrame("Frame", NAME .. "Shaman", UIParent)
+    local f = CreateFrame("Frame", NAME .. "Shaman", UIParent, "SecureHandlerBaseTemplate,BackdropTemplate")
     f:SetSize(176, 60)
     f:SetFrameStrata("MEDIUM")
     f:SetClampedToScreen(true)
     f:SetMovable(true)
     local bg = f:CreateTexture(nil, "BACKGROUND")
     bg:SetAllPoints(); bg:SetColorTexture(0, 0, 0, 0.5)
+    plain = bg
     local title = CreateFrame("Button", nil, f)
     title:SetPoint("TOPLEFT"); title:SetPoint("TOPRIGHT"); title:SetHeight(16)
     title:RegisterForDrag("LeftButton")
-    title:SetScript("OnDragStart", function() if not Own().shamLocked and not InCombatLockdown() then f:StartMoving() end end)
+    title:SetScript("OnDragStart", function() if not Own().shamLocked and not Fold() and not InCombatLockdown() then f:StartMoving() end end)
     title:SetScript("OnDragStop", function()
         f:StopMovingOrSizing()
         local point, _, _, x, y = f:GetPoint()
@@ -402,6 +540,7 @@ local function Build()
     end)
     local label = title:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     label:SetPoint("LEFT", 6, 0); label:SetText(L("Shaman"))
+    label:SetTextColor(TEAL[1], TEAL[2], TEAL[3])
     frame = f
 
     for i, e in ipairs(ELEMENTS) do
@@ -609,7 +748,7 @@ local function PaintCures()
 end
 
 local function Paint()
-    if not frame or not frame:IsShown() then return end
+    if not frame or not (frame:IsShown() or (tab and tab:IsShown())) then return end
     if Opt("shamTotemBar") or Opt("shamTotemRange") then PaintTotems() end
     PaintBuffs()
     PaintAnkhs()
@@ -779,6 +918,7 @@ local function Refresh()
     if not wanted then
         GameBar(false)
         if frame then frame:Hide() end
+        TabAway()
         return
     end
     ReadSpells()
@@ -884,10 +1024,28 @@ local function Refresh()
         end
     end
     if canCure then y = y - (tall and (#cureCells * 22 + 3) or 27) end
-    if y == -18 then frame:Hide(); return end           -- nothing learned yet that the ticked helpers could use
+    if y == -18 then frame:Hide(); TabAway(); return end           -- nothing learned yet that the ticked helpers could use
     frame:SetHeight(-y + 3)
-    Place()
-    frame:Show()
+    if Fold() then
+        if not _G.BoxerUIDrawer then Glass(frame, 0.92) elseif frame.SetBackdrop then frame:SetBackdrop(nil) end
+        plain:SetShown(false)
+        frame:SetClampedToScreen(false)
+        if not slide then Dock() end
+        if not tab then BuildTab() end
+        local first = S.Pick(choices[ELEMENTS[1].key], ELEMENTS[1].totems, known)
+        tab.icon:SetTexture((first and Texture(first)) or "Interface\\Icons\\Spell_Nature_StrengthOfEarthTotem02")
+        tab:SetAttribute("pinned", Own().shamKeepOut)
+        tab:Show()
+        if Own().shamKeepOut then frame:Show() end
+        Dock()
+    else
+        TabAway()
+        if frame.SetBackdrop then frame:SetBackdrop(nil) end
+        plain:SetShown(true)
+        frame:SetClampedToScreen(true)
+        Place()
+        frame:Show()
+    end
     Paint()
 end
 addon.ShamanRefresh = Refresh
