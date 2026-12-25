@@ -132,7 +132,7 @@ local function BuildGraph(dest)
         local n = Place(f.name, f.map, f.zx, f.zy)
         if n then n.fp = true; n.index = add(n); fps[#fps + 1] = n end
     end
-    local times = DB().flightTimes or {}
+    local times = (addon.FlightTimes and addon.FlightTimes()) or DB().flightTimes or {}
     for _, a in ipairs(fps) do
         for _, b in ipairs(fps) do
             if a ~= b and a.instance == b.instance then

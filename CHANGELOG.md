@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.71.1
+
+### Fixed
+- Flight times are kept once for the whole account: a character with its own settings or another profile no longer times a route again.
+
+
 ## 0.71.0
 
 Merry Christmas!

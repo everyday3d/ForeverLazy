@@ -280,6 +280,10 @@ end
 -- What is new
 --------------------------------------------------------------------------------
 local NEW = {
+    { "0.71.1", {
+        "FLY IT ONCE!!! AAAHHH!",
+        "Flight times are SHARED by EVERY CHARACTER now! You do NOT time that gryphon TWICE! OHHH OHHHH!",
+    } },
     { "0.71.0", {
         "MERRY CHRISTMAS!!! AAAAHHH!",
         "ALL RECIPES! One button on the Skill-Up window and EVERY RECIPE is THERE! Which ones you KNOW, and where to GET the REST! OHHHHH!",

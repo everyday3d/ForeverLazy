@@ -21,11 +21,25 @@ local function Fmt(sec)
     return string.format("%d:%02d", math.floor(sec / 60), sec % 60)
 end
 
+-- One list for the whole account, whatever profile a character uses: a route one of them has flown is known to all.
+local gathered
 local function Times()
-    local db = DB()
-    db.flightTimes = db.flightTimes or {}
-    return db.flightTimes
+    local root = (addon.GetRoot and addon.GetRoot()) or DB()
+    root.flightTimes = root.flightTimes or {}
+    if not gathered then
+        gathered = true
+        -- routes learned before this were kept with each profile: bring them together once a session
+        for _, group in ipairs({ { root.global }, root.chars or {}, root.profiles or {} }) do
+            for _, p in pairs(group) do
+                for route, rec in pairs(p.flightTimes or {}) do
+                    root.flightTimes[route] = root.flightTimes[route] or rec
+                end
+            end
+        end
+    end
+    return root.flightTimes
 end
+addon.FlightTimes = Times
 
 local function CurrentNode()
     if not (NumTaxiNodes and TaxiNodeGetType and TaxiNodeName) then return nil end
