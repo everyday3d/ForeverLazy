@@ -212,6 +212,16 @@ function F.UnitColor(unit)
     return 0.35, 0.7, 0.35
 end
 
+-- The name and the health number share the health bar: the name gets what the number leaves. A width the game hides
+-- counts as five digits.
+local function FitName(f)
+    if f.spec.small or not (f.hpText and f.hpText.GetStringWidth) then return end
+    local w = f.hpText:GetStringWidth()
+    if F.Hidden(w) or type(w) ~= "number" then w = 56 end
+    local room = f.spec.bodyW - f.spec.height / 2 - 6 - 18 - w - 8
+    f.name:SetWidth(math.max(60, math.min(130, room)))
+end
+
 local function Health(f)
     local unit = f.spec.unit
     if Placing(f) then
@@ -234,6 +244,7 @@ local function Health(f)
     else
         Number(f.hpText, hp)
     end
+    FitName(f)
     local r, g, b = F.UnitColor(unit)
     f.health:SetStatusBarColor(r * 0.75, g * 0.75, b * 0.75)
 end

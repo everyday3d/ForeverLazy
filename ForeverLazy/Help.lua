@@ -280,6 +280,11 @@ end
 -- What is new
 --------------------------------------------------------------------------------
 local NEW = {
+    { "0.71.3", {
+        "THE NAME WAS SITTING ON THE NUMBER!!! AAAHHH!",
+        "Pill frames: a LONG NAME gets OUT OF THE WAY of the health! You can READ IT NOW! OHHH OHHHH!",
+        "AND SOMETHING IS COMING!!! AZEROTH AGLOW! Your LIGHT STRIP plays along with the GAME! AAAAHHH!",
+    } },
     { "0.71.2", {
         "WHAT IS THAT LINK!!! AAAHHH!",
         "POINT AT IT! In Heyo the item TELLS YOU what it is! And the plain ones are GREEN so you can SEE them! OHHH OHHHH!",

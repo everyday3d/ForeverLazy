@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.71.3
+
+### Fixed
+- Pill unit frames: a long name on the player or target frame no longer runs into the health number.
+
 ## 0.71.2
 
 ### Changed
