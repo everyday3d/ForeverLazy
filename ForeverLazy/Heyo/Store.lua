@@ -20,6 +20,36 @@ for _, s in ipairs(Store.REACTIONS) do isReaction[s] = true end
 function Store.IsReaction(code) return isReaction[code] == true end
 function Store.IsSticker(code) return isSticker[code] == true end
 
+-- The game gives a friend's account name as a placeholder that is handed out afresh each time it starts, so a chat
+-- saved under it turns up under another friend later. The BattleTag is the friend's own and stays put.
+function Store.Tag(info)
+    local name, t = info and info.accountName, info and info.battleTag
+    if type(name) == "string" and name ~= "" and not name:find("|", 1, true) then return name end
+    if type(t) == "string" and t ~= "" then return t end
+    return name
+end
+
+-- chats saved under a placeholder: who they were with cannot be told any more, so they are kept to read, under a name
+-- nothing can be sent to and no friend's chat will join
+function Store.Retire(db)
+    local old = {}
+    for key, c in pairs(db and db.chats or {}) do
+        if key:sub(1, 5) == "bn:|k" then old[#old + 1] = { key = key, c = c } end
+    end
+    table.sort(old, function(a, b) return (a.c.last or 0) < (b.c.last or 0) end)
+    local n = 0
+    for _, o in ipairs(old) do
+        repeat n = n + 1 until not db.chats["bn:old chat " .. n]
+        local c = o.c
+        local label = "Old chat " .. n
+        c.nick = (c.nick and c.nick ~= "") and c.nick or (label .. ((c.char and c.char ~= "") and (" (" .. c.char .. "?)") or ""))
+        c.name, c.key, c.char, c.alert = "bn:" .. label, "bn:" .. label:lower(), nil, nil
+        db.chats[o.key] = nil
+        db.chats[c.key] = c
+    end
+    return #old
+end
+
 -- one conversation per person: the realm is left off, so "Nanners" and "Nanners-Realm" are the same chat
 -- a Battle.net chat is named "bn:" and then the account name (so it never mixes with a character of the same name)
 function Store.IsBN(name) return tostring(name or ""):sub(1, 3) == "bn:" end
@@ -467,6 +497,7 @@ function Store.Display(c)
     if c.group then return c.title or "Group" end
     if c.nick and c.nick ~= "" then return c.nick end
     if c.bn and c.char and c.char ~= "" then return c.char end   -- a Battle.net friend shows as the character they are playing
+    if c.bn then return (Store.Short(c.name):gsub("#%d+$", "")) end
     return Store.Short(c.name)
 end
 

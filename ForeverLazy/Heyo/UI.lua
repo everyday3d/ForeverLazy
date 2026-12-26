@@ -185,6 +185,11 @@ end
 
 -- is this person on my friends list and online? (nil when they are not a friend)
 local function Online(name)
+    if Store.IsBN(name) then      -- a Battle.net friend is not on the game's friends list: ask Battle.net
+        local i = addon.FriendInfo and addon.FriendInfo(name)
+        if i then return not i.offline end
+        return nil
+    end
     if not (C_FriendList and C_FriendList.GetFriendInfo) then return nil end
     local ok, info = pcall(C_FriendList.GetFriendInfo, Store.Short(name))
     if not ok or info == nil then return nil end
@@ -441,7 +446,7 @@ function RefreshList()
                 local i = self.info or (addon.FriendInfo and addon.FriendInfo(self.pname))
                 if i and GameTooltip then
                     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-                    GameTooltip:AddLine(Store.Short(self.pname), 0.96, 0.78, 0.38)
+                    GameTooltip:AddLine((Store.Short(self.pname):gsub("#%d+$", "")), 0.96, 0.78, 0.38)
                     if i.who and i.who ~= "" then GameTooltip:AddLine("Battle.net: " .. i.who .. ((i.tag and i.tag ~= "") and (" (" .. i.tag .. ")") or ""), 0.9, 0.9, 0.9) end
                     if i.character and i.character ~= "" then GameTooltip:AddLine("Playing " .. i.character, 0.4, 0.85, 0.78) end
                     local line = {}
@@ -1774,7 +1779,7 @@ function UI.ShowPanel(kind)
             Add("Members: " .. #c.group.members)
             for _, who in ipairs(c.group.members) do Add("  " .. who) end
         else
-            Add("Name: " .. Store.Short(c.name))
+            Add("Name: " .. (Store.Short(c.name):gsub("#%d+$", "")))
             if c.class then Add("Class: " .. c.class:sub(1, 1) .. c.class:sub(2):lower()) end
             if c.first and c.first > 0 and date then Add("First message: " .. date("%b %d, %Y", c.first)) end
             Add("Messages: " .. (c.total or #c.msgs))

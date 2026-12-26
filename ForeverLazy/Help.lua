@@ -280,6 +280,11 @@ end
 -- What is new
 --------------------------------------------------------------------------------
 local NEW = {
+    { "0.71.4", {
+        "THAT WASN'T EVEN THE RIGHT GUY!!! AAAHHH!",
+        "Heyo: Battle.net chats STAY with the RIGHT FRIEND now! Even after a RESTART! And a GREEN DOT when they're ON! OHHH OHHHH!",
+        "The OLD chats are in there as OLD CHAT 1, 2, 3! KEEP 'EM OR KILL 'EM!",
+    } },
     { "0.71.3", {
         "THE NAME WAS SITTING ON THE NUMBER!!! AAAHHH!",
         "Pill frames: a LONG NAME gets OUT OF THE WAY of the health! You can READ IT NOW! OHHH OHHHH!",
