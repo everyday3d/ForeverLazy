@@ -89,6 +89,7 @@ local function Wrap(block, height, width)
             local need, room = TextHeight(it.wrap), nil
             if it.indent then
                 room = 16                                      -- one line beside a tick box
+                if it.row then it.row:SetSize(width - it.x - 8, math.max(24, (need or 0) + 10)) end
             else
                 local nextY = -height
                 for m = n + 1, #block.items do
@@ -96,7 +97,7 @@ local function Wrap(block, height, width)
                     if other < it.y and other > nextY then nextY = other end
                 end
                 room = it.y - nextY
-                need = need + 6
+                need = (need or 0) + 6
             end
             if need > room then shift = shift + (need - room) end
         end
@@ -197,6 +198,13 @@ local function Header(parent, text)
     b:SetPoint("TOPLEFT", 16, y)
     b.fs = b:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
     b.fs:SetPoint("LEFT", 0, 0)
+    if EverydayKit then
+        local c = BoxerUIAccent or { 0.31, 0.82, 0.77 }
+        b.fs:SetTextColor(c[1], c[2], c[3])
+        local rule = b:CreateTexture(nil, "ARTWORK")
+        rule:SetColorTexture(c[1], c[2], c[3], 0.25)
+        rule:SetPoint("BOTTOMLEFT", 0, 0); rule:SetSize(472, 1)
+    end
     b:Hide()
     y = y - 26
     cur = { title = text, header = b, bodyY = y, blocks = {} }
@@ -229,6 +237,12 @@ local function HoverTip(obj, title, about, state)
     obj:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
 end
 
+-- the teal buttons of the other option pages; the game's own when the kit is not there
+local function MakeButton(parent, w)
+    if EverydayKit then return EverydayKit.Button(parent, "", w) end
+    return LookSkin(CreateFrame("Button", nil, parent, "UIPanelButtonTemplate"))
+end
+
 local checkId = 0
 local radioLabel                -- the question the radio choices being made answer
 local noConfirm = false
@@ -242,8 +256,15 @@ local function Check(parent, text, x, get, set, advance)
     local item = Track(cb, x or 16, y, text)
     local fs = _G[name .. "Text"]
     if fs then fs:SetText(text) end
-    -- a long line wraps beside the box (not the radio choices: those sit side by side)
-    if fs and item and not holding then
+    local row = EverydayKit and EverydayKit.Inline(cb) and true or false
+    if row then cb:SetSize(holding and 146 or (480 - (x or 16)), 24) end
+    -- a long line wraps inside the row (not the radio choices: those sit side by side)
+    if fs and row then
+        fs:ClearAllPoints()
+        fs:SetPoint("TOPLEFT", cb, "TOPLEFT", 8, -6)
+        fs:SetJustifyH("LEFT")
+        if holding then fs:SetWidth(92) elseif item then item.wrap, item.indent, item.row = fs, 58, cb end
+    elseif fs and item and not holding then
         fs:ClearAllPoints()
         fs:SetPoint("TOPLEFT", cb, "TOPRIGHT", 2, -9)
         fs:SetJustifyH("LEFT")
@@ -253,6 +274,7 @@ local function Check(parent, text, x, get, set, advance)
     cb:SetScript("OnClick", function(self)
         local v = self:GetChecked() and true or false
         set(v)
+        if self.Refresh then self.Refresh() end
         -- say what happened, so a tick is never silent (not for the radio choices: those are not on/off)
         if not quiet and addon.Print and text and text ~= "" then
             local short = tostring(text):gsub("%s*[:(].*$", "")
@@ -305,7 +327,7 @@ local function Slider(parent, text, minV, maxV, step, fmt, get, set)
 end
 
 local function Button(parent, text, x, w, onClick, advance)
-    local b = LookSkin(CreateFrame("Button", nil, parent, "UIPanelButtonTemplate"))
+    local b = MakeButton(parent, w)
     b:SetPoint("TOPLEFT", x, y)
     -- a button goes with the words or the buttons just above it
     local last = cur and cur.blocks[#cur.blocks]
@@ -406,9 +428,14 @@ local function BuildControls(parent)
     scroll:SetScrollChild(content)
 
     y = -10
-    local t = content:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
-    t:SetPoint("TOPLEFT", 16, y); t:SetText(TITLE)
-    y = y - 30
+    if EverydayKit then
+        EverydayKit.TitleBar(content, TITLE, 16, y + 6, 488)
+        y = y - 56
+    else
+        local t = content:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
+        t:SetPoint("TOPLEFT", 16, y); t:SetText(TITLE)
+        y = y - 30
+    end
     local intro = Label(content, L("Never think about where to go next: a compass, a quest route planner, guides and collections."))
     y = y - 24
 
@@ -417,7 +444,7 @@ local function BuildControls(parent)
     shared.tabs = {}
     local search
     for i, page in ipairs(PAGES) do
-        local tab = LookSkin(CreateFrame("Button", nil, content, "UIPanelButtonTemplate"))
+        local tab = MakeButton(content, 122)
         tab:SetSize(122, 24)
         tab:SetPoint("TOPLEFT", 16 + ((i - 1) % 4) * 125, y - math.floor((i - 1) / 4) * 27)
         tab:SetText(L(page[1]))
@@ -1731,7 +1758,11 @@ local function BuildControls(parent)
     Layout = function()
         local page = CurrentPage()
         local searching = query:match("%S") ~= nil
-        for name, tab in pairs(shared.tabs) do tab:SetEnabled(searching or name ~= page) end
+        for name, tab in pairs(shared.tabs) do
+            local on = searching or name ~= page
+            tab:SetEnabled(on)
+            if EverydayKit then tab:SetAlpha(on and 0.6 or 1) end
+        end
         for _, s in ipairs(sections) do
             s.header:Hide()
             for _, block in ipairs(s.blocks) do

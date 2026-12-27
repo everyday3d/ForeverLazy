@@ -280,6 +280,11 @@ end
 -- What is new
 --------------------------------------------------------------------------------
 local NEW = {
+    { "0.72.0", {
+        "THE OPTIONS GOT A NEW FACE!!! AAAHHH!",
+        "SWITCHES! Big teal ones! You flip it, it GOES! No more squinting at a tiny box! OHHH OHHHH!",
+        "Restart the game ALL THE WAY. Not a reload! THE WHOLE THING!",
+    } },
     { "0.71.5", {
         "THE QUESTS MOVED!!! AAAHHH!",
         "FRESH quest data! QuestieDB 1.1.17! Your arrow knows where to GO! OHHH OHHHH!",

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.72.0
+
+### Changed
+- The options have a new look: a title band, teal headings and buttons, and each setting on its own row with a switch.
+- The Pillbox UF settings screen is rebuilt, with switches in two columns.
+- Fully quit and restart the game after updating (there is a new file).
+
 ## 0.71.5
 
 ### Changed

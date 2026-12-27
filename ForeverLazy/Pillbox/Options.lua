@@ -6,7 +6,7 @@ host.Pillbox = host.Pillbox or { embedded = true, host = host }
 local ns = host.Pillbox
 local F = ns.F
 
-local WIDTH, HEIGHT = 820, 660
+local WIDTH, HEIGHT = 660, 640
 local win, body, panel     -- my own window, everything on it, and the page in the game's AddOns options
 
 local MEDIA = "Interface\\AddOns\\" .. ADDON .. "\\media\\"
@@ -42,59 +42,32 @@ local function Tip(frame, title, text)
 end
 
 local function Button(parent, text, w, click)
-    local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
-    b:SetSize(w, 22)
-    b:SetText(text)
+    local b = EverydayKit.Button(parent, text, w)
     b:RegisterForClicks("AnyUp")
     b:SetScript("OnClick", click)
-    if b.GetFontString then Size(b:GetFontString(), SMALL + 1) end
     return b
 end
 
-local function Check(parent, text, key, y, after, x, where, tip)
+-- a switch row in a column of the sheet
+local function Check(sheet, col, text, key, after, where, tip)
     where = where or F.DB
-    local cb = CreateFrame("CheckButton", nil, parent, "UICheckButtonTemplate")
-    cb:SetPoint("TOPLEFT", x or 14, y)
-    cb:SetSize(24, 24)
-    local fs = cb:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    fs:SetPoint("LEFT", cb, "RIGHT", 4, 0)
-    Size(fs, TEXT)
-    fs:SetText(text)
-    if tip then
-        Tip(cb, text, tip)
-        -- the words count as part of the box, for hovering and clicking
-        local wide = fs.GetStringWidth and fs:GetStringWidth()
-        if cb.SetHitRectInsets then cb:SetHitRectInsets(0, -((wide or 200) + 6), 0, 0) end
-    end
-    cb:SetScript("OnClick", function(self)
+    local cb = sheet:Switch(col, text, nil, function(self)
         where()[key] = self:GetChecked() and true or false
         if after then after() end
         Changed()
     end)
+    if tip then Tip(cb, text, tip) end
     cb.Refresh = function() cb:SetChecked(where()[key] == true) end
     return cb
 end
 
-local function Stepper(parent, text, key, low, high, step, y, tip)
-    local fs = parent:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    fs:SetPoint("TOPLEFT", 20, y - 5)
-    Size(fs, TEXT)
-    local over = CreateFrame("Frame", nil, parent)         -- the words alone take no mouse: a frame over them does
-    over:SetPoint("TOPLEFT", 20, y)
-    over:SetSize(146, 22)
-    over:EnableMouse(true)
-    Tip(over, text, tip)
+local function Stepper(sheet, col, text, key, low, high, step, tip)
     local function move(by)
         local db = Profile()
         db[key] = math.max(low, math.min(high, db[key] + by))
         Changed()
     end
-    local less = Button(parent, "-", 26, function() move(-step) end)
-    less:SetPoint("TOPLEFT", 170, y)
-    local more = Button(parent, "+", 26, function() move(step) end)
-    more:SetPoint("LEFT", less, "RIGHT", 4, 0)
-    Tip(less, text, tip)
-    Tip(more, text, tip)
+    local fs = sheet:Line(col, text, { { "-", 30, function() move(-step) end }, { "+", 30, function() move(step) end } })
     return { Refresh = function() fs:SetText(text .. ": " .. Profile()[key]) end }
 end
 
@@ -227,116 +200,157 @@ end
 
 -- where each spot's button sits around the big sample (from the page's top middle)
 local AT = {
-    topleft = { -140, -62 }, topright = { 140, -62 }, center = { -140, -102 }, border = { 140, -102 },
-    bottomleft = { -140, -142 }, bottomright = { 140, -142 },
+    topleft = { -200, -52 }, topright = { 200, -52 }, center = { -200, -100 }, border = { 200, -100 },
+    bottomleft = { -200, -148 }, bottomright = { 200, -148 },
 }
 
 local PAGES = { "Party and raid", "Unit frames", "Extras" }
+local MID = WIDTH / 2
+local TOP = -124        -- where the pages start, under the tabs and the preview buttons
 
 local function Build()
     local w = CreateFrame("Frame", "PillboxUFOptions", UIParent, "BackdropTemplate")
-    w:SetSize(WIDTH, HEIGHT)
-    w:SetPoint("CENTER", 0, 60)
+    w:SetSize(WIDTH + 36, HEIGHT)
+    w:SetPoint("CENTER", 0, 40)
     w:SetFrameStrata("DIALOG")
     w:SetClampedToScreen(true)
     w:SetMovable(true); w:EnableMouse(true); w:RegisterForDrag("LeftButton")
     w:SetScript("OnDragStart", function(self) self:StartMoving() end)
     w:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() end)
-    w:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 14,
+    w:SetBackdrop({ bgFile = WHITE, edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 14,
                     insets = { left = 3, right = 3, top = 3, bottom = 3 } })
-    w:SetBackdropColor(0.04, 0.04, 0.06, 0.96)
-    w:SetBackdropBorderColor(0.6, 0.6, 0.7, 1)
+    w:SetBackdropColor(0.04, 0.045, 0.065, 0.97)
+    w:SetBackdropBorderColor(0.31, 0.82, 0.77, 1)
     if UISpecialFrames then do local n = "PillboxUFOptions"; local sc = securecallfunction or function(fn, ...) return fn(...) end; if _G[n] then sc(rawset, _G, n, _G[n]) end; sc(table.insert, UISpecialFrames, n) end end
-
     local close = CreateFrame("Button", nil, w, "UIPanelCloseButton")
     close:SetPoint("TOPRIGHT", 2, 2)
-    -- the controls sit on their own frame, so the same ones can show in the game's AddOns options
-    body = CreateFrame("Frame", nil, w)
-    local title = body:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-    title:SetPoint("TOP", 0, -12)
-    title:SetText("Pillbox UF")
-    Size(title, 20)
+    local scroll = CreateFrame("ScrollFrame", "PillboxUFOptionsScroll", w, "UIPanelScrollFrameTemplate")
+    scroll:SetPoint("TOPLEFT", 6, -30); scroll:SetPoint("BOTTOMRIGHT", -30, 10)
+    w.scroll = scroll
 
-    -- three pages, one showing at a time; what is on each keeps the same coordinates, measured from the page's top left
-    local PAGE_TOP = -30
-    local pages = {}
+    -- the controls sit on their own frame, so the same ones can show in the game's AddOns options and in BoxerUI
+    body = CreateFrame("Frame", nil, scroll)
+    body:SetSize(WIDTH, HEIGHT)
+    body.title = CreateFrame("Frame", nil, body)        -- BoxerUI shows its own title over the page: this one hides there
+    body.title:SetPoint("TOPLEFT"); body.title:SetSize(WIDTH, 60)
+    EverydayKit.TitleBar(body.title, "Pillbox UF", 10, -4, 636):SetText("Your unit frames, party and raid squares, and the helpers that go with them.")
+    body.inner = CreateFrame("Frame", nil, body)
+    body.inner:SetPoint("TOPLEFT", 0, -66); body.inner:SetSize(WIDTH, HEIGHT)
+    local inner = body.inner
+
+    local pages, sheets, tabButtons = {}, {}, {}
     for i = 1, #PAGES do
-        local p = CreateFrame("Frame", nil, body)
-        p:SetPoint("TOPLEFT", 0, PAGE_TOP)
-        p:SetSize(WIDTH, HEIGHT + PAGE_TOP)
+        local p = CreateFrame("Frame", nil, inner)
+        p:SetPoint("TOPLEFT", 0, TOP)
+        p:SetSize(WIDTH, 100)
         pages[i] = p
     end
     local raid, units, extra = pages[1], pages[2], pages[3]
-    local tabButtons = {}
+    local function Tall(i)
+        local s = sheets[i]
+        return s and (-math.min(s.y[1], s.y[2]) + 20) or HEIGHT
+    end
     local function ShowPage(i)
         F.optionsPage = i
         for n, p in ipairs(pages) do p:SetShown(n == i) end
-        for n, b in ipairs(tabButtons) do b:SetEnabled(n ~= i) end
+        for n, b in ipairs(tabButtons) do b:SetEnabled(n ~= i); b:SetAlpha(n == i and 1 or 0.55) end
+        local h = -TOP + Tall(i)
+        inner:SetHeight(h); body:SetHeight(h + 66)
+        if scroll.SetVerticalScroll then scroll:SetVerticalScroll(0) end
     end
     for i, name in ipairs(PAGES) do
-        local b = Button(body, name, 170, function() ShowPage(i) end)
-        b:SetPoint("TOPLEFT", 16 + (i - 1) * 174, -40)
+        local b = Button(inner, name, 208, function() ShowPage(i) end)
+        b:SetPoint("TOPLEFT", 10 + (i - 1) * 214, -2)
         tabButtons[i] = b
     end
 
-    local hint = raid:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-    hint:SetPoint("TOP", raid, "TOPLEFT", 220, -34)
-    Size(hint, SMALL)
-    hint:SetText("Click a spot to change what it shows (right-click goes back).")
-
-    local big = CreateFrame("Frame", nil, raid)
-    big:SetSize(144, 84)
-    big:SetPoint("TOP", raid, "TOPLEFT", 220, -76)
-    big.face = F.MakeFace(big)
+    -- the sample players and the lock, on every page
+    local x = 10
+    for _, n in ipairs({ 0, 5, 10, 25, 40 }) do
+        local b = Button(inner, n == 0 and "Preview off" or ("Preview " .. n), n == 0 and 100 or 84, function() F.SetTest(n); Changed() end)
+        b:SetPoint("TOPLEFT", x, -38)
+        Tip(b, n == 0 and "Preview off" or ("Preview " .. n),
+            n == 0 and "Put the sample players away." or ("Fill the grid with " .. n .. " sample players, to set it up without a group."))
+        x = x + (n == 0 and 106 or 90)
+    end
+    local lock = Button(inner, "", 160, function()
+        local db = F.DB()
+        db.locked = not db.locked
+        Changed()
+    end)
+    lock:SetPoint("TOPRIGHT", inner, "TOPLEFT", 646, -38)
+    Tip(lock, "Lock or unlock", "Unlocked, drag any frame to where you want it. Locked, nothing can be dragged by accident.")
+    local how = inner:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    how:SetPoint("TOPLEFT", 10, -72)
+    Size(how, SMALL)
+    how:SetText("Unlocked, drag any frame. The gray box and target frames show while this is open.")
+    -- which version is running, and whether a newer one has been seen (standalone only: Forever Lazy has its own line)
+    if ns.UpdateShort then
+        local version = inner:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+        version:SetPoint("TOPLEFT", 10, -92)
+        Size(version, SMALL)
+        version:SetText(ns.UpdateShort())
+        body:HookScript("OnShow", function() version:SetText(ns.UpdateShort()) end)
+        ns.UpdateOnChange = function() version:SetText(ns.UpdateShort()) end
+    end
 
     local widgets, spots = {}, {}
+    local function Keep(widget) widgets[#widgets + 1] = widget end
+
+    -- page 1: the big sample with what each spot shows, then size and switches in two columns
+    local hint = raid:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    hint:SetPoint("TOP", raid, "TOPLEFT", MID, -4)
+    Size(hint, SMALL)
+    hint:SetText("Click a spot to change what it shows (right-click goes back).")
+    local big = CreateFrame("Frame", nil, raid)
+    big:SetSize(144, 84)
+    big:SetPoint("TOP", raid, "TOPLEFT", MID, -76)
+    big.face = F.MakeFace(big)
     for spot, at in pairs(AT) do
-        local b = Button(raid, "", 130, function(_, which)
+        local b = Button(raid, "", 180, function(_, which)
             local db = F.DB()
             db.spots[spot] = F.NextStatus(db.spots[spot], which == "RightButton")
             Changed()
         end)
-        b:SetPoint("TOP", raid, "TOPLEFT", 220 + at[1], at[2])
+        b:SetPoint("TOP", raid, "TOPLEFT", MID + at[1], at[2])
         local label = b:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-        label:SetPoint("BOTTOM", b, "TOP", 0, 0)
+        label:SetPoint("BOTTOM", b, "TOP", 0, 2)
         Size(label, SMALL)
         label:SetText(F.SPOT_NAMES[spot])
         Tip(b, F.SPOT_NAMES[spot], "What shows at this spot on every party and raid square. Click for the next choice, right-click to go back.")
         spots[spot] = b
     end
 
-    -- page 1: party and raid
-    local y = -180
-    local sizeLabel = raid:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    sizeLabel:SetPoint("TOPLEFT", 20, y - 5)
-    Size(sizeLabel, TEXT)
-    sizeLabel:SetText("Set up for:")
+    local one = EverydayKit.Sheet(raid, -192)
+    sheets[1] = one
+    one:Heading(1, "Size")
     local sizeButtons = {}
-    for i, size in ipairs(F.SIZES) do
-        local b = Button(raid, size .. "-man", 70, function() F.EditSize(size); Changed() end)
-        b:SetPoint("TOPLEFT", 110 + (i - 1) * 74, y)
+    for _, size in ipairs(F.SIZES) do
+        local b = one:Button(1, size .. "-man", 98, function() F.EditSize(size); Changed() end)
         Tip(b, size .. "-man layout", "Set up the squares and their place for " .. size .. "-man raids. The width, height, space and direction below belong to this size.")
         sizeButtons[size] = b
     end
-    local sizeNote = raid:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-    sizeNote:SetPoint("TOPLEFT", 20, y - 27)
-    Size(sizeNote, SMALL)
-    sizeNote:SetText("Each size keeps its own squares and place. A party uses 10-man.")
-    y = y - 44
-    widgets[#widgets + 1] = Stepper(raid, "Width", "width", 40, 160, 4, y, "How wide each party and raid square is.")
-    widgets[#widgets + 1] = Stepper(raid, "Height", "height", 24, 90, 2, y - 26, "How tall each party and raid square is.")
-    widgets[#widgets + 1] = Stepper(raid, "Space between", "spacing", 0, 12, 1, y - 52, "The gap between one square and the next.")
-    widgets[#widgets + 1] = Check(raid, "Groups run across instead of down", "horizontal", y - 80, nil, nil, Profile,
-        "Ticked, each group of five is a row. Unticked, each group is a column.")
-    y = y - 114     -- the rest is the same for every size
+    one:Text(1, "Each size keeps its own squares and place. A party uses 10-man.")
+    Keep(Stepper(one, 1, "Width", "width", 40, 160, 4, "How wide each party and raid square is."))
+    Keep(Stepper(one, 1, "Height", "height", 24, 90, 2, "How tall each party and raid square is."))
+    Keep(Stepper(one, 1, "Space between", "spacing", 0, 12, 1, "The gap between one square and the next."))
+    Keep(Check(one, 1, "Groups run across instead of down", "horizontal", nil, Profile,
+        "On, each group of five is a row. Off, each group is a column."))
+    one:Heading(1, "On the squares")
+    Keep(Check(one, 1, "Missing class buffs on the squares", "missingBuffs", nil, nil,
+        "A small icon along the bottom of a square for each long buff (Fortitude, Intellect, Mark of the Wild, a blessing) that player lacks and someone in your group can cast. Hidden while the game keeps buff names from addons."))
+    Keep(Check(one, 1, "Res on the way (all frames)", "resComing", nil, nil,
+        "A dead player someone is already raising says 'res coming', with an icon on party and raid squares, so two of you do not cast one."))
+
+    one:Heading(2, "Party and raid frames")
     for _, row in ipairs({
-        { "Use Pillbox's party and raid frames", "group", "Unticked, you keep the game's own party and raid frames and Pillbox's are put away. The unit frames are not touched. /reload after changing it." },
+        { "Use Pillbox's party and raid frames", "group", "Off, you keep the game's own party and raid frames and Pillbox's are put away. The unit frames are not touched. /reload after changing it." },
         { "Show heals on the way (all frames)", "heals", "A pale green stretch past the end of a health bar: the heals being cast on that unit, yours and everyone else's." },
         { "Mana bar", "mana", "A thin mana bar along the bottom of each party and raid square." },
         { "Light red outline on anyone with aggro", "aggroTint", "Outlines a square in light red while something is attacking that player. The square itself is left alone." },
         { "Fade players out of range", "rangeFade", "Players too far away to reach are drawn faded." },
         { "Show when I am alone", "solo", "Keep your own square up when you are not in a group." },
-        { "Hide the game's party and raid frames", "hideGame", "Puts the game's own party and raid frames away. After unticking, /reload to get them back." },
+        { "Hide the game's party and raid frames", "hideGame", "Puts the game's own party and raid frames away. After turning it off, /reload to get them back." },
     }) do
         local after
         if row[2] == "hideGame" then
@@ -344,38 +358,20 @@ local function Build()
         elseif row[2] == "group" then
             after = function() F.Print(F.DB().group and "Pillbox's party and raid frames are on: type /reload" or "type /reload to get the game's party and raid frames back") end
         end
-        widgets[#widgets + 1] = Check(raid, row[1], row[2], y, after, nil, nil, row[3])
-        y = y - 24
+        Keep(Check(one, 2, row[1], row[2], after, nil, row[3]))
     end
-    -- the squares' own extras sit on the right of this page
-    local rx = 470
-    local rhead = raid:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    rhead:SetPoint("TOPLEFT", rx + 4, -46)
-    Size(rhead, HEAD); rhead:SetTextColor(1, 0.82, 0); rhead:SetText("On the squares")
-    widgets[#widgets + 1] = Check(raid, "Missing class buffs on the squares", "missingBuffs", -72, nil, rx, nil,
-        "A small icon along the bottom of a square for each long buff (Fortitude, Intellect, Mark of the Wild, a blessing) that player lacks and someone in your group can cast. Hidden while the game keeps buff names from addons.")
-    widgets[#widgets + 1] = Check(raid, "Res on the way (all frames)", "resComing", -96, nil, rx, nil,
-        "A dead player someone is already raising says 'res coming', with an icon on party and raid squares, so two of you do not cast one.")
 
-    -- page 2: unit frames, two columns
-    local colX, ry = 16, -40
-    local function Head(text)
-        local head = units:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-        head:SetPoint("TOPLEFT", colX + 4, ry - 6)
-        Size(head, HEAD)
-        head:SetTextColor(1, 0.82, 0)
-        head:SetText(text)
-        ry = ry - 24
-    end
-    local function Row(text, key, tip, after)
-        widgets[#widgets + 1] = Check(units, text, key, ry, after, colX, nil, tip)
-        ry = ry - 24
-    end
+    -- page 2: unit frames
+    local two = EverydayKit.Sheet(units, -4)
+    sheets[2] = two
+    local col = 1
+    local function Head(text) two:Heading(col, text) end
+    local function Row(text, key, tip, after) Keep(Check(two, col, text, key, after, nil, tip)) end
     local function Back(key, what)
         return function() if not F.DB()[key] then F.Print("type /reload to get the game's " .. what .. " back") end end
     end
     Head("All unit frames")
-    Row("3D portraits", "player3d", "Moving 3D faces on the player, target and target of target. Unticked, flat round pictures.")
+    Row("3D portraits", "player3d", "Moving 3D faces on the player, target and target of target. Off, flat round pictures.")
     Row("Lively 3D portraits", "playerLively", "The 3D faces talk, laugh and nod now and then, roar as a fight starts, cheer when you level and lie down when dead.")
     Row("Class coloured health bars", "classColor", "Health bars take the class colour, on the unit frames and the raid squares.")
     Head("Player frame")
@@ -383,7 +379,7 @@ local function Build()
     Row("Experience and rested strip", "playerXP", "A thin strip under the bars: experience, with rested experience behind it.")
     Row("Experience as a ring round the portrait", "playerXPRing", "Shows the experience (purple) and the rested part (blue) as a ring round your portrait instead of the strip, so the bars have the room.")
     if _G.BoxerUIOwns then
-        Row("Keep BoxerUI's bottom experience bar as well", "keepXPBar", "With the ring on, BoxerUI puts away its experience bar along the bottom. Tick this to have both.")
+        Row("Keep BoxerUI's bottom experience bar as well", "keepXPBar", "With the ring on, BoxerUI puts away its experience bar along the bottom. Turn this on to have both.")
     end
     Row("Mana tick spark (MP5)", "playerTick", "For mana users: a spark on the mana bar that times your mana ticks, and the pause after casting.")
     Row("Energy tick spark", "energyTick", "For rogues, and druids in cat form: a spark on the energy bar that times your energy ticks.")
@@ -391,85 +387,62 @@ local function Build()
     Row("Zzz while gaining rested", "playerResting", "Shows Zzz on your portrait while rested experience is building up.")
     Row("Cast bar in the mana bar", "playerCast", "Your casts and channels fill the mana bar, with the spell's name and time.")
     Row("Flight in the mana bar", "playerFlight", "On a flight path the mana bar fills as the ride goes and shows the time left. Point at it for the details. The first time you fly a route it is timed, so the bar can fill from then on. Forever Lazy's flight timer is used when you have it.")
-    Row("Hide the game's cast bar", "hideGameCast", "Puts the game's own cast bar away. After unticking, /reload to get it back.", Back("hideGameCast", "cast bar"))
+    Row("Hide the game's cast bar", "hideGameCast", "Puts the game's own cast bar away. After turning it off, /reload to get it back.", Back("hideGameCast", "cast bar"))
     Row("My buffs", "playerBuffs", "Your buffs, with a clock sweep for time left. Right-click one to drop it.")
     Row("My debuffs", "playerDebuffs", "The harmful effects on you.")
     Row("Reverse: debuffs above", "playerFlip", "Swaps the two rows: debuffs above the frame and buffs under it.")
-    Row("Hide the game's player frame", "hideGamePlayer", "Puts the game's own player frame away. After unticking, /reload to get it back.", Back("hideGamePlayer", "player frame"))
-    colX, ry = 420, -40
+    Row("Hide the game's player frame", "hideGamePlayer", "Puts the game's own player frame away. After turning it off, /reload to get it back.", Back("hideGamePlayer", "player frame"))
+    col = 2
     Head("Target")
     Row("Show it", "target", "Pillbox's own frame for your target.")
     Row("Debuffs", "targetDebuffs", "The harmful effects on your target.")
     Row("Buffs", "targetBuffs", "The helpful effects on your target.")
     Row("Reverse: debuffs above", "targetFlip", "Swaps the two rows: debuffs above the frame and buffs under it.")
     Row("Big buffs I can dispel", "targetDispel", "Buffs you can strip off an enemy show large with a gold ring. Click one to cast your dispel.")
-    Row("Hide the game's target frame", "hideGameTarget", "Puts the game's own target frame away. After unticking, /reload to get it back.", Back("hideGameTarget", "target frame"))
+    Row("Hide the game's target frame", "hideGameTarget", "Puts the game's own target frame away. After turning it off, /reload to get it back.", Back("hideGameTarget", "target frame"))
     Head("Target of target")
     Row("Show it", "targettarget", "A small frame for whoever your target is targeting.")
     Row("Debuffs", "totDebuffs", "The harmful effects on them.")
     Row("Buffs", "totBuffs", "The helpful effects on them.")
     Row("Reverse: debuffs above", "totFlip", "Swaps the two rows: debuffs above the frame and buffs under it.")
     Head("Skin")
-    local skinMenu = SkinPicker(units, colX + 4, ry - 6, widgets)
+    local sx, sy = two:Take(2, 116 + 30)
+    local skinMenu = SkinPicker(units, sx + 10, sy - 2, widgets)
 
     -- page 3: extras
-    local ey = -44
-    local extras = extra:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    extras:SetPoint("TOPLEFT", 20, ey)
-    Size(extras, HEAD)
-    extras:SetTextColor(1, 0.82, 0)
-    extras:SetText("Extras")
-    ey = ey - 28
+    local three = EverydayKit.Sheet(extra, -4)
+    sheets[3] = three
+    three:Heading(1, "Extras")
     for _, row in ipairs({
         { "Swing timer (melee)", "swing", "A bar that fills between your auto attacks, with a second one for an off hand. It shows while you are swinging; drag it where you like. The game has a swing timer of its own: switch that off if you see two." },
         { "Target's cast bar", "targetCast", "What your target is casting or channelling fills their mana bar, with the spell's name." },
-        { "My interrupt on that cast bar", "interrupt", "Tick the target's cast bar too. Your class's interrupt shows beside the bar when the cast can be stopped, with its cooldown on it. For a paladin that is Hammer of Justice, left out on raid bosses." },
-        { "Combo points on the target", "combo", "Five pips on the target frame for rogues, and druids in cat form. It also puts the game's own away; after unticking, /reload to get those back." },
-        { "Focus frame", "focus", "A small frame for your focus. Click it to target them. After unticking, /reload to get the game's focus frame back." },
-        { "Pet frame, with a hunter pet's mood", "pet", "A small frame for your pet, with a face showing how happy a hunter pet is. After unticking, /reload to get the game's pet frame back." },
+        { "My interrupt on that cast bar", "interrupt", "Turn the target's cast bar on too. Your class's interrupt shows beside the bar when the cast can be stopped, with its cooldown on it. For a paladin that is Hammer of Justice, left out on raid bosses." },
+        { "Combo points on the target", "combo", "Five pips on the target frame for rogues, and druids in cat form. It also puts the game's own away; after turning it off, /reload to get those back." },
+        { "Focus frame", "focus", "A small frame for your focus. Click it to target them. After turning it off, /reload to get the game's focus frame back." },
+        { "Pet frame, with a hunter pet's mood", "pet", "A small frame for your pet, with a face showing how happy a hunter pet is. After turning it off, /reload to get the game's pet frame back." },
     }) do
         local after = row[2] == "swing" and function() if F.Swing then F.Swing.Preview() end end or nil
-        widgets[#widgets + 1] = Check(extra, row[1], row[2], ey, after, nil, nil, row[3])
-        ey = ey - 24
+        Keep(Check(three, 1, row[1], row[2], after, nil, row[3]))
     end
-
-    -- the mana call-out
-    widgets[#widgets + 1] = Check(extra, "Tell my party when I'm low on mana", "manaCall", ey, nil, nil, nil,
-        "In a five man party, out of combat: says so when you sit to drink, or when a fight leaves you short of mana for the spell picked below, and says go when you stop drinking.")
-    ey = ey - 24
-    local spell = Button(extra, "", 260, function(_, which)
+    three:Heading(2, "Mana call-out")
+    Keep(Check(three, 2, "Tell my party when I'm low on mana", "manaCall", nil, nil,
+        "In a five man party, out of combat: says so when you sit to drink, or when a fight leaves you short of mana for the spell picked below, and says go when you stop drinking."))
+    local spell = three:Button(2, "", 310, function(_, which)
         F.Mana.NextSpell(which == "RightButton")
         Changed()
     end)
-    spell:SetPoint("TOPLEFT", 40, ey - 1)
+    spell:RegisterForClicks("AnyUp")
     Tip(spell, "Low means short of mana for this", "Click for your next spell, right-click to go back. A dearer spell warns you sooner. Kept for each class.")
-    widgets[#widgets + 1] = { Refresh = function()
+    Keep({ Refresh = function()
         local yard = F.Mana.Yardstick()
         spell:SetText(yard and ("Low: " .. yard.name .. " (" .. yard.percent .. "%)") or "Low: pick a spell")
-    end }
-
-    -- the sample squares and the lock, on every page
-    local x = 16
-    for _, n in ipairs({ 0, 5, 10, 25, 40 }) do
-        local b = Button(body, n == 0 and "Preview off" or ("Preview " .. n), n == 0 and 96 or 76, function() F.SetTest(n); Changed() end)
-        b:SetPoint("BOTTOMLEFT", x, 40)
-        Tip(b, n == 0 and "Preview off" or ("Preview " .. n),
-            n == 0 and "Put the sample players away." or ("Fill the grid with " .. n .. " sample players, to set it up without a group."))
-        x = x + (n == 0 and 100 or 80)
-    end
-    local lock = Button(body, "", 160, function()
-        local db = F.DB()
-        db.locked = not db.locked
-        Changed()
-    end)
-    lock:SetPoint("BOTTOMLEFT", 16, 12)
-    Tip(lock, "Lock or unlock", "Unlocked, drag any frame to where you want it. Locked, nothing can be dragged by accident.")
+    end })
 
     w.Refresh = function()
         local db = F.DB()
         for spot, b in pairs(spots) do b:SetText(F.StatusName(db.spots[spot])) end
         for _, widget in ipairs(widgets) do widget.Refresh() end
-        for size, b in pairs(sizeButtons) do b:SetEnabled(size ~= F.editing) end
+        for size, b in pairs(sizeButtons) do b:SetEnabled(size ~= F.editing); b:SetAlpha(size == F.editing and 1 or 0.55) end
         lock:SetText(db.locked and "Unlock the frames" or "Lock the frames")
         -- the big sample is a double-size square with everything on it at once
         local sample = { noCover = true, width = 144, height = 84, mana = db.mana, aggroTint = db.aggroTint, classColor = db.classColor, spots = db.spots, heals = db.heals }
@@ -478,19 +451,8 @@ local function Build()
             leader = true, mark = 8, ready = "ready", role = "TANK",
             dispel = { icon = "Interface\\Icons\\Spell_Shadow_CurseOfTounges", kind = "Magic" } }, sample)
     end
-    local how = body:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-    how:SetPoint("LEFT", lock, "RIGHT", 10, 0)
-    Size(how, SMALL)
-    how:SetText("Unlocked, drag any frame. The gray box and target frames show while this is open.")
-    -- which version is running, and whether a newer one has been seen (standalone only: Forever Lazy has its own line)
-    if ns.UpdateShort then
-        local version = body:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-        version:SetPoint("BOTTOMLEFT", 16, 68)
-        Size(version, SMALL)
-        version:SetText(ns.UpdateShort())
-        body:HookScript("OnShow", function() version:SetText(ns.UpdateShort()) end)
-        ns.UpdateOnChange = function() version:SetText(ns.UpdateShort()) end
-    end
+    body.ShowPage = function() ShowPage(F.optionsPage or 1) end
+    body.tallest = -TOP + math.max(Tall(1), Tall(2), Tall(3))
     ShowPage(F.optionsPage or 1)
     w:Hide()
     -- the target frames come up for arranging, and go again, with this window
@@ -502,13 +464,21 @@ local function Build()
     return w
 end
 
--- move the controls onto whichever of the two is showing
-local function AttachTo(parent, scale)
-    body:SetParent(parent)
-    body:SetScale(scale)
+-- move the controls onto whichever host is showing: our window, the game's options page, or BoxerUI's pane
+local function AttachTo(host, scroller)
+    local parent = host and host.GetParent and host:GetParent()
+    local inside = type(parent) == "table" and rawget(parent, "boxerHost") and true or false
+    local holder = (inside or not scroller) and host or scroller
+    body:SetParent(holder)
     body:ClearAllPoints()
-    body:SetPoint("TOPLEFT", parent, "TOPLEFT")
-    body:SetSize(WIDTH, HEIGHT)
+    body:SetPoint("TOPLEFT", holder, "TOPLEFT")
+    if scroller and not inside then scroller:SetScrollChild(body); scroller:Show() elseif scroller then scroller:Hide() end
+    body.title:SetShown(not inside)
+    body.inner:ClearAllPoints()
+    body.inner:SetPoint("TOPLEFT", 0, inside and -2 or -66)
+    body.ShowPage()
+    -- BoxerUI does the scrolling there, so give it the tallest page's height
+    if inside then body:SetHeight(body.tallest) end
     body:Show()
 end
 
@@ -526,12 +496,12 @@ end
 function F.ToggleOptions()
     if win and win:IsShown() then win:Hide(); return end
     Opening()
-    AttachTo(win, 1)
+    AttachTo(win, win.scroll)
     win:Show()
     win.Refresh()
 end
 
--- the page under Options > AddOns, shrunk to fit it
+-- the page under Options > AddOns
 local function AddPage()
     panel = CreateFrame("Frame", "PillboxUF_OptionsPanel")
     panel:Hide()
@@ -539,9 +509,12 @@ local function AddPage()
     panel:SetScript("OnShow", function()
         Opening()
         if win:IsShown() then win:Hide() end
-        local w, h = panel:GetWidth() or 0, panel:GetHeight() or 0
-        local scale = (w > 0 and h > 0) and math.min(1, w / WIDTH, h / HEIGHT) or 0.8
-        AttachTo(panel, scale)
+        if not panel.scroll then
+            panel.scroll = CreateFrame("ScrollFrame", "PillboxUF_OptionsPanelScroll", panel, "UIPanelScrollFrameTemplate")
+            panel.scroll:SetPoint("TOPLEFT", 0, 0); panel.scroll:SetPoint("BOTTOMRIGHT", -26, 0)
+            panel.scroll.boxerClip = true
+        end
+        AttachTo(panel, panel.scroll)
         if F.Apply then F.Apply() end
         win.Refresh()
     end)
@@ -554,4 +527,3 @@ local function AddPage()
 end
 -- inside Forever Lazy the page appears only when the frames are switched on
 if F.embedded then F.On("PLAYER_LOGIN", AddPage) else AddPage() end
-do local h = select(2, ...); if h and h.addon then h.addon.loaded = h.addon.loaded or {}; h.addon.loaded["Pillbox\\Options.lua"] = true end end

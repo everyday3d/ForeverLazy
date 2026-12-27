@@ -5,7 +5,7 @@
 <p align="center">
   <img alt="Game" src="https://img.shields.io/badge/WoW-Forever-4db8ff?style=for-the-badge">
   <img alt="Interface" src="https://img.shields.io/badge/interface-16001-ffd94d?style=for-the-badge">
-  <img alt="Version" src="https://img.shields.io/badge/version-0.71.5-6bd16b?style=for-the-badge">
+  <img alt="Version" src="https://img.shields.io/badge/version-0.72.0-6bd16b?style=for-the-badge">
   <img alt="License" src="https://img.shields.io/badge/license-GPL--3.0-ff9ad5?style=for-the-badge">
 </p>
 
@@ -34,9 +34,9 @@ Type `/lazy debug` in chat. It prints your version and any errors from this addo
 
 ---
 
-## What's new in 0.71.5
+## What's new in 0.72.0
 
-- Quest data rebuilt from QuestieDB 1.1.17.
+- The options have a new look, with a switch for each setting.
 
 ## What's new in 0.71.4
 
