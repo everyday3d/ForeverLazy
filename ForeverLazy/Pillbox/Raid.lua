@@ -100,8 +100,8 @@ local function SavePlace(x, y)
 end
 
 --------------------------------------------------------------------------------
--- Dispels. Right-click a square (or my own frame) to take a debuff off: Shift + right-click for the second removal, Ctrl +
--- right-click for the menu. In a party, and by my frame, there is a button too: a faint slot until that player has
+-- Dispels. Ctrl + right-click a square (or my own frame) to take a debuff off: Shift + right-click for the second removal,
+-- plain right-click for the menu. In a party, and by my frame, there is a button too: a faint slot until that player has
 -- something my spells remove, then it lights up with the debuff ("Shift" on it: that one needs the second removal). A
 -- raid has no room for buttons. A key can be set as well. All of it is set up out of combat: in a fight only looks change.
 --------------------------------------------------------------------------------
@@ -312,11 +312,13 @@ function F.ArmCure(c, on)
     return true
 end
 
--- a square, or my own frame: right-click casts. Ctrl + right-click stays the menu (the "*type2" every one has)
+-- a square, or my own frame: Ctrl + right-click casts. Plain right-click stays the menu (the "*type2" every one has): the game
+-- only opens a unit menu for an unmodified click, so the menu cannot sit on Ctrl.
 function F.ArmSquare(f, on)
     f:SetAttribute("useOnKeyDown", false)      -- cast when the button is let go, the clicks these frames hear
     local one, two = F.cures and F.cures[1], F.cures and F.cures[2]
-    Cast(f, "%s2", on and one and one.name or nil)
+    Cast(f, "%s2", nil)
+    Cast(f, "ctrl-%s2", on and one and one.name or nil)
     Cast(f, "shift-%s2", on and two and two.name or nil)
 end
 

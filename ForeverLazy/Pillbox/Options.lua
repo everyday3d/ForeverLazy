@@ -346,7 +346,7 @@ local function Build()
     for _, row in ipairs({
         { "Use Pillbox's party and raid frames", "group", "Off, you keep the game's own party and raid frames and Pillbox's are put away. The unit frames are not touched. /reload after changing it." },
         { "Show heals on the way (all frames)", "heals", "A pale green stretch past the end of a health bar: the heals being cast on that unit, yours and everyone else's." },
-        { "Dispel buttons", "cureButtons", "For classes that can remove a curse, poison, disease or magic. Right-click a square or your own frame to take it off, Shift + right-click for your second removal (Ctrl + right-click for the menu). In a party, and by your own frame, a button also lights up when that player has one. A raid has no buttons, to save room." },
+        { "Dispel buttons", "cureButtons", "For classes that can remove a curse, poison, disease or magic. Ctrl + right-click a square or your own frame to take it off, Shift + right-click for your second removal. Plain right-click opens the menu. In a party, and by your own frame, a button also lights up when that player has one. A raid has no buttons, to save room." },
         { "Dispel key: mouse over only", "cureMouseOnly", "On, the dispel key below only casts on whoever your mouse is over. Off, with nobody under the mouse it goes to your friendly target, then to you." },
         { "Mana bar", "mana", "A thin mana bar along the bottom of each party and raid square." },
         { "Light red outline on anyone with aggro", "aggroTint", "Outlines a square in light red while something is attacking that player. The square itself is left alone." },

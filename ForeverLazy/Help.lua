@@ -280,6 +280,10 @@ end
 -- What is new
 --------------------------------------------------------------------------------
 local NEW = {
+    { "0.74.0", {
+        "I TOOK YOUR MENU!!! AAAHHH!!! I GAVE IT BACK!",
+        "RIGHT-CLICK: the MENU! CTRL + RIGHT-CLICK: the curse is GONE! OHHH OHHHH!",
+    } },
     { "0.73.0", {
         "YOUR FRIEND IS CURSED AND YOU ARE JUST STANDING THERE!!! AAAHHH!",
         "DISPEL BUTTONS! Right next to them! RIGHT-CLICK! It's GONE! Even in a FIGHT! OHHH OHHHH!",

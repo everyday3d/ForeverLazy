@@ -932,7 +932,8 @@ test("dispel buttons: my removals, what they take off, and the room a party need
     assert(F.CureRoom({ cureButtons = true }) == 30 and F.CureRoom({ cureButtons = false }) == 0)
     local set = {}
     F.ArmSquare({ SetAttribute = function(_, k, v) set[k] = v end }, true)
-    assert(set.type2 == "spell" and set.spell2 == "spell2782" and set["shift-spell2"] == "spell2893", "right-click casts")
+    assert(set["ctrl-type2"] == "spell" and set["ctrl-spell2"] == "spell2782" and set["shift-spell2"] == "spell2893", "Ctrl + right-click casts")
+    assert(set.type2 == nil and set.spell2 == nil, "plain right-click is left to the menu")
     -- in a fight the game draws the debuff: each removal gets a slot filtered to what it takes off
     local made, slots, hadFrame = nil, {}, CreateFrame
     CreateFrame = function()

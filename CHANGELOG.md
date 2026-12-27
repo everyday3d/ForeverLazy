@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.74.0
+
+### Changed
+- On your frame and the party and raid frames, Ctrl + right-click dispels. Shift + right-click is still your second removal.
+
+### Fixed
+- Right-click opens the unit menu again on frames where it had been dispelling instead.
+
 ## 0.73.0
 
 ### New
