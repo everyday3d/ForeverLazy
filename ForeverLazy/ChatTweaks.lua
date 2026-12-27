@@ -172,7 +172,7 @@ local function Transform(text)
             return open .. shown .. close
         end)
     end
-    if On("chatTime") then
+    if On("chatTime") and not (addon.ChatRunning and addon.ChatRunning()) then
         local ts = GetCVar and GetCVar("showTimestamps")
         if not ts or ts == "none" then
             local fmt = TIME_FORMATS[tonumber(DB().chatTimeFormat) or 1] or TIME_FORMATS[1]
@@ -190,17 +190,20 @@ local function Skip(frame)
     return name == "Combat Log" or name == "Meter"
 end
 
-local function Wrap(frame)
-    if not frame or wrapped[frame] or type(frame.AddMessage) ~= "function" then return end
-    wrapped[frame] = true
-    local original = frame.AddMessage
-    frame.AddMessage = function(self, text, ...)
-        if type(text) == "string" and not Secret(text) and not Skip(self) then
-            local ok, new = pcall(Transform, text)
-            if ok and type(new) == "string" then text = new end
-        end
-        return original(self, text, ...)
+-- The game's chat frames are never touched (no replaced AddMessage): that taints the game's own chat handler, and inside dungeons,
+-- where chat text is "secret", it then errors on every line. Our tweaks are applied to the lines Gabby's own window takes in.
+addon.secretSafe = false
+local function Wrap() end
+local function Unwrap() end
+function addon.ChatTransform(text)
+    if type(text) ~= "string" or Secret(text) then return text end
+    if addon.ChatLineTweaks then
+        local fine, line = pcall(addon.ChatLineTweaks, text)
+        if fine and type(line) == "string" then text = line end
     end
+    local ok, new = pcall(Transform, text)
+    if ok and type(new) == "string" then return new end
+    return text
 end
 
 --------------------------------------------------------------------------------
@@ -359,13 +362,15 @@ local function EventFilter(_, event, msg, author, ...)
     return false
 end
 
-if ChatFrame_AddMessageEventFilter then
-    for _, e in ipairs({ "CHAT_MSG_SAY", "CHAT_MSG_YELL", "CHAT_MSG_GUILD", "CHAT_MSG_OFFICER", "CHAT_MSG_PARTY", "CHAT_MSG_PARTY_LEADER",
-                         "CHAT_MSG_RAID", "CHAT_MSG_RAID_LEADER", "CHAT_MSG_RAID_WARNING", "CHAT_MSG_INSTANCE_CHAT",
-                         "CHAT_MSG_INSTANCE_CHAT_LEADER", "CHAT_MSG_WHISPER", "CHAT_MSG_WHISPER_INFORM", "CHAT_MSG_CHANNEL",
-                         "CHAT_MSG_BN_WHISPER", "CHAT_MSG_BN_WHISPER_INFORM", "CHAT_MSG_BATTLEGROUND", "CHAT_MSG_BATTLEGROUND_LEADER" }) do
-        pcall(ChatFrame_AddMessageEventFilter, e, EventFilter)
-    end
+-- Nothing of ours is put into the game's chat handler (no message filters): a filter taints that handler, and the game's chat then
+-- errors on "secret" text. The same tweaks are made here, to the lines Gabby's own window takes in.
+function addon.ChatLineTweaks(line)
+    local pre, author, mid, body = line:match("^(.-|Hplayer:([^:|]+)[^|]*|h.-|h)(.-: )(.*)$")
+    if not pre then return line end
+    local outgoing = pre:find("^To ") ~= nil or pre:find(" To |Hplayer") ~= nil
+    local _, changed = EventFilter(nil, outgoing and "CHAT_MSG_WHISPER_INFORM" or "CHAT_MSG_SAY", body, author)
+    if type(changed) == "string" then return pre .. mid .. changed end
+    return line
 end
 
 local whisper = CreateFrame("Frame")
@@ -508,8 +513,9 @@ function addon.ChatApply()
         for _, t in ipairs(COLOUR) do if ChatTypeInfo[t] then ChatTypeInfo[t].colorNameByClass = true end end
         for i = 1, 20 do if ChatTypeInfo["CHANNEL" .. i] then ChatTypeInfo["CHANNEL" .. i].colorNameByClass = true end end
     end
-    if db.chatSticky == true and _G.ChatTypeInfo then
+    if db.chatSticky ~= false and _G.ChatTypeInfo then      -- on unless switched off: the box stays on the channel you last used
         for _, t in ipairs(STICKY) do if ChatTypeInfo[t] then ChatTypeInfo[t].sticky = 1 end end
+        if ChatTypeInfo.YELL then ChatTypeInfo.YELL.sticky = 0 end      -- shouting is never kept: the next line goes back to the last channel
     end
     if db.chatTabsSolid == true then
         -- the tabs (General, Combat Log, ...) stay fully visible instead of fading when the mouse is away

@@ -346,6 +346,8 @@ local function Build()
     for _, row in ipairs({
         { "Use Pillbox's party and raid frames", "group", "Off, you keep the game's own party and raid frames and Pillbox's are put away. The unit frames are not touched. /reload after changing it." },
         { "Show heals on the way (all frames)", "heals", "A pale green stretch past the end of a health bar: the heals being cast on that unit, yours and everyone else's." },
+        { "Dispel buttons", "cureButtons", "For classes that can remove a curse, poison, disease or magic. Right-click a square or your own frame to take it off, Shift + right-click for your second removal (Ctrl + right-click for the menu). In a party, and by your own frame, a button also lights up when that player has one. A raid has no buttons, to save room." },
+        { "Dispel key: mouse over only", "cureMouseOnly", "On, the dispel key below only casts on whoever your mouse is over. Off, with nobody under the mouse it goes to your friendly target, then to you." },
         { "Mana bar", "mana", "A thin mana bar along the bottom of each party and raid square." },
         { "Light red outline on anyone with aggro", "aggroTint", "Outlines a square in light red while something is attacking that player. The square itself is left alone." },
         { "Fade players out of range", "rangeFade", "Players too far away to reach are drawn faded." },
@@ -355,11 +357,58 @@ local function Build()
         local after
         if row[2] == "hideGame" then
             after = function() F.Print(F.DB().hideGame and "type /reload to hide the game's frames" or "type /reload to get the game's frames back") end
+        elseif row[2] == "cureMouseOnly" then
+            after = function() if F.ApplyCureKey then F.ApplyCureKey() end end
         elseif row[2] == "group" then
             after = function() F.Print(F.DB().group and "Pillbox's party and raid frames are on: type /reload" or "type /reload to get the game's party and raid frames back") end
         end
         Keep(Check(one, 2, row[1], row[2], after, nil, row[3]))
     end
+
+    -- a key for the dispel: click, then press it
+    local listening
+    local key
+    local function Label()
+        local now = F.DB().cureKey
+        key:SetText(listening and "Press a key (Esc cancels)" or ("Dispel key: " .. (now or "not set")))
+    end
+    local function Stop()
+        listening = false
+        key:EnableKeyboard(false)
+        Label()
+    end
+    local function Take(pressed)
+        local mods = (IsAltKeyDown and IsAltKeyDown() and "ALT-" or "") .. (IsControlKeyDown and IsControlKeyDown() and "CTRL-" or "")
+            .. (IsShiftKeyDown and IsShiftKeyDown() and "SHIFT-" or "")
+        F.DB().cureKey = mods .. pressed
+        Stop()
+        if F.ApplyCureKey then F.ApplyCureKey() end
+    end
+    key = one:Button(2, "", 310, function() end)
+    key:RegisterForClicks("AnyUp")
+    key:SetScript("OnClick", function(_, which)
+        if InCombatLockdown and InCombatLockdown() then F.Print("setting the key waits until combat is over"); return end
+        if listening then
+            local extra = { MiddleButton = "BUTTON3", Button4 = "BUTTON4", Button5 = "BUTTON5" }
+            if extra[which] then Take(extra[which]) else Stop() end
+        elseif which == "RightButton" then
+            F.DB().cureKey = nil
+            if F.ApplyCureKey then F.ApplyCureKey() end
+            Label()
+        else
+            listening = true
+            key:EnableKeyboard(true)
+            Label()
+        end
+    end)
+    key:SetScript("OnKeyDown", function(_, pressed)
+        if not listening or pressed:find("SHIFT") or pressed:find("CTRL") or pressed:find("ALT") then return end
+        if pressed == "ESCAPE" then Stop() else Take(pressed) end
+    end)
+    key:EnableKeyboard(false)
+    key:HookScript("OnHide", Stop)
+    Tip(key, "Dispel key", "Click, then press a key or a side mouse button. It dispels whoever your mouse is over, else your friendly target, else you. Shift + the key casts your second removal. Right-click here to clear it.")
+    Keep({ Refresh = Label })
 
     -- page 2: unit frames
     local two = EverydayKit.Sheet(units, -4)
@@ -527,3 +576,4 @@ local function AddPage()
 end
 -- inside Forever Lazy the page appears only when the frames are switched on
 if F.embedded then F.On("PLAYER_LOGIN", AddPage) else AddPage() end
+do local h = select(2, ...); if h and h.addon then h.addon.loaded = h.addon.loaded or {}; h.addon.loaded["Pillbox\\Options.lua"] = true end end

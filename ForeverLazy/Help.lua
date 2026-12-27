@@ -280,6 +280,11 @@ end
 -- What is new
 --------------------------------------------------------------------------------
 local NEW = {
+    { "0.73.0", {
+        "YOUR FRIEND IS CURSED AND YOU ARE JUST STANDING THERE!!! AAAHHH!",
+        "DISPEL BUTTONS! Right next to them! RIGHT-CLICK! It's GONE! Even in a FIGHT! OHHH OHHHH!",
+        "And the chat quit poking the game's chat! No more screaming errors in dungeons! THAT'S MY JOB!",
+    } },
     { "0.72.0", {
         "THE OPTIONS GOT A NEW FACE!!! AAAHHH!",
         "SWITCHES! Big teal ones! You flip it, it GOES! No more squinting at a tiny box! OHHH OHHHH!",

@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.73.0
+
+### New
+- Dispel buttons on the party and raid frames for classes that can remove a curse, poison, disease or magic. Right-click to take it off, Shift + right-click for your second removal. They work in combat.
+- A key for dispelling can be set in the party frame options, with a "mouse over only" switch.
+
+### Changed
+- Links, highlighted words, short channel names, levels and quest marks now show in Forever Lazy's own chat window. The game's chat is left as it is.
+
+### Fixed
+- Chat no longer hooks into the game's own message handling, which could cause errors, mostly in dungeons.
+
 ## 0.72.0
 
 ### Changed

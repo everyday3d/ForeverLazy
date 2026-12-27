@@ -203,6 +203,8 @@ local function Receive(text, r, g, b, id, old)
     if type(text) == "nil" then return end
     if not old then text = Stamped(text) end
     local kind = addon.ChatKind(id) or addon.ChatKindByColour(r, g, b)
+    -- links, names, highlights: done to my own copy of the line, never to the game's chat
+    if not old and addon.ChatTransform then text = addon.ChatTransform(text) end
     tabs.all.log:AddMessage(text, r, g, b)
     if not old then Wake(); Keep(text, r, g, b, kind) end
     local tab = kind and tabs[kind]

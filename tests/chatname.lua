@@ -15,8 +15,7 @@ UnitName = function() return name, surname end
 GetRealmName = function() return "Some Realm" end
 local sounds = 0
 PlaySound = function() sounds = sounds + 1 end
-local filter
-ChatFrame_AddMessageEventFilter = function(_, fn) filter = fn end
+ChatFrame_AddMessageEventFilter = function() error("nothing of ours may go into the game's chat handler") end
 
 local db = { chatWordsOn = true, chatWords = "" }
 local root = {}
@@ -28,6 +27,14 @@ local function test(label, fn)
     local ok, err = pcall(fn)
     if ok then passed = passed + 1; print("ok    " .. label) else failed = failed + 1; print("FAIL  " .. label .. "\n      " .. tostring(err)) end
 end
+-- a chat line as the window gets it; answers as the old filter did: false, plus the changed words
+local function filter(_, _, msg, author)
+    local head = "|Hplayer:" .. author .. "|h[" .. author .. "]|h: "
+    local out = addon.ChatLineTweaks(head .. msg)
+    if out == head .. msg then return false end
+    return false, out:sub(#head + 1)
+end
+
 -- true when the line was highlighted, and it must have made a sound exactly then
 local function Hit(msg, author)
     now = now + 10

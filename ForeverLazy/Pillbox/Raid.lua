@@ -41,10 +41,11 @@ function F.Layout(count, group)
 end
 
 -- the top left of a square, counted from the grid's top left
-function F.Offset(place, db)
+function F.Offset(place, db, room)
     local across, down = place.g, place.n
     if db.horizontal then across, down = place.n, place.g end
-    return across * (db.width + db.spacing), -down * (db.height + db.spacing)
+    room = room or 0                                        -- the party's dispel buttons: right of a column, or under a row
+    return across * (db.width + db.spacing + (db.horizontal and 0 or room)), -down * (db.height + db.spacing + (db.horizontal and room or 0))
 end
 
 --------------------------------------------------------------------------------
@@ -98,6 +99,266 @@ local function SavePlace(x, y)
     profile.x, profile.y = x, y
 end
 
+--------------------------------------------------------------------------------
+-- Dispels. Right-click a square (or my own frame) to take a debuff off: Shift + right-click for the second removal, Ctrl +
+-- right-click for the menu. In a party, and by my frame, there is a button too: a faint slot until that player has
+-- something my spells remove, then it lights up with the debuff ("Shift" on it: that one needs the second removal). A
+-- raid has no room for buttons. A key can be set as well. All of it is set up out of combat: in a fight only looks change.
+--------------------------------------------------------------------------------
+-- by class: a slot per removal, the better spell first
+local CURES = {
+    PRIEST = { { { 527, "Magic" } }, { { 552, "Disease" }, { 528, "Disease" } } },        -- Dispel Magic; Abolish / Cure Disease
+    PALADIN = { { { 4987, "Magic", "Poison", "Disease" }, { 1152, "Poison", "Disease" } } },   -- Cleanse, else Purify
+    SHAMAN = { { { 526, "Poison" } }, { { 2870, "Disease" } } },                          -- Cure Poison; Cure Disease
+    DRUID = { { { 2782, "Curse" } }, { { 2893, "Poison" }, { 8946, "Poison" } } },        -- Remove Curse; Abolish / Cure Poison
+    MAGE = { { { 475, "Curse" } } },                                                      -- Remove Lesser Curse
+    WARLOCK = { { { 19505, "Magic", pet = true } } },                                     -- Devour Magic (felhunter)
+}
+local CURE_COLOR = { Magic = { 0.2, 0.6, 1 }, Curse = { 0.6, 0.2, 1 }, Disease = { 0.65, 0.45, 0.1 }, Poison = { 0.1, 0.7, 0.2 } }
+local CURE_WIDE, CURE_LOW = 28, 20          -- the button beside a column of squares, or under a row of them
+
+local function Safe(fn, ...)
+    if not fn then return nil end
+    local ok, a = pcall(fn, ...)
+    if ok then return a end
+end
+
+-- my removals as { { name, icon, kinds }, ... }: the first is the left button, the second the right
+function F.Cures()
+    local class = UnitClass and select(2, UnitClass("player"))
+    local out = {}
+    local info = C_Spell and C_Spell.GetSpellInfo
+    for _, slot in ipairs(class and CURES[class] or {}) do
+        for _, s in ipairs(slot) do
+            local found = info and Safe(info, s[1])
+            local name = (found and found.name) or (not info and Safe(GetSpellInfo, s[1]))
+            local mine
+            if name then
+                if s.pet then mine = Safe(IsSpellKnown, s[1], true)
+                elseif info then mine = Safe(info, name)          -- asked by name, only what is in my spellbook answers
+                else mine = Safe(GetSpellInfo, name) end
+            end
+            if mine then
+                local kinds = {}
+                for i = 2, #s do kinds[s[i]] = true end
+                out[#out + 1] = { name = name, icon = (found and found.iconID) or Safe(GetSpellTexture, s[1]), kinds = kinds }
+                break
+            end
+        end
+    end
+    return out
+end
+
+local function Debuff(unit, i, filter)
+    return C_UnitAuras and Safe(C_UnitAuras.GetAuraDataByIndex, unit, i, filter)
+end
+
+-- what on this unit I can take off: { icon, kind, which = 1 or 2 }, or nil. which and kind are nil when the game hides
+-- what kind of debuff it is
+function F.CurePick(unit, cures)
+    if not (cures and cures[1]) then return nil end
+    local unreadable
+    for i = 1, 40 do
+        local a = Debuff(unit, i, "HARMFUL")
+        if not a then break end
+        local kind = a.dispelName
+        if F.Hidden(kind) then unreadable = true
+        elseif kind then
+            for slot, cure in ipairs(cures) do
+                if cure.kinds[kind] then return { icon = a.icon, kind = kind, which = slot } end
+            end
+        end
+    end
+    local a = unreadable and Debuff(unit, 1, "HARMFUL|RAID")
+    if a then return { icon = a.icon } end
+end
+
+local function CureOn(db) return db.cureButtons and F.cures and F.cures[1] and true or false end
+
+-- the room the party's buttons need between squares
+function F.CureRoom(db)
+    if not CureOn(db) then return 0 end
+    return (db.horizontal and CURE_LOW or CURE_WIDE) + 2
+end
+
+local function CureLook(f)
+    f.back = f:CreateTexture(nil, "BACKGROUND")
+    f.back:SetAllPoints()
+    f.icon = f:CreateTexture(nil, "ARTWORK")
+    f.icon:SetPoint("CENTER")
+    f.letter = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    f.letter:SetPoint("BOTTOMRIGHT", -1, 1)
+end
+
+local function CurePaint(f, pick)
+    local cure = F.cures and F.cures[1]
+    if not cure then return end
+    if pick then
+        local c = CURE_COLOR[pick.kind or ""] or { 0.9, 0.2, 0.2 }
+        f.back:SetColorTexture(c[1], c[2], c[3], 0.95)
+        f.icon:SetTexture(pick.icon)
+        f.letter:SetText(pick.which == 2 and "Shift" or "")
+        f.back:SetAlpha(1); f.icon:SetAlpha(1)
+    else
+        f.back:SetColorTexture(0.1, 0.1, 0.12, 0.8)
+        f.icon:SetTexture(cure.icon)
+        f.letter:SetText("")
+        f.back:SetAlpha(0.3); f.icon:SetAlpha(0.3)     -- the textures, not the button: what the game draws on it stays bright
+    end
+end
+F.PaintCure = CurePaint
+
+-- put a button (or a preview's stand-in) by its square
+local function CurePlace(f, square, db)
+    local side = db.horizontal and CURE_LOW - 4 or CURE_WIDE - 4
+    f:ClearAllPoints()
+    if db.horizontal then
+        f:SetSize(db.width, CURE_LOW)
+        f:SetPoint("TOPLEFT", square, "BOTTOMLEFT", 0, -2)
+    else
+        f:SetSize(CURE_WIDE, db.height)
+        f:SetPoint("TOPLEFT", square, "TOPRIGHT", 2, 0)
+    end
+    f.icon:SetSize(side, side)
+end
+
+function F.MakeCure(parent, name, unit)
+    local c = CreateFrame("Button", name, parent, "SecureActionButtonTemplate")
+    c:RegisterForClicks("LeftButtonUp", "LeftButtonDown", "RightButtonUp", "RightButtonDown")
+    c:SetAttribute("unit", unit)
+    CureLook(c)
+    c:SetScript("OnEnter", function(self)
+        if not (GameTooltip and F.cures and F.cures[1]) then return end
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:AddLine("Dispel", 1, 0.82, 0)
+        GameTooltip:AddLine("Click: " .. F.cures[1].name, 1, 1, 1)
+        if F.cures[2] then GameTooltip:AddLine("Shift + click: " .. F.cures[2].name, 1, 1, 1) end
+        GameTooltip:Show()
+    end)
+    c:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+    return c
+end
+
+local function Cast(f, key, spell)
+    f:SetAttribute(key:format("type"), spell and "spell" or nil)
+    f:SetAttribute(key:format("spell"), spell)
+end
+
+-- In a fight the game hides debuffs from addons, so CurePick goes blind there. It will still draw them itself: an aura
+-- container on the button, with a slot for each removal, shows the debuff that removal takes off. Out of combat only.
+local function CureSlot(c, ab, slot)
+    ab:EnableMouse(false)
+    ab:ClearAllPoints()
+    ab:SetAllPoints(c)
+    ab:SetFrameLevel(c:GetFrameLevel() + 4 - slot)       -- the first removal on top
+    local cure = F.cures and F.cures[slot]
+    local colour = cure and CURE_COLOR[next(cure.kinds) or ""] or { 0.9, 0.2, 0.2 }
+    local back = ab:CreateTexture(nil, "BACKGROUND")
+    back:SetAllPoints()
+    back:SetColorTexture(colour[1], colour[2], colour[3], 0.95)
+    local icon = ab:CreateTexture(nil, "ARTWORK")
+    local side = c.icon:GetWidth()
+    side = (side and side > 0) and side or 16
+    icon:SetSize(side, side)
+    icon:SetPoint("CENTER")
+    ab:SetIcon(icon)
+    if slot == 2 then
+        local letter = ab:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        letter:SetPoint("BOTTOMRIGHT", -1, 1)
+        letter:SetText("Shift")
+    end
+end
+
+local function CureKinds(slot)
+    local cure = F.cures and F.cures[slot]
+    local kinds = {}
+    for kind in pairs(cure and cure.kinds or {}) do kinds[kind] = true end
+    return { includeDispelTypes = kinds }
+end
+
+function F.CureWatch(c)
+    if c.watch then
+        for slot = 1, 2 do pcall(c.watch.SetAuraSlotCandidateFilters, c.watch, "PillboxCure" .. slot, CureKinds(slot)) end
+        return
+    end
+    local ok, box = pcall(CreateFrame, "AuraContainer", nil, c, "CustomAuraContainerTemplate")
+    if not (ok and box and box.AddAuraSlot) then return end       -- a client without them: the button lights out of combat
+    box:SetAllPoints(c)
+    pcall(box.EnableMouse, box, false)                              -- the click belongs to the button under it
+    for slot = 2, 1, -1 do
+        pcall(box.AddAuraSlot, box, "PillboxCure" .. slot, "HARMFUL", {
+            sortMethod = 0, sortDirection = 0,
+            candidateFilters = CureKinds(slot),
+            initializeFrame = function(ab) CureSlot(c, ab, slot) end,
+        })
+    end
+    pcall(box.SetUnit, box, c:GetAttribute("unit"))
+    box:Show()
+    pcall(box.SetEnabled, box, true)
+    c.watch = box
+end
+
+-- out of combat only. The dispel button: either mouse button casts, Shift for the second removal
+function F.ArmCure(c, on)
+    if not (on and F.cures and F.cures[1]) then c:Hide(); return false end
+    local one, two = F.cures[1].name, (F.cures[2] or F.cures[1]).name
+    c:SetAttribute("useOnKeyDown", false)
+    for button = 1, 2 do
+        Cast(c, "%s" .. button, one)
+        Cast(c, "shift-%s" .. button, two)
+    end
+    c:Show()
+    F.CureWatch(c)
+    return true
+end
+
+-- a square, or my own frame: right-click casts. Ctrl + right-click stays the menu (the "*type2" every one has)
+function F.ArmSquare(f, on)
+    f:SetAttribute("useOnKeyDown", false)      -- cast when the button is let go, the clicks these frames hear
+    local one, two = F.cures and F.cures[1], F.cures and F.cures[2]
+    Cast(f, "%s2", on and one and one.name or nil)
+    Cast(f, "shift-%s2", on and two and two.name or nil)
+end
+
+local function CureArm(b, db, inRaid)
+    F.ArmSquare(b, CureOn(db))
+    if b.cure and F.ArmCure(b.cure, not inRaid and CureOn(db)) then CurePlace(b.cure, b, db) end
+end
+
+-- the key: whoever is under the mouse, else my friendly target, else me. Or only whoever is under the mouse
+local keys
+function F.ApplyCureKey()
+    if not (SetOverrideBindingClick and ClearOverrideBindings) or (InCombatLockdown and InCombatLockdown()) then return end
+    local db = F.DB()
+    if not keys then
+        if not db.cureKey then return end
+        keys = CreateFrame("Frame", nil, UIParent)
+        for i = 1, 2 do
+            keys[i] = CreateFrame("Button", "PillboxUF_DispelKey" .. i, keys, "SecureActionButtonTemplate")
+            keys[i]:RegisterForClicks("AnyUp", "AnyDown")
+            keys[i]:SetAttribute("type", "macro")
+        end
+    end
+    ClearOverrideBindings(keys)
+    if not (db.cureKey and CureOn(db)) then return end
+    for i = 1, 2 do
+        local cure = F.cures[i]
+        local key = db.cureKey
+        if i == 2 then                                      -- the same key with Shift, mods in the game's order: ALT CTRL SHIFT
+            if key:find("SHIFT-", 1, true) then key = nil
+            else
+                local mods = (key:find("ALT-", 1, true) and "ALT-" or "") .. (key:find("CTRL-", 1, true) and "CTRL-" or "")
+                key = mods .. "SHIFT-" .. key:sub(#mods + 1)
+            end
+        end
+        if cure and key then
+            local rest = db.cureMouseOnly and "" or "[@target,help,nodead][@player]"
+            keys[i]:SetAttribute("macrotext", "/cast [@mouseover,help,nodead]" .. rest .. " " .. cure.name)
+            SetOverrideBindingClick(keys, true, key, "PillboxUF_DispelKey" .. i)
+        end
+    end
+end
+
 local function Update(unit)
     local b = buttons[unit]
     if not (b and b:IsVisible()) then return end
@@ -109,6 +370,7 @@ local function Update(unit)
     end
     F.Paint(b.face, d, db)
     F.Range(b.face, unit, db)
+    if b.cure and b.cure:IsShown() then CurePaint(b.cure, F.CurePick(unit, F.cures)) end
 end
 
 local function UpdateAll()
@@ -136,6 +398,7 @@ local function Button(parent, unit)
     ClickCastFrames = ClickCastFrames or {}
     ClickCastFrames[b] = true
     F.Draggable(b, anchor, SavePlace)
+    if unit:sub(1, 4) ~= "raid" then b.cure = F.MakeCure(b, "PillboxUF_Cure_" .. unit, unit) end
     RegisterUnitWatch(b)
     buttons[unit] = b
     return b
@@ -144,14 +407,15 @@ end
 --------------------------------------------------------------------------------
 -- Layout
 --------------------------------------------------------------------------------
-local function Place(units, container, group, db)
+local function Place(units, container, group, db, inRaid)
     local spot = F.Layout(#units, group)
     for i, unit in ipairs(units) do
         local b = buttons[unit]
         b:SetSize(db.width, db.height)
         b:ClearAllPoints()
-        b:SetPoint("TOPLEFT", container, "TOPLEFT", F.Offset(spot[i], db))
+        b:SetPoint("TOPLEFT", container, "TOPLEFT", F.Offset(spot[i], db, not inRaid and F.CureRoom(db) or 0))
         F.SizeFace(b.face, db)
+        CureArm(b, db, inRaid)
     end
 end
 
@@ -225,15 +489,17 @@ function Raid.Apply()
     if InCombat() then pending = true; return end
     pending = false
     if F.DB().group == false then testCount = 0 end
+    F.cures = F.Cures()
     local cfg = F.Cfg(F.ActiveSize())
     anchor:ClearAllPoints()
     anchor:SetPoint("TOPLEFT", UIParent, "CENTER", cfg.x, cfg.y)
     Place(PARTY_UNITS, party, { 1, 1, 1, 1, 1 }, cfg)
-    Place(RAID_UNITS, raid, RaidGroups(), cfg)
+    Place(RAID_UNITS, raid, RaidGroups(), cfg, true)
     Drivers()
     Raid.Placer()
     Raid.Preview()
     UpdateAll()
+    F.ApplyCureKey()
 end
 F.Apply = Raid.Apply
 
@@ -280,9 +546,18 @@ function Raid.Preview()
             end
             s:SetSize(db.width, db.height)
             s:ClearAllPoints()
-            s:SetPoint("TOPLEFT", anchor, "TOPLEFT", F.Offset(spot[i], db))
+            s:SetPoint("TOPLEFT", anchor, "TOPLEFT", F.Offset(spot[i], db, testCount <= 5 and F.CureRoom(db) or 0))
             F.SizeFace(s.face, db)
-            F.Paint(s.face, F.Sample(i), db)
+            local sample = F.Sample(i)
+            F.Paint(s.face, sample, db)
+            if testCount <= 5 and F.CureRoom(db) > 0 then           -- the preview of a party shows the buttons
+                if not s.cure then s.cure = CreateFrame("Frame", nil, s); CureLook(s.cure) end
+                CurePlace(s.cure, s, db)
+                CurePaint(s.cure, sample.dispel and { icon = sample.dispel.icon, kind = sample.dispel.kind, which = 1 })
+                s.cure:Show()
+            elseif s.cure then
+                s.cure:Hide()
+            end
             s:Show()
         elseif s then
             s:Hide()
@@ -371,6 +646,14 @@ F.On("PLAYER_REGEN_ENABLED", function()
     if not anchor then Build(); HideGameFrames() elseif pending then Raid.Apply() end
 end)
 F.On("GROUP_ROSTER_UPDATE", function() Raid.classes = nil; Raid.Apply(); UpdateAll() end)
+F.On("SPELLS_CHANGED", function()                  -- a cure just learned (or a new pet's)
+    local function Names(list)
+        local out = {}
+        for i, cure in ipairs(list or {}) do out[i] = cure.name end
+        return table.concat(out, ",")
+    end
+    if Names(F.Cures()) ~= Names(F.cures) then F.Apply() end
+end)
 F.On("PLAYER_REGEN_ENABLED", UpdateAll)          -- buff names the game hid in the fight can be read again
 F.On("PLAYER_ENTERING_WORLD", function() Raid.Apply(); UpdateAll() end)     -- a raid zone sets the size
 

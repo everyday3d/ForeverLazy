@@ -888,7 +888,12 @@ local function Ready(f)
     F.ShowReady(f.readyCover, status, f.spec.height)
 end
 
+local function Cure(f)
+    if f.cure and f.cure:IsShown() then F.PaintCure(f.cure, F.CurePick("player", F.cures)) end
+end
+
 local function Update(f)
+    Cure(f)
     Ready(f); Name(f); Cast(f); Portrait(f); Health(f); Power(f); Experience(f); Resting(f); Auras(f); Combo(f); Mood(f); Mark(f)
 end
 
@@ -1237,6 +1242,12 @@ local function Build(spec)
         end
     end
     if spec.strip then BuildStrip(f) end
+    if spec.key == "player" and F.MakeCure then              -- my own dispel button, at the right end of my frame
+        f.cure = F.MakeCure(f, "PillboxUF_Cure_self", "player")
+        f.cure:SetSize(28, spec.bodyH)
+        f.cure:SetPoint("LEFT", f, "RIGHT", 4, 0)
+        f.cure.icon:SetSize(24, 24)
+    end
 
     F.Draggable(f, f, spec.pos .. "X", spec.pos .. "Y")
     f:SetScript("OnShow", function() Update(f) end)
@@ -1434,6 +1445,11 @@ function Units.Apply()
                 end
             end
             Arrange(f)
+            if f.cure then
+                F.cures = F.Cures()
+                F.ArmSquare(f, db.cureButtons)
+                if F.ArmCure(f.cure, db.cureButtons) then Cure(f) end
+            end
             Skin(f)
 
             -- target frames come and go with the unit; while being arranged they stay up
@@ -1484,6 +1500,7 @@ end
 About({ "UNIT_HEALTH", "UNIT_MAXHEALTH", "UNIT_HEAL_PREDICTION", "UNIT_CONNECTION", "UNIT_FLAGS", "UNIT_FACTION" }, Health)
 About({ "UNIT_POWER_UPDATE", "UNIT_POWER_FREQUENT", "UNIT_MAXPOWER", "UNIT_DISPLAYPOWER" }, Power)
 About({ "UNIT_AURA" }, Auras)
+About({ "UNIT_AURA" }, Cure)
 -- and look again every couple of seconds, so a missed or half-done aura update can never leave the icons blank for long
 do
     local tick, acc = CreateFrame("Frame"), 0

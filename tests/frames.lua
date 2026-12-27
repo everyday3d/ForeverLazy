@@ -44,6 +44,7 @@ local auras = {}
 C_UnitAuras = { GetAuraDataByIndex = function(u, i) return auras[u] and auras[u][i] end }
 SlashCmdList = {}
 local ns = {}
+assert(loadfile("shared/OptionsKit.lua"))()
 for _, file in ipairs({ "Core", "Face", "Raid", "Units", "Kick", "Mana", "Options" }) do
     assert(loadfile("PillboxUF/" .. file .. ".lua"))("PillboxUF", ns)
 end
@@ -77,7 +78,7 @@ test("groups run down or across", function()
 end)
 test("a button for every unit, fixed to it", function()
     fire("PLAYER_LOGIN")
-    assert(#watched == 47)   -- 45 grid squares, the target and its target
+    assert(#watched == 48)   -- 45 grid squares, the target, its target and the focus
     assert(made["PillboxUF_raid17"].attrs.unit == "raid17")
     assert(made["PillboxUF_player"].attrs["*type1"] == "target")
     assert(ClickCastFrames[made["PillboxUF_party2"]])
@@ -915,6 +916,37 @@ test("Pillbox on its own times the ride, with no Forever Lazy", function()
     fire("UNIT_SPELLCAST_START", "player")
     assert(not cast.flight and not cast.shown, "the ride is over, the bar goes back")
     UnitOnTaxi, GetTime = nil, oldTime
+end)
+test("dispel buttons: my removals, what they take off, and the room a party needs", function()
+    local had = { C_Spell, UnitClass }
+    C_Spell = { GetSpellInfo = function(x) return { name = type(x) == "number" and ("spell" .. x) or x, iconID = 1 } end }
+    UnitClass = function() return "Druid", "DRUID" end
+    local cures = F.Cures()
+    assert(#cures == 2 and cures[1].name == "spell2782" and cures[2].kinds.Poison, "curse first, poison second")
+    auras.party2 = { { icon = 5, dispelName = "Magic" }, { icon = 6, dispelName = "Poison" } }
+    local pick = F.CurePick("party2", cures)
+    assert(pick.icon == 6 and pick.which == 2, "magic is left alone, poison wants the second")
+    auras.party2 = {}
+    assert(F.CurePick("party2", cures) == nil)
+    F.cures = cures
+    assert(F.CureRoom({ cureButtons = true }) == 30 and F.CureRoom({ cureButtons = false }) == 0)
+    local set = {}
+    F.ArmSquare({ SetAttribute = function(_, k, v) set[k] = v end }, true)
+    assert(set.type2 == "spell" and set.spell2 == "spell2782" and set["shift-spell2"] == "spell2893", "right-click casts")
+    -- in a fight the game draws the debuff: each removal gets a slot filtered to what it takes off
+    local made, slots, hadFrame = nil, {}, CreateFrame
+    CreateFrame = function()
+        made = { SetAllPoints = function() end, EnableMouse = function() end, Show = function() end,
+            SetEnabled = function() end, SetUnit = function(self, u) self.unit = u end,
+            AddAuraSlot = function(_, key, filter, o) slots[key] = o.candidateFilters.includeDispelTypes end }
+        return made
+    end
+    local button = { GetAttribute = function() return "party2" end }
+    F.CureWatch(button)
+    CreateFrame = hadFrame
+    assert(button.watch == made and made.unit == "party2", "the button gets the game's own watcher")
+    assert(slots.PillboxCure1.Curse and not slots.PillboxCure1.Poison and slots.PillboxCure2.Poison, "a slot per removal")
+    C_Spell, UnitClass, F.cures, auras.party2 = had[1], had[2], nil, nil
 end)
 print(passed .. " passed, " .. failed .. " failed")
 if failed > 0 then os.exit(1) end
