@@ -25,12 +25,14 @@ local function fieldIndex(kind, name) for i, n in ipairs(dump.fields[kind]) do i
 WOW_PROJECT_ID = 18; WOW_PROJECT_CLASSIC = 2; WOW_PROJECT_BURNING_CRUSADE_CLASSIC = 5; WOW_PROJECT_WRATH_CLASSIC = 11
 WOW_PROJECT_CATACLYSM_CLASSIC = 14; WOW_PROJECT_MISTS_CLASSIC = 19
 Questie = { IsForever = true, IsSoD = false, IsHardcore = false, IsAnniversary = false, IsWotlk = false, IsTBC = false, IsEra = true,
-            IsClassic = true, IsTitanReforged = false, IsMoP = false }
+            IsClassic = true, IsTitanReforged = false, IsMoP = false,
+            Debug = function() end, Warning = function() end, Error = function() end }
 -- QuestieDB's own support loader replaced QuestieLoader; Questie brings its own
 _G.QuestieLoader = nil
 dofile(Q .. "Modules/Libs/QuestieLoader.lua")
 dofile(Q .. "Modules/Expansions.lua")
 dofile(Q .. "Database/Corrections/ContentPhases/ContentPhases.lua")
+dofile(Q .. "Database/Corrections/ContentPhases/Forever.lua")     -- Questie 12.22 holds Forever's phases apart
 dofile(Q .. "Database/Corrections/BlacklistFilter.lua")
 dofile(Q .. "Database/Corrections/QuestieQuestBlacklist.lua")
 local Blacklist = QuestieLoader:ImportModule("QuestieQuestBlacklist")

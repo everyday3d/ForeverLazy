@@ -280,6 +280,10 @@ end
 -- What is new
 --------------------------------------------------------------------------------
 local NEW = {
+    { "0.71.5", {
+        "THE QUESTS MOVED!!! AAAHHH!",
+        "FRESH quest data! QuestieDB 1.1.17! Your arrow knows where to GO! OHHH OHHHH!",
+    } },
     { "0.71.4", {
         "THAT WASN'T EVEN THE RIGHT GUY!!! AAAHHH!",
         "Heyo: Battle.net chats STAY with the RIGHT FRIEND now! Even after a RESTART! And a GREEN DOT when they're ON! OHHH OHHHH!",
