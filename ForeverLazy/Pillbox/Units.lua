@@ -354,6 +354,39 @@ local function Resting(f)
     f.zzz:SetShown(show and true or false)
 end
 
+-- the green arrow: finished quests are waiting with enough experience to make the next level
+function F.LevelReady(xp, top, waiting)
+    if not (xp and top and waiting) or top <= 0 or waiting <= 0 then return false end
+    return xp + waiting >= top
+end
+
+-- what the finished quests in the log would pay, by the game's figure or else Questie's
+function F.WaitingXP()
+    local Q, sum = C_QuestLog, 0
+    if not (Q and Q.GetNumQuestLogEntries and Q.GetInfo) then return 0 end
+    local data = _G.QuestieLoader and Get(_G.QuestieLoader.ImportModule, _G.QuestieLoader, "QuestXP")
+    for i = 1, Plain(Q.GetNumQuestLogEntries) or 0 do
+        local info = Get(Q.GetInfo, i)
+        local id = info and not info.isHeader and info.questID
+        if id and Plain(Q.ReadyForTurnIn or Q.IsComplete, id) then
+            local give = Plain(GetQuestLogRewardXP, id)
+            if not (type(give) == "number" and give > 0) and type(data) == "table" and data.GetQuestLogRewardXP then
+                give = Plain(data.GetQuestLogRewardXP, data, id)
+            end
+            if type(give) == "number" then sum = sum + give end
+        end
+    end
+    return sum
+end
+
+local function Ready(f)
+    if not f.levelUp then return end
+    local level, cap = Plain(UnitLevel, "player"), Plain(GetMaxPlayerLevel)
+    local show = F.DB().playerLevelReady ~= false and not (level and cap and level >= cap)
+        and F.LevelReady(Plain(UnitXP, "player"), Plain(UnitXPMax, "player"), F.WaitingXP())
+    f.levelUp:SetShown(show and true or false)
+end
+
 -- fill the xp ring to a fraction (0 to 1): the cooldown clock swept that far, however long it is left to run
 local RING_SPAN = 100      -- short, so the start time (now minus the part swept) is never before the game clock began
 local function RingTo(cd, frac)
@@ -1263,6 +1296,18 @@ local function Build(spec)
         f.zzz:SetSize(26, 26)
         f.zzz:SetPoint("CENTER", f, "TOPLEFT", 8, -6)
         f.zzz:Hide()
+        -- a green arrow on the portrait: hand your quests in and you level
+        f.levelUp = over:CreateTexture(nil, "OVERLAY")
+        if C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo("bags-greenarrow") then
+            f.levelUp:SetAtlas("bags-greenarrow")
+        else
+            f.levelUp:SetTexture("Interface\\Buttons\\Arrow-Up-Up")
+            f.levelUp:SetDesaturated(true)
+            f.levelUp:SetVertexColor(0.2, 1, 0.3)
+        end
+        f.levelUp:SetSize(30, 33)
+        f.levelUp:SetPoint("CENTER", face, "TOPRIGHT", -5, -7)
+        f.levelUp:Hide()
         -- the spark sits on its own layer over the mana bar
         local layer = CreateFrame("Frame", nil, f.power)
         layer:SetAllPoints()
@@ -1638,9 +1683,19 @@ local function Refresh(key) local f = frames[key]; if f then Update(f) end end
 F.On("PLAYER_TARGET_CHANGED", function() Refresh("target"); Refresh("targettarget") end)
 F.On("UNIT_TARGET", function(_, unit) if unit == "target" then Refresh("targettarget") end end)
 
-local function Mine() local f = frames.player; if f then Experience(f); Resting(f) end end
+local function Mine() local f = frames.player; if f then Experience(f); Resting(f); Ready(f) end end
 for _, e in ipairs({ "PLAYER_XP_UPDATE", "UPDATE_EXHAUSTION", "PLAYER_UPDATE_RESTING" }) do F.On(e, Mine) end
-F.On("PLAYER_LEVEL_UP", function() Refresh("player") end)
+F.On("PLAYER_LEVEL_UP", function() Refresh("player"); Mine() end)
+-- the quest log changes in bursts: look once, half a second after the first of them
+local asked
+local function Quests()
+    if asked then return end
+    if not (C_Timer and C_Timer.After) then return Mine() end
+    asked = true
+    C_Timer.After(0.5, function() asked = false; Mine() end)
+end
+F.On("QUEST_LOG_UPDATE", Quests)
+F.On("PLAYER_ENTERING_WORLD", Quests)
 F.On("PLAYER_FOCUS_CHANGED", function() Refresh("focus") end)
 F.On("UNIT_PET", function(_, unit) if unit == "player" then Refresh("pet") end end)
 do local h = select(2, ...); if h and h.addon then h.addon.loaded = h.addon.loaded or {}; h.addon.loaded["Pillbox\\Units.lua"] = true end end

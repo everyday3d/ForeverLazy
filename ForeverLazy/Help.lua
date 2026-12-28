@@ -280,6 +280,10 @@ end
 -- What is new
 --------------------------------------------------------------------------------
 local NEW = {
+    { "0.75.0", {
+        "GREEN ARROW on your face!!! Your finished quests are ENOUGH TO LEVEL!",
+        "TURN THEM IN!!! What are you WAITING for?! OHHH OHHHH!",
+    } },
     { "0.74.0", {
         "I TOOK YOUR MENU!!! AAAHHH!!! I GAVE IT BACK!",
         "RIGHT-CLICK: the MENU! CTRL + RIGHT-CLICK: the curse is GONE! OHHH OHHHH!",

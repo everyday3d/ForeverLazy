@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.75.0
+
+### New
+- A green arrow on your portrait when your finished quests hold enough experience for the next level. Switch it off in the unit frame options.
+
 ## 0.74.0
 
 ### Changed

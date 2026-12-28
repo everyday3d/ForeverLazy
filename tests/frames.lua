@@ -949,5 +949,9 @@ test("dispel buttons: my removals, what they take off, and the room a party need
     assert(slots.PillboxCure1.Curse and not slots.PillboxCure1.Poison and slots.PillboxCure2.Poison, "a slot per removal")
     C_Spell, UnitClass, F.cures, auras.party2 = had[1], had[2], nil, nil
 end)
+test("level-up arrow: only when the finished quests are enough", function()
+    assert(F.LevelReady(900, 1000, 100) and F.LevelReady(900, 1000, 500))
+    assert(not F.LevelReady(900, 1000, 99) and not F.LevelReady(900, 1000, 0) and not F.LevelReady(nil, 1000, 500))
+end)
 print(passed .. " passed, " .. failed .. " failed")
 if failed > 0 then os.exit(1) end
