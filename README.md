@@ -5,7 +5,7 @@
 <p align="center">
   <img alt="Game" src="https://img.shields.io/badge/WoW-Forever-4db8ff?style=for-the-badge">
   <img alt="Interface" src="https://img.shields.io/badge/interface-16001-ffd94d?style=for-the-badge">
-  <img alt="Version" src="https://img.shields.io/badge/version-0.79.0-6bd16b?style=for-the-badge">
+  <img alt="Version" src="https://img.shields.io/badge/version-0.79.1-6bd16b?style=for-the-badge">
   <img alt="License" src="https://img.shields.io/badge/license-GPL--3.0-ff9ad5?style=for-the-badge">
 </p>
 
@@ -34,11 +34,10 @@ Type `/lazy debug` in chat. It prints your version and any errors from this addo
 
 ---
 
-## What's new in 0.79.0
+## What's new in 0.79.1
 
-- The level up card pops in with light rays and confetti, and shows money made and spent.
-- New art on breath, fatigue, feign death, flight, mana, rage and energy bars.
-- Restart the game after updating.
+- Cast bar art is no longer cut off.
+- The game's bag no longer flashes when you press B.
 
 ## What's new in 0.76.0
 

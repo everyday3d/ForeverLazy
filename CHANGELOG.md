@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.79.1
+
+### Fixed
+- Cast bar art is no longer cut off at the top and bottom, on every spell. The bar is a little taller.
+- The game's own bag no longer flashes on screen before ours when you press B.
+
 ## 0.79.0
 
 Fully quit and restart the game after updating (there are new files).

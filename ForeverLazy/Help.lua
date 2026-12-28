@@ -280,6 +280,10 @@ end
 -- What is new
 --------------------------------------------------------------------------------
 local NEW = {
+    { "0.79.1", {
+        "The cast bar pictures were CHOPPED IN HALF! Not anymore! WHOLE ONES! AAAHHH!!!",
+        "And the game's bag does NOT FLASH at you when you press B! OHHH OHHHH!",
+    } },
     { "0.79.0", {
         "YOU LEVELED UP!!! CONFETTI! LIGHT RAYS! And it shows the MONEY you BLEW! AAAHHH!!!",
         "You're DROWNING and the breath bar has BUBBLES! BUBBLES!! OHHH OHHHH!",

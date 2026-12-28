@@ -33,7 +33,8 @@ function Look.Round(f, radius)
     local fill, ring = { 0, 0, 0, 0 }, { 0, 0, 0, 0 }
     local had = f.GetBackdrop and f:GetBackdrop()
     if had then
-        if f.GetBackdropColor then local a, b, c, d = f:GetBackdropColor(); if a then fill = { a, b, c, d or 1 } end end
+        -- a backdrop with an edge and no ground answers white when asked its colour: nothing to fill then
+        if had.bgFile and had.bgFile ~= "" and f.GetBackdropColor then local a, b, c, d = f:GetBackdropColor(); if a then fill = { a, b, c, d or 1 } end end
         if had.edgeFile and f.GetBackdropBorderColor then local a, b, c, d = f:GetBackdropBorderColor(); if a then ring = { a, b, c, d or 1 } end end
         f:SetBackdrop(nil)
     end

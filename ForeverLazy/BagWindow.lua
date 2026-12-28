@@ -2065,9 +2065,23 @@ local function Wrap(name, fn)
         if C_Timer and C_Timer.After then C_Timer.After(0, Flush) else Flush() end
     end)
 end
+-- The hooks act a moment after the game has opened its own bags, long enough for them to be drawn. So its windows are made
+-- see-through the instant they show (and put back the next time they show with ours switched off). Only how strongly they
+-- are drawn changes: nothing of the game's is replaced or written to.
+local cloaked, faded = {}, {}
+local function Cloak(f)
+    if not (f and f.HookScript and f.SetAlpha) or cloaked[f] then return end
+    cloaked[f] = true
+    f:HookScript("OnShow", function(self)
+        if Takeover() then faded[self] = true; self:SetAlpha(0)
+        elseif faded[self] then faded[self] = nil; self:SetAlpha(1) end
+    end)
+end
 local wrapped = false
 local function InitWrappers()
     wrapped = true
+    for i = 1, 13 do Cloak(_G["ContainerFrame" .. i]) end
+    Cloak(_G.ContainerFrameCombinedBags)
     Wrap("ToggleAllBags", function() Toggle() end)
     Wrap("ToggleBackpack", function() Toggle() end)
     Wrap("ToggleBag", function(id) if id == nil or id <= NUMBAGS + (NUM_REAGENTBAG_SLOTS or 0) then Toggle() end end)

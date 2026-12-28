@@ -10,7 +10,7 @@ local F = ns.F
 
 local MEDIA = "Interface\\AddOns\\" .. ADDON .. "\\media\\"
 local OWN_W, OWN_H, ICON = 360, 36, 36          -- the bar standing on its own
-local IN_H = 24                                 -- the bar on my frame (the mana bar it covers is about half that)
+local IN_H = 30                                 -- the bar on my frame (the mana bar it covers is about half that)
 local SHAPES, GAP = 12, 38
 
 F.DEFAULTS.castFancy, F.DEFAULTS.castApart, F.DEFAULTS.castX, F.DEFAULTS.castY = true, false, -180, -232
@@ -285,7 +285,7 @@ local function Fit(b, w, h)
     b.w, b.h, b.iw, b.ih = w, h, w - 6, h - 6
     b:SetSize(w, h)
     b.fill:SetSize(1, b.ih)
-    for _, s in ipairs(b.fill.shapes) do s:SetSize(b.ih + 8, b.ih + 2) end
+    for _, s in ipairs(b.fill.shapes) do s:SetSize(b.ih - 2, b.ih - 2) end
     b.spark:SetSize(4, h + 4)
     b.glow:SetSize(26, h + 14)
     local base = b:GetFrameLevel()          -- the layers inside keep their order over the bar, wherever it has just been put
@@ -368,7 +368,8 @@ local function Wear(bar, look)
     r, g, b = RGB(look.mid)
     bar:SetBackdropBorderColor(r, g, b, 1)
     bar.icon:SetBackdropBorderColor(r, g, b, 1)
-    for _, t in ipairs(fill.shapes) do t:SetTexture(MEDIA .. "cast_" .. look.shape .. ".tga"); t:SetVertexColor(r, g, b, 0.85) end
+    local hr, hg, hb = RGB(look.hi)          -- between the two colours, so the pictures stand out from the dark
+    for _, t in ipairs(fill.shapes) do t:SetTexture(MEDIA .. "cast_" .. look.shape .. ".tga"); t:SetVertexColor((r + hr) / 2, (g + hg) / 2, (b + hb) / 2, 0.85) end
     r, g, b = RGB(look.hi)
     for _, t in ipairs(fill.bits) do t:SetTexture(MEDIA .. "cast_" .. look.bit .. ".tga"); t:SetVertexColor(r, g, b, 1) end
     bar.spark:SetColorTexture(r, g, b, 1)
@@ -388,6 +389,11 @@ local function Bit(move, i, t, INNER_W, INNER_H)
     elseif move == "spin" then x = x + math.cos(t * 3 + i) * 5; y = y + math.sin(t * 3 + i) * 4; size = size + 3; shine = 0.85
     elseif move == "pulse" then local beat = 0.5 + 0.5 * math.sin(t * 5 - x / 24); size = size + beat * 6; shine = 0.3 + 0.7 * beat
     else shine = 0.15 + 0.85 * math.abs(math.sin(t * 2.6 + i)) end
+    -- only what drifts in or out may cross an edge (it is faint there): the rest stays whole
+    if move ~= "rise" and move ~= "fall" and move ~= "storm" then
+        size = math.min(size, INNER_H - 2)
+        y = math.max(size / 2, math.min(INNER_H - size / 2, y))
+    end
     return x, y, shine, size
 end
 
@@ -535,7 +541,7 @@ for _, e in ipairs({ "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_DELAYED", "UNIT_SPE
 end
 F.On("UNIT_SPELLCAST_INTERRUPTED", function(_, unit) if unit == "player" then Interrupted() end end)
 
-F.ArtKit = { Make = Make, Fit = Fit, Wear = Wear, Draw = Draw, Words = Words, Look = L, RGB = RGB, MEDIA = MEDIA }
+F.ArtKit = { Bit = Bit, Make = Make, Fit = Fit, Wear = Wear, Draw = Draw, Words = Words, Look = L, RGB = RGB, MEDIA = MEDIA }
 
 -- while the frames are being arranged, a stand-in cast shows, to be dragged
 local since = 0
