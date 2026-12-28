@@ -923,3 +923,9 @@ RestedXP, Questie, Blizzard Entertainment or the WoW Forever team.
   and the arrow takes me somewhere I didn't think to go, I want to scream it. So I do.<br>
   <b>THANK YOU, SAM. OHHHHHHHHH!</b>
 </p>
+
+## Get BoxerUI
+
+[![BoxerUI: the all-in-one UI](https://raw.githubusercontent.com/everyday3d/BoxerUI/main/art/header.png)](https://www.curseforge.com/wow/addons/boxerui)
+
+**[BoxerUI](https://www.curseforge.com/wow/addons/boxerui)** is our all-in-one UI: one download, one glass look, one very good boxer.
