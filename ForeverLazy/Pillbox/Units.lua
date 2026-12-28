@@ -815,7 +815,7 @@ local function Cast(f)
     FlightLook(cast, false)
     local name, start, finish, channel
     local db, wanted = F.DB(), nil
-    if f.spec.key == "player" then wanted = db.playerCast ~= false else wanted = db.targetCast == true and not Placing(f) end
+    if f.spec.key == "player" then wanted = db.playerCast ~= false and not (F.FancyCast and F.FancyCast()) else wanted = db.targetCast == true and not Placing(f) end
     if wanted then name, start, finish, channel = Casting(f.spec.unit) end
     if not Has(name) then cast.finish = nil; cast:Hide(); return end
     if f.spec.key == "target" and F.Kick then F.Kick.Show(cast, channel) end

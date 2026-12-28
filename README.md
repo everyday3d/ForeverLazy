@@ -5,7 +5,7 @@
 <p align="center">
   <img alt="Game" src="https://img.shields.io/badge/WoW-Forever-4db8ff?style=for-the-badge">
   <img alt="Interface" src="https://img.shields.io/badge/interface-16001-ffd94d?style=for-the-badge">
-  <img alt="Version" src="https://img.shields.io/badge/version-0.77.0-6bd16b?style=for-the-badge">
+  <img alt="Version" src="https://img.shields.io/badge/version-0.78.0-6bd16b?style=for-the-badge">
   <img alt="License" src="https://img.shields.io/badge/license-GPL--3.0-ff9ad5?style=for-the-badge">
 </p>
 
@@ -34,11 +34,11 @@ Type `/lazy debug` in chat. It prints your version and any errors from this addo
 
 ---
 
-## What's new in 0.77.0
+## What's new in 0.78.0
 
-- A list of your characters in the bags, and tabs for bags, bank and mail.
-- Drag items onto any category.
-- Who can learn a recipe, and which of your characters a piece of gear upgrades.
+- A themed cast bar with its own look for every spell you cast or channel, all nine classes.
+- Drag it off your frame to have it bigger, on its own, with the spell's icon.
+- Restart the game after updating.
 
 ## What's new in 0.76.0
 

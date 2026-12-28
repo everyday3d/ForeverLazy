@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.78.0
+
+Fully quit and restart the game after updating (there are new files).
+
+### New
+- A themed cast bar over your mana bar: taller, with moving art, a bright leading edge, and the spell's name and time on top.
+- Every spell you cast or channel has its own look, for all nine classes. Anything not listed wears your talent spec's look.
+- Drag it off your frame (options open, frames unlocked) to have it on its own, bigger, with the spell's icon.
+- Switches to turn it off and get the plain bar back.
+
+The cast bar is part of the Pillbox unit frames.
+
 ## 0.77.0
 
 Fully quit and restart the game after updating (there are new files).

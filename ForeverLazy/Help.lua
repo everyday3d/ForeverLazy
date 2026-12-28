@@ -280,6 +280,12 @@ end
 -- What is new
 --------------------------------------------------------------------------------
 local NEW = {
+    { "0.78.0", {
+        "LOOK AT THAT CAST BAR!!! EVERY SPELL has its OWN LOOK! EVERY ONE! All NINE CLASSES! AAAHHH!!!",
+        "Drag it OFF your frame! It gets BIGGER! With a PICTURE! OHHH OHHHH!",
+        "You want the BORING one back?! There's a SWITCH! FINE!",
+        "RESTART THE GAME! The WHOLE GAME! Not a reload! OHHH OHHHH!",
+    } },
     { "0.77.0", {
         "You have FIVE CHARACTERS and you can't remember what's in their BAGS?! Click CHARACTER! LOOK! OHHH!",
         "A PATTERN DROPPED! It TELLS you who can learn it! You do NOT have to GUESS! AAAHHH!!!",
