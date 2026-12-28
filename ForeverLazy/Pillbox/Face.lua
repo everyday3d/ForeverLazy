@@ -299,6 +299,37 @@ local function ClassColor(class, on)
     return 0.35, 0.7, 0.35
 end
 
+-- a thin line along the top of the health bar. percent may be hidden: it is never compared then, only drawn
+function F.PaintThreat(f, percent)
+    local bar = f.threatLine
+    if type(percent) == "nil" then
+        if bar then bar:Hide() end
+        return
+    end
+    if not bar then
+        bar = CreateFrame("StatusBar", nil, f.health)
+        bar:SetPoint("TOPLEFT", f.health, "TOPLEFT", 0, 0)
+        bar:SetPoint("TOPRIGHT", f.health, "TOPRIGHT", 0, 0)
+        bar:SetHeight(4)
+        bar:SetStatusBarTexture("Interface\\Buttons\\WHITE8X8")
+        bar:SetMinMaxValues(0, 100)
+        local back = bar:CreateTexture(nil, "BACKGROUND")
+        back:SetAllPoints()
+        back:SetColorTexture(0, 0, 0, 0.7)
+        local level = f.health.GetFrameLevel and f.health:GetFrameLevel()
+        if type(level) == "number" then bar:SetFrameLevel(level + 3) end
+        f.threatLine = bar
+    end
+    local r, g, b = 1, 0.6, 0.1
+    if not F.Hidden(percent) then
+        if percent >= 100 then r, g, b = 1, 0.1, 0.1
+        elseif percent < 80 then r, g, b = 1, 0.9, 0.3 end
+    end
+    bar:SetStatusBarColor(r, g, b)
+    bar:SetValue(percent)
+    bar:Show()
+end
+
 -- d: what F.Read gives (or a sample for the preview)
 function F.Paint(f, d, db)
     f.name:SetText(d.name)
@@ -317,7 +348,12 @@ function F.Paint(f, d, db)
     else F.ShowHeals(f.health, nil) end
     local res = db.resComing and d.res and d.dead and not d.offline and true or false
     f.state:SetText(d.offline and "offline" or (res and "res coming" or (d.dead and "dead" or "")))
+    -- tank mode: only a mob on someone who should not have it counts, and it shows in the whole bar
+    local loose = db.tankMode and d.aggro and not d.me and d.role ~= "TANK" and not d.dead and not d.offline and true or false
+    if loose then f.health:SetStatusBarColor(0.95, 0.12, 0.08) end
     local outline = db.aggroTint ~= false and d.aggro and not d.dead and not d.offline and true or false
+    if db.tankMode then outline = loose end
+    if d.dead or d.offline then F.PaintThreat(f, nil) else F.PaintThreat(f, d.threat) end
     for _, t in ipairs(f.tint) do t:SetShown(outline) end
     f.tint.shown = outline
 

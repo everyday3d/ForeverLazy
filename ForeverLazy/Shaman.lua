@@ -301,7 +301,7 @@ local function MakeMenu(index, element, cell)
     if not ok or not menu then menu = CreateFrame("Frame", NAME .. "TotemMenu" .. index, cell) end
     menu:SetFrameStrata("HIGH")
     local bg = menu:CreateTexture(nil, "BACKGROUND")
-    bg:SetAllPoints(); bg:SetColorTexture(0, 0, 0, 0.85)
+    bg:SetAllPoints(); if EverydayKit and EverydayKit.Soften then EverydayKit.Soften(bg) end bg:SetColorTexture(0, 0, 0, 0.85)
     menu.index, menu.element, menu.buttons = index, element, {}
     menu:Hide()
     menus[index] = menu
@@ -526,7 +526,7 @@ local function Build()
     f:SetClampedToScreen(true)
     f:SetMovable(true)
     local bg = f:CreateTexture(nil, "BACKGROUND")
-    bg:SetAllPoints(); bg:SetColorTexture(0, 0, 0, 0.5)
+    bg:SetAllPoints(); if EverydayKit and EverydayKit.Soften then EverydayKit.Soften(bg) end bg:SetColorTexture(0, 0, 0, 0.5)
     plain = bg
     local title = CreateFrame("Button", nil, f)
     title:SetPoint("TOPLEFT"); title:SetPoint("TOPRIGHT"); title:SetHeight(16)

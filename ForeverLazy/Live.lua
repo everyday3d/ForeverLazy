@@ -295,7 +295,7 @@ local function UpdateLabel()
         label = CreateFrame("Frame", nil, wm)
         label:SetFrameStrata("HIGH")
         label.bg = label:CreateTexture(nil, "BACKGROUND")
-        label.bg:SetAllPoints(); label.bg:SetColorTexture(0, 0, 0, 0.6)
+        label.bg:SetAllPoints(); if EverydayKit and EverydayKit.Soften then EverydayKit.Soften(label.bg) end label.bg:SetColorTexture(0, 0, 0, 0.6)
         label.text = label:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
         label.text:SetPoint("CENTER")
     end

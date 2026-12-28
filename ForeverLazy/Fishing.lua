@@ -633,7 +633,7 @@ local function BuildBar()
         d.pos.fishing = { point, x, y }
     end)
     local bg = bar:CreateTexture(nil, "BACKGROUND")
-    bg:SetAllPoints(); bg:SetColorTexture(0, 0, 0, 0.55)
+    bg:SetAllPoints(); if EverydayKit and EverydayKit.Soften then EverydayKit.Soften(bg) end bg:SetColorTexture(0, 0, 0, 0.55)
     skillText = bar:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
     skillText:SetPoint("TOPLEFT", 6, -6)
     catchText = bar:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")

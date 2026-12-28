@@ -16,6 +16,44 @@ local C = {
     edge = { 0.16, 0.20, 0.31 }, select = { 0.11, 0.16, 0.28 },
 }
 local ART = "Interface\\AddOns\\ForeverLazy\\media\\heyo\\"
+-- the glass look: near-black rounded panels with a teal rim. Inside BoxerUI the theme's accent and tint are used
+do
+    local accent, tint = BoxerUIAccent or C.teal, BoxerUITint or { 1, 1, 1 }
+    local function Shade(r, g, b) return { r * tint[1], g * tint[2], b * tint[3] } end
+    local function Of(k) return { accent[1] * k, accent[2] * k, accent[3] * k } end
+    C.panel, C.side, C.pop = Shade(0.04, 0.05, 0.08), Shade(0.05, 0.07, 0.10), Shade(0.05, 0.06, 0.09)
+    C.card, C.field, C.bar = Shade(0.08, 0.10, 0.15), Shade(0.02, 0.03, 0.04), Shade(0.06, 0.08, 0.12)
+    C.edge, C.select, C.gold = Of(0.45), Of(0.18), accent
+    -- the fill of the main buttons and of my own bubbles, and the words on it
+    C.fill, C.fillText, C.fillTime = Of(0.32), { 0.82, 0.98, 0.95 }, { 0.55, 0.75, 0.72 }
+end
+-- a rounded background: a 9-slice of media\bubble.tga that takes Tint() like a plain texture does
+local function RoundBg(parent, cs)
+    local f, corner = {}, 0.25
+    local parts = {}
+    local function Part(l, r, t, b, setup)
+        local x = parent:CreateTexture(nil, "BACKGROUND")
+        x:SetTexture(ART .. "bubble"); x:SetTexCoord(l, r, t, b); setup(x); parts[#parts + 1] = x
+    end
+    Part(0, corner, 0, corner, function(x) x:SetSize(cs, cs); x:SetPoint("TOPLEFT") end)
+    Part(1 - corner, 1, 0, corner, function(x) x:SetSize(cs, cs); x:SetPoint("TOPRIGHT") end)
+    Part(0, corner, 1 - corner, 1, function(x) x:SetSize(cs, cs); x:SetPoint("BOTTOMLEFT") end)
+    Part(1 - corner, 1, 1 - corner, 1, function(x) x:SetSize(cs, cs); x:SetPoint("BOTTOMRIGHT") end)
+    Part(corner, 1 - corner, 0, corner, function(x) x:SetHeight(cs); x:SetPoint("TOPLEFT", cs, 0); x:SetPoint("TOPRIGHT", -cs, 0) end)
+    Part(corner, 1 - corner, 1 - corner, 1, function(x) x:SetHeight(cs); x:SetPoint("BOTTOMLEFT", cs, 0); x:SetPoint("BOTTOMRIGHT", -cs, 0) end)
+    Part(0, corner, corner, 1 - corner, function(x) x:SetWidth(cs); x:SetPoint("TOPLEFT", 0, -cs); x:SetPoint("BOTTOMLEFT", 0, cs) end)
+    Part(1 - corner, 1, corner, 1 - corner, function(x) x:SetWidth(cs); x:SetPoint("TOPRIGHT", 0, -cs); x:SetPoint("BOTTOMRIGHT", 0, cs) end)
+    Part(corner, 1 - corner, corner, 1 - corner, function(x) x:SetPoint("TOPLEFT", cs, -cs); x:SetPoint("BOTTOMRIGHT", -cs, cs) end)
+    function f:SetColorTexture(r, g, b, a) for _, x in ipairs(parts) do x:SetVertexColor(r, g, b, a or 1) end end
+    -- the last bubble in a row gets a small corner at the bottom (right for mine, left for theirs), like a tail
+    function f:SetTail(side)
+        if f.tail == (side or false) then return end
+        f.tail = side or false
+        parts[4]:SetTexture(ART .. (side == "r" and "bubble_sr" or "bubble")); parts[4]:SetTexCoord(1 - corner, 1, 1 - corner, 1)
+        parts[3]:SetTexture(ART .. (side == "l" and "bubble_sl" or "bubble")); parts[3]:SetTexCoord(0, corner, 1 - corner, 1)
+    end
+    return f
+end
 
 local fontPath
 local function Fnt(fs, size, c, flags)
@@ -37,6 +75,24 @@ local function Edges(f, c, level)
     end
 end
 
+-- the ground and rim of a panel, with rounded corners (square where the game has no backdrop to give)
+local function Shell(f, bg, a, edge, size)
+    if Mixin and BackdropTemplateMixin then
+        if not f.SetBackdrop then
+            Mixin(f, BackdropTemplateMixin)
+            if f.HookScript and f.OnBackdropSizeChanged then f:HookScript("OnSizeChanged", f.OnBackdropSizeChanged) end
+        end
+        f:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = size or 14,
+            insets = { left = 3, right = 3, top = 3, bottom = 3 } })
+        f:SetBackdropColor(bg[1], bg[2], bg[3], a)
+        f:SetBackdropBorderColor(edge[1], edge[2], edge[3], 1)
+        return
+    end
+    local t = f:CreateTexture(nil, "BACKGROUND"); t:SetAllPoints(); t:SetColorTexture(bg[1], bg[2], bg[3], a)
+    Edges(f, edge)
+    return t
+end
+
 -- a button that looks like one: quiet, lit (gold) or primary (gold, filled)
 local function Chip(parent, text, w, primary, fn)
     local b = CreateFrame("Button", nil, parent)
@@ -44,15 +100,15 @@ local function Chip(parent, text, w, primary, fn)
     b:SetFrameLevel((parent:GetFrameLevel() or 1) + 4)
     b:EnableMouse(true)
     if b.RegisterForClicks then b:RegisterForClicks("LeftButtonUp") end
-    b.bg = b:CreateTexture(nil, "BACKGROUND"); b.bg:SetAllPoints()
+    b.bg = RoundBg(b, 8)
     b.label = Fnt(b:CreateFontString(nil, "OVERLAY"), 12, C.text)
     b.label:SetPoint("CENTER")
     b.label:SetText(text)
     local on, hover = false, false
     local function Paint()
         if primary or on then
-            Tint(b.bg, C.gold, hover and 1 or 0.92)
-            b.label:SetTextColor(C.goldDark[1], C.goldDark[2], C.goldDark[3])
+            Tint(b.bg, C.fill, hover and 1 or 0.92)
+            b.label:SetTextColor(C.fillText[1], C.fillText[2], C.fillText[3])
         else
             Tint(b.bg, { 1, 1, 1 }, hover and 0.16 or 0.07)
             b.label:SetTextColor(C.text[1], C.text[2], C.text[3])
@@ -72,8 +128,7 @@ local function Field(parent, w, hint)
     local box = CreateFrame("Frame", nil, parent)
     box:SetSize(w, 26)
     box:SetFrameLevel((parent:GetFrameLevel() or 1) + 4)
-    local bg = box:CreateTexture(nil, "BACKGROUND"); bg:SetAllPoints(); Tint(bg, C.field, 0.95)
-    Edges(box, C.edge)
+    Shell(box, C.field, 0.95, C.edge, 10)
     local eb = CreateFrame("EditBox", nil, box)
     eb:SetPoint("TOPLEFT", 8, -4); eb:SetPoint("BOTTOMRIGHT", -8, 4)
     eb:SetAutoFocus(false)
@@ -273,8 +328,7 @@ function UI.Banner(c, text)
         banner:SetSize(250, 52)
         banner:SetFrameStrata("HIGH")
         banner:SetClampedToScreen(true)
-        banner.bg = banner:CreateTexture(nil, "BACKGROUND"); banner.bg:SetAllPoints(); Tint(banner.bg, C.panel, 0.97)
-        Edges(banner, C.gold)
+        Shell(banner, C.panel, 0.97, C.gold)
         banner.name = Fnt(banner:CreateFontString(nil, "OVERLAY"), 13, C.text, "OUTLINE")
         banner.name:SetPoint("TOPLEFT", 10, -8)
         banner.body = Fnt(banner:CreateFontString(nil, "OVERLAY"), 11, C.muted)
@@ -585,33 +639,6 @@ local function HoverLink(b)
     end
 end
 
--- a rounded background: a 9-slice of media\bubble.tga that takes Tint() like a plain texture does
-local function RoundBg(parent, cs)
-    local f, corner = {}, 0.25
-    local parts = {}
-    local function Part(l, r, t, b, setup)
-        local x = parent:CreateTexture(nil, "BACKGROUND")
-        x:SetTexture(ART .. "bubble"); x:SetTexCoord(l, r, t, b); setup(x); parts[#parts + 1] = x
-    end
-    Part(0, corner, 0, corner, function(x) x:SetSize(cs, cs); x:SetPoint("TOPLEFT") end)
-    Part(1 - corner, 1, 0, corner, function(x) x:SetSize(cs, cs); x:SetPoint("TOPRIGHT") end)
-    Part(0, corner, 1 - corner, 1, function(x) x:SetSize(cs, cs); x:SetPoint("BOTTOMLEFT") end)
-    Part(1 - corner, 1, 1 - corner, 1, function(x) x:SetSize(cs, cs); x:SetPoint("BOTTOMRIGHT") end)
-    Part(corner, 1 - corner, 0, corner, function(x) x:SetHeight(cs); x:SetPoint("TOPLEFT", cs, 0); x:SetPoint("TOPRIGHT", -cs, 0) end)
-    Part(corner, 1 - corner, 1 - corner, 1, function(x) x:SetHeight(cs); x:SetPoint("BOTTOMLEFT", cs, 0); x:SetPoint("BOTTOMRIGHT", -cs, 0) end)
-    Part(0, corner, corner, 1 - corner, function(x) x:SetWidth(cs); x:SetPoint("TOPLEFT", 0, -cs); x:SetPoint("BOTTOMLEFT", 0, cs) end)
-    Part(1 - corner, 1, corner, 1 - corner, function(x) x:SetWidth(cs); x:SetPoint("TOPRIGHT", 0, -cs); x:SetPoint("BOTTOMRIGHT", 0, cs) end)
-    Part(corner, 1 - corner, corner, 1 - corner, function(x) x:SetPoint("TOPLEFT", cs, -cs); x:SetPoint("BOTTOMRIGHT", -cs, cs) end)
-    function f:SetColorTexture(r, g, b, a) for _, x in ipairs(parts) do x:SetVertexColor(r, g, b, a or 1) end end
-    -- the last bubble in a row gets a small corner at the bottom (right for mine, left for theirs), like a tail
-    function f:SetTail(side)
-        if f.tail == (side or false) then return end
-        f.tail = side or false
-        parts[4]:SetTexture(ART .. (side == "r" and "bubble_sr" or "bubble")); parts[4]:SetTexCoord(1 - corner, 1, 1 - corner, 1)
-        parts[3]:SetTexture(ART .. (side == "l" and "bubble_sl" or "bubble")); parts[3]:SetTexCoord(0, corner, 1 - corner, 1)
-    end
-    return f
-end
 
 -- put a shift-clicked link into the Heyo reply box (from bags, the bubble links, anywhere that links to chat)
 local function InsertIntoHeyo(link)
@@ -774,8 +801,8 @@ local function Fill(b, m, showTime)
         b.text:SetTextColor(1, 1, 1); b.time:SetTextColor(0.88, 0.94, 1)
         b.text:SetShadowColor(0, 0, 0, 0.7); b.text:SetShadowOffset(1, -1)
     elseif m.out then
-        Tint(b.bg, C.gold, 1)
-        b.text:SetTextColor(C.goldDark[1], C.goldDark[2], C.goldDark[3]); b.time:SetTextColor(0.42, 0.33, 0.12)
+        Tint(b.bg, C.fill, 1)
+        b.text:SetTextColor(C.fillText[1], C.fillText[2], C.fillText[3]); b.time:SetTextColor(C.fillTime[1], C.fillTime[2], C.fillTime[3])
     else
         Tint(b.bg, C.card, 1)
         b.text:SetTextColor(C.text[1], C.text[2], C.text[3]); b.time:SetTextColor(C.muted[1], C.muted[2], C.muted[3])
@@ -996,8 +1023,7 @@ function UI.CopyText(text)
     if not cb then
         cb = CreateFrame("Frame", nil, win)
         cb:SetSize(380, 58); cb:SetPoint("CENTER", win, "CENTER", 0, 0); cb:SetFrameLevel(win:GetFrameLevel() + 40)
-        cb.bg = cb:CreateTexture(nil, "BACKGROUND"); cb.bg:SetAllPoints(); Tint(cb.bg, { 0.05, 0.065, 0.11 }, 0.99)
-        Edges(cb, C.gold)
+        Shell(cb, C.pop, 0.99, C.gold)
         cb.label = Fnt(cb:CreateFontString(nil, "OVERLAY"), 10, C.muted); cb.label:SetPoint("TOPLEFT", 8, -6)
         cb.label:SetText("Press Ctrl+C to copy, then Esc")
         local e = CreateFrame("EditBox", nil, cb)
@@ -1019,8 +1045,7 @@ function UI.AskText(label, initial, fn)
     if not ab then
         ab = CreateFrame("Frame", nil, win)
         ab:SetSize(420, 58); ab:SetPoint("CENTER", win, "CENTER", 0, 0); ab:SetFrameLevel(win:GetFrameLevel() + 40)
-        ab.bg = ab:CreateTexture(nil, "BACKGROUND"); ab.bg:SetAllPoints(); Tint(ab.bg, { 0.05, 0.065, 0.11 }, 0.99)
-        Edges(ab, C.gold)
+        Shell(ab, C.pop, 0.99, C.gold)
         ab.label = Fnt(ab:CreateFontString(nil, "OVERLAY"), 10, C.muted); ab.label:SetPoint("TOPLEFT", 8, -6)
         local e = CreateFrame("EditBox", nil, ab)
         e:SetPoint("TOPLEFT", 8, -24); e:SetPoint("BOTTOMRIGHT", -8, 6); e:SetAutoFocus(false); e:SetMaxLetters(200)
@@ -1175,10 +1200,10 @@ function UI.Build()
     f:SetScript("OnDragStart", f.StartMoving); f:SetScript("OnDragStop", f.StopMovingOrSizing)
     f.rows, f.bubbles, f.strips, f.pinAv = {}, {}, {}, {}
     f.askBox = false
-    local bg = f:CreateTexture(nil, "BACKGROUND"); bg:SetAllPoints(); Tint(bg, C.panel, 0.97)
-    Edges(f, C.edge)
+    Shell(f, C.panel, 0.97, C.edge)
+    local inset = 4
     local bar = f:CreateTexture(nil, "ARTWORK")
-    bar:SetPoint("TOPLEFT", 1, -1); bar:SetPoint("TOPRIGHT", -1, -1); bar:SetHeight(31); Tint(bar, { 0.08, 0.10, 0.17 }, 1)
+    bar:SetPoint("TOPLEFT", inset, -inset); bar:SetPoint("TOPRIGHT", -inset, -inset); bar:SetHeight(32 - inset); Tint(bar, C.bar, 1)
     local logo = f:CreateTexture(nil, "OVERLAY")
     logo:SetSize(22, 22); logo:SetPoint("TOPLEFT", 10, -5); logo:SetTexture(ART .. "icon")
     local title = Fnt(f:CreateFontString(nil, "OVERLAY"), 16, C.gold, "OUTLINE")
@@ -1246,7 +1271,7 @@ function UI.Build()
 
     -- the sidebar
     local side = CreateFrame("Frame", nil, f)
-    side:SetPoint("TOPLEFT", 1, -33); side:SetPoint("BOTTOMLEFT", 1, 1); side:SetWidth(190)
+    side:SetPoint("TOPLEFT", inset, -33); side:SetPoint("BOTTOMLEFT", inset, inset); side:SetWidth(191 - inset)
     local sbg = side:CreateTexture(nil, "BACKGROUND"); sbg:SetAllPoints(); Tint(sbg, C.side, 1)
     local divide = side:CreateTexture(nil, "BORDER")
     divide:SetPoint("TOPRIGHT"); divide:SetPoint("BOTTOMRIGHT"); divide:SetWidth(1); Tint(divide, C.edge, 1)
@@ -1451,8 +1476,7 @@ function UI.Build()
 
     f.menu = CreateFrame("Frame", nil, f)
     f.menu:SetFrameLevel(f:GetFrameLevel() + 30)
-    f.menu.bg = f.menu:CreateTexture(nil, "BACKGROUND"); f.menu.bg:SetAllPoints(); Tint(f.menu.bg, { 0.05, 0.065, 0.11 }, 0.99)
-    Edges(f.menu, C.gold)
+    Shell(f.menu, C.pop, 0.99, C.gold)
     f.menu.chips = {}
     f.menu:Hide()
 
@@ -1461,8 +1485,7 @@ function UI.Build()
     f.bmenu:SetSize(5 * 30 + 6 + 54 + 12, 124)
     f.bmenu.reacts = {}
     f.bmenu:SetFrameLevel(f:GetFrameLevel() + 30)
-    f.bmenu.bg = f.bmenu:CreateTexture(nil, "BACKGROUND"); f.bmenu.bg:SetAllPoints(); Tint(f.bmenu.bg, { 0.05, 0.065, 0.11 }, 0.99)
-    Edges(f.bmenu, C.gold)
+    Shell(f.bmenu, C.pop, 0.99, C.gold)
     for i, code in ipairs(Store.REACTIONS) do
         local rb = CreateFrame("Button", nil, f.bmenu)
         rb:SetSize(26, 26); rb:SetPoint("TOPLEFT", 6 + (i - 1) * 30, -4)
@@ -1556,8 +1579,7 @@ function UI.Build()
     f.picker:SetSize(300, 156)
     f.picker:SetPoint("BOTTOMRIGHT", pane, "BOTTOMRIGHT", -10, 48)
     f.picker:SetFrameLevel(f:GetFrameLevel() + 30)
-    f.picker.bg = f.picker:CreateTexture(nil, "BACKGROUND"); f.picker.bg:SetAllPoints(); Tint(f.picker.bg, { 0.05, 0.065, 0.11 }, 0.99)
-    Edges(f.picker, C.gold)
+    Shell(f.picker, C.pop, 0.99, C.gold)
     local function Insert(text)
         f.edit:Insert(text)
         Draft(); UpdateCounter(); f.edit:SetFocus()
@@ -1842,8 +1864,7 @@ function UI.Palette()
         pal:SetPoint("TOP", UIParent, "TOP", 0, -160)
         pal:SetFrameStrata("FULLSCREEN_DIALOG")
         pal:SetClampedToScreen(true)
-        pal.bg = pal:CreateTexture(nil, "BACKGROUND"); pal.bg:SetAllPoints(); Tint(pal.bg, C.panel, 0.98)
-        Edges(pal, C.gold)
+        Shell(pal, C.panel, 0.98, C.gold)
         local box, edit = Field(pal, 280, "Jump to a chat")
         box:SetPoint("TOPLEFT", 10, -10)
         pal.edit = edit
@@ -2077,8 +2098,7 @@ function UI.WhatsNew(index)
         wn:SetClampedToScreen(true)
         wn:SetMovable(true); wn:EnableMouse(true); wn:RegisterForDrag("LeftButton")
         wn:SetScript("OnDragStart", wn.StartMoving); wn:SetScript("OnDragStop", wn.StopMovingOrSizing)
-        wn.bg = wn:CreateTexture(nil, "BACKGROUND"); wn.bg:SetAllPoints(); Tint(wn.bg, { 0.055, 0.065, 0.11 }, 0.99)
-        Edges(wn, C.edge)
+        Shell(wn, C.pop, 0.99, C.edge)
         local icon = wn:CreateTexture(nil, "OVERLAY")
         icon:SetSize(46, 46); icon:SetPoint("TOPLEFT", 20, -16); icon:SetTexture(ART .. "icon")
         local title = Fnt(wn:CreateFontString(nil, "OVERLAY"), 20, C.text)
@@ -2187,10 +2207,10 @@ local function BuildPop(key)
     local saved = DB().pop and DB().pop[key]
     local n = #popOrder
     if saved then p:SetPoint(saved[1], UIParent, saved[1], saved[2], saved[3]) else p:SetPoint("CENTER", UIParent, "CENTER", 60 + n * 34, -30 - n * 34) end
-    local bg = p:CreateTexture(nil, "BACKGROUND"); bg:SetAllPoints(); Tint(bg, C.panel, 0.97)
-    Edges(p, C.edge)
+    Shell(p, C.panel, 0.97, C.edge)
+    local inset = 4
     local bar = p:CreateTexture(nil, "ARTWORK")
-    bar:SetPoint("TOPLEFT", 1, -1); bar:SetPoint("TOPRIGHT", -1, -1); bar:SetHeight(36); Tint(bar, { 0.08, 0.10, 0.17 }, 1)
+    bar:SetPoint("TOPLEFT", inset, -inset); bar:SetPoint("TOPRIGHT", -inset, -inset); bar:SetHeight(37 - inset); Tint(bar, C.bar, 1)
     p.name = Fnt(p:CreateFontString(nil, "OVERLAY"), 14, C.text, "OUTLINE")
     p.name:SetPoint("TOPLEFT", 10, -7)
     p.sub = Fnt(p:CreateFontString(nil, "OVERLAY"), 10, C.muted)

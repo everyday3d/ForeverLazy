@@ -152,7 +152,7 @@ local function MakeBox()
         DB().pos.pedo = { point = point, x = x, y = y }
     end)
     local bg = f:CreateTexture(nil, "BACKGROUND")
-    bg:SetAllPoints(); bg:SetColorTexture(0, 0, 0, 0.45)
+    bg:SetAllPoints(); if EverydayKit and EverydayKit.Soften then EverydayKit.Soften(bg) end bg:SetColorTexture(0, 0, 0, 0.45)
     f.text = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     f.text:SetPoint("CENTER")
     f:SetScript("OnEnter", function(self)

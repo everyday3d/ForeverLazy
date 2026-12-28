@@ -69,7 +69,7 @@ local function MakeFallback()
     f:SetMovable(true); f:EnableMouse(true); f:RegisterForDrag("LeftButton")
     f:SetScript("OnDragStart", f.StartMoving); f:SetScript("OnDragStop", f.StopMovingOrSizing)
     local bg = f:CreateTexture(nil, "BACKGROUND")
-    bg:SetAllPoints(); bg:SetColorTexture(0, 0, 0, 0.5)
+    bg:SetAllPoints(); if EverydayKit and EverydayKit.Soften then EverydayKit.Soften(bg) end bg:SetColorTexture(0, 0, 0, 0.5)
     return f
 end
 
@@ -343,7 +343,7 @@ local function TabMenu(key, owner)
         m:SetFrameStrata("FULLSCREEN_DIALOG")
         m:SetClampedToScreen(true)
         m:EnableMouse(true)
-        local bg = m:CreateTexture(nil, "BACKGROUND"); bg:SetAllPoints(); bg:SetColorTexture(0.04, 0.07, 0.10, 0.97)
+        local bg = m:CreateTexture(nil, "BACKGROUND"); bg:SetAllPoints(); if EverydayKit and EverydayKit.Soften then EverydayKit.Soften(bg) end bg:SetColorTexture(0.04, 0.07, 0.10, 0.97)
         m.rows = {}
         for i, choice in ipairs(list) do
             local b = CreateFrame("Button", nil, m)
@@ -880,7 +880,7 @@ local function BuildMenu()
     f:SetClampedToScreen(true)
     f:EnableMouse(true)
     local bg = f:CreateTexture(nil, "BACKGROUND")
-    bg:SetAllPoints(); bg:SetColorTexture(0.06, 0.09, 0.14, 0.96)
+    bg:SetAllPoints(); if EverydayKit and EverydayKit.Soften then EverydayKit.Soften(bg) end bg:SetColorTexture(0.06, 0.09, 0.14, 0.96)
     f.rows = {}
     for i, choice in ipairs(DROP) do
         local b = CreateFrame("Button", nil, f)

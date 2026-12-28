@@ -639,7 +639,7 @@ local function Build()
         if db then db.pos = db.pos or {}; db.pos.tracker = { point = point, rel = rel, x = x, y = y } end
     end)
     f.bg = f:CreateTexture(nil, "BACKGROUND")
-    f.bg:SetAllPoints(); f.bg:SetColorTexture(0.04, 0.04, 0.07, 0.8)
+    f.bg:SetAllPoints(); if EverydayKit and EverydayKit.Soften then EverydayKit.Soften(f.bg) end f.bg:SetColorTexture(0.04, 0.04, 0.07, 0.8)
     f.border = f:CreateTexture(nil, "BORDER")
     f.border:SetPoint("TOPLEFT", 0, 0); f.border:SetPoint("TOPRIGHT", 0, 0); f.border:SetHeight(24)
     f.border:SetColorTexture(1, 1, 1, 0.06)

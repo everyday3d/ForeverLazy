@@ -92,6 +92,75 @@ local function Sweep(icon)
     if info and not F.Hidden(info.startTime) and not F.Hidden(info.duration) then cd:SetCooldown(info.startTime, info.duration) end
 end
 
+--------------------------------------------------------------------------------
+-- The kick list: enemy casts worth stopping first. It starts with boss casts that stopped this way in Classic (from
+-- ForeverDB's first dungeon guide); /pb kick add and remove make it mine. English names, kept in small letters.
+--------------------------------------------------------------------------------
+Kick.LIST = { ["immolate"] = "Immolate", ["molten metal"] = "Molten Metal", ["cookie's cooking"] = "Cookie's Cooking", ["healing touch"] = "Healing Touch" }
+
+local function Key(name)
+    return (tostring(name or ""):lower():gsub("^%s+", ""):gsub("%s+$", ""))
+end
+
+function Kick.Listed(name)
+    if F.Hidden(name) or not name then return false end
+    local mine = F.DB().kickList
+    local k = Key(name)
+    if mine and mine[k] ~= nil then return mine[k] == true end
+    return Kick.LIST[k] ~= nil
+end
+
+-- what the target is casting now, or nil: nothing, or the game keeps the name from me
+local function CastName(channel)
+    local read = channel and UnitChannelInfo or UnitCastingInfo
+    if not read then return nil end
+    local ok, name = pcall(read, "target")
+    if ok and not F.Hidden(name) and name then return name end
+end
+
+-- /pb kick, /pb kick add [spell], /pb kick remove <spell>
+function Kick.Command(rest)
+    local word, name = Key(rest):match("^(%S*)%s*(.-)$")
+    local db = F.DB()
+    if word == "add" or word == "remove" then
+        if name == "" then name = Key(CastName(false) or CastName(true) or "") end
+        if name == "" then F.Print("name the spell: /pb kick " .. word .. " <spell>"); return end
+        db.kickList = db.kickList or {}
+        db.kickList[name] = word == "add"
+        F.Print(name .. (word == "add" and " is on the interrupt list" or " is off the interrupt list"))
+        return
+    end
+    local all = {}
+    for k in pairs(Kick.LIST) do if Kick.Listed(k) then all[#all + 1] = k end end
+    for k, on in pairs(db.kickList or {}) do if on and not Kick.LIST[k] then all[#all + 1] = k end end
+    table.sort(all)
+    F.Print("interrupt first: " .. (all[1] and table.concat(all, ", ") or "nothing"))
+    F.Print("/pb kick add <spell> (or while your target casts it), /pb kick remove <spell>")
+end
+
+local heard, heardAt = nil, -10
+-- a listed cast: a red rim round the icon, KICK over it and one sound
+local function Mark(icon, name, shielded)
+    local listed = Kick.Listed(name)
+    if listed and not icon.rim then
+        icon.rim = icon:CreateTexture(nil, "BACKGROUND")
+        icon.rim:SetPoint("TOPLEFT", -5, 5)
+        icon.rim:SetPoint("BOTTOMRIGHT", 5, -5)
+        icon.rim:SetColorTexture(1, 0.08, 0.05, 1)
+        icon.word = icon:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+        icon.word:SetPoint("BOTTOM", icon, "TOP", 0, 7)
+        icon.word:SetText("INTERRUPT!")
+        icon.word:SetTextColor(1, 0.25, 0.2)
+    end
+    if icon.rim then icon.rim:SetShown(listed); icon.word:SetShown(listed) end
+    -- no sound for a cast known to be unstoppable
+    if not listed or (not F.Hidden(shielded) and shielded) or not PlaySound then return end
+    local now = GetTime and GetTime() or 0
+    if heard == name and now - heardAt < 3 then return end
+    heard, heardAt = name, now
+    pcall(PlaySound, (SOUNDKIT and SOUNDKIT.RAID_WARNING) or 8959, "Master")
+end
+
 local icon                          -- the one icon, a child of the target's cast bar so it goes when the bar goes
 function Kick.Show(cast, channel)
     local id, rank1
@@ -122,6 +191,7 @@ function Kick.Show(cast, channel)
     else
         icon:SetAlpha(shielded and 0 or 1)
     end
+    Mark(icon, CastName(channel), shielded)
 end
 
 F.On("SPELL_UPDATE_COOLDOWN", function() if icon and icon:IsShown() then Sweep(icon) end end)

@@ -21,33 +21,28 @@ addon.Look = Look
 
 local function Fill(tex, c, a) tex:SetColorTexture(c[1], c[2], c[3], a or c[4] or 1) end
 
--- the navy ground and a one-pixel edge in four strips
+-- the navy ground and a thin rounded edge
 function Look.Panel(f)
     if f.look then return f end
     f.look = {}
-    local bg = f:CreateTexture(nil, "BACKGROUND")
-    bg:SetAllPoints(); Fill(bg, Look.navy)
-    f.look.bg = bg
-    local function Strip(a, b, w, h)
-        local t = f:CreateTexture(nil, "BORDER")
-        Fill(t, Look.edge)
-        t:SetPoint(a); t:SetPoint(b)
-        if w then t:SetWidth(w) end
-        if h then t:SetHeight(h) end
-        return t
+    if not f.SetBackdrop and Mixin and BackdropTemplateMixin then Mixin(f, BackdropTemplateMixin) end
+    if f.SetBackdrop then
+        f:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 10,
+                        insets = { left = 2, right = 2, top = 2, bottom = 2 } })
+        f:SetBackdropColor(Look.navy[1], Look.navy[2], Look.navy[3], Look.navy[4])
+        f:SetBackdropBorderColor(Look.edge[1], Look.edge[2], Look.edge[3], 1)
+    else
+        local bg = f:CreateTexture(nil, "BACKGROUND")
+        bg:SetAllPoints(); Fill(bg, Look.navy)
     end
-    f.look.top = Strip("TOPLEFT", "TOPRIGHT", nil, 1)
-    f.look.bottom = Strip("BOTTOMLEFT", "BOTTOMRIGHT", nil, 1)
-    f.look.left = Strip("TOPLEFT", "BOTTOMLEFT", 1)
-    f.look.right = Strip("TOPRIGHT", "BOTTOMRIGHT", 1)
     return f
 end
 
 -- a frame that already has a backdrop (BackdropTemplate): the navy ground and a thin edge instead of the game's border
 function Look.Backdrop(f, alpha)
     if not (f and f.SetBackdrop) then return f end
-    f:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1,
-                    insets = { left = 1, right = 1, top = 1, bottom = 1 } })
+    f:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 10,
+                    insets = { left = 2, right = 2, top = 2, bottom = 2 } })
     f:SetBackdropColor(Look.navy[1], Look.navy[2], Look.navy[3], tonumber(alpha) or Look.navy[4])
     f:SetBackdropBorderColor(Look.edge[1], Look.edge[2], Look.edge[3], 1)
     return f
@@ -70,7 +65,7 @@ function Look.Button(parent, text, kind, w, fn)
     b.label = fs
     if kind == "primary" then
         local bg = b:CreateTexture(nil, "BACKGROUND")
-        bg:SetAllPoints(); Fill(bg, Look.gold, 1)
+        bg:SetAllPoints(); if EverydayKit and EverydayKit.Soften then EverydayKit.Soften(bg) end Fill(bg, Look.gold, 1)
         b.bg = bg
         Font(fs, 13, Look.goldDark)
     else

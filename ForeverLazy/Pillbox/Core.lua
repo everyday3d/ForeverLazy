@@ -40,7 +40,7 @@ local DEFAULTS = {
         [25] = { width = 72, height = 42, spacing = 3, horizontal = false, x = -300, y = 80 },
         [40] = { width = 64, height = 36, spacing = 3, horizontal = false, x = -300, y = 80 },
     },
-    mana = true, rangeFade = true, aggroTint = true, classColor = true, solo = false, heals = true, group = true, hideGame = true, locked = false, skin = "classic",
+    mana = true, rangeFade = true, aggroTint = true, tankMode = false, threatLine = false, mainTanks = false, classColor = true, solo = false, heals = true, group = true, hideGame = true, locked = false, skin = "classic",
     player = true, player3d = true, playerLively = true, playerXP = true, playerXPRing = false, playerBuffs = true, playerDebuffs = true, playerFlip = false, playerTick = true, playerResting = true, playerLevelReady = true, playerCast = true, playerFlight = true, hideGameCast = true, targetFlip = false, totFlip = false, totBuffs = true, totDebuffs = true, hideGamePlayer = true, playerX = -330, playerY = -140,
     cureButtons = true, cureMouseOnly = false, target = true, targettarget = true, targetDebuffs = true, targetBuffs = true, targetDispel = true, hideGameTarget = true,
     targetX = 90, targetY = -140, totX = 340, totY = -152,
@@ -252,6 +252,20 @@ function F.ReadyBegin() answers, showUntil = {}, nil end
 function F.ReadyEnd() showUntil = Clock() + 5.9 end
 
 --------------------------------------------------------------------------------
+-- How close a unit is to pulling the mob I am on (or that my friendly target is on): 100 is aggro. The game may hide the
+-- figure; it is then only handed to the bar, which draws it anyway
+--------------------------------------------------------------------------------
+function F.ThreatOn() local db = F.DB(); return db.threatLine == true or db.tankMode == true end
+
+function F.Threat(unit)
+    if not (UnitDetailedThreatSituation and UnitCanAttack) then return nil end
+    local ok, can = pcall(UnitCanAttack, "player", "target")
+    local mob = ok and (Hidden(can) or can) and "target" or "targettarget"
+    local done, _, _, percent = pcall(UnitDetailedThreatSituation, unit, mob)
+    if done then return percent end
+end
+
+--------------------------------------------------------------------------------
 -- Everything a frame draws, for one unit
 --------------------------------------------------------------------------------
 function F.Read(unit, myClass)
@@ -268,6 +282,8 @@ function F.Read(unit, myClass)
     d.res = d.dead and Plain(UnitHasIncomingResurrection, unit) and true or false     -- someone is already raising them
     local threat = Plain(UnitThreatSituation, unit)
     d.aggro = threat ~= nil and threat >= 2
+    if F.ThreatOn() then d.threat = F.Threat(unit) end
+    d.me = unit == "player" or (UnitIsUnit and Plain(UnitIsUnit, unit, "player")) and true or false
     d.mark = Plain(GetRaidTargetIndex, unit)
     d.ready = F.ReadyStatus(unit)
     d.leader = Plain(UnitIsGroupLeader, unit) and true or false
@@ -450,6 +466,23 @@ local function Command(text)
         else
             F.Print("skin: " .. F.SkinName(db.skin) .. ". /pillbox skin <" .. table.concat(names, "|") .. ">")
         end
+    elseif cmd == "tank" then
+        db.tankMode = not db.tankMode
+        F.Print(db.tankMode and "tank mode on: whoever pulls a mob off you turns red. Middle-click their square to taunt what they are targeting." or "tank mode off")
+        if InCombatLockdown and InCombatLockdown() then F.Print("the taunt click changes when the fight is over") end
+        if F.Apply then F.Apply() end
+    elseif cmd == "kick" and F.Kick then
+        F.Kick.Command(rest)
+    elseif cmd == "mt" and (rest == "add" or rest == "remove") then
+        if F.TargetTank then F.TargetTank(rest == "add") end
+    elseif cmd == "mt" then
+        db.mainTanks = not db.mainTanks
+        F.Print(db.mainTanks and "main tank frames on: Alt + right-click a Pillbox square (or /pb mt add with them targeted). Raid main tanks and the Tank role show by themselves." or "main tank frames off")
+        if F.Apply then F.Apply() end
+    elseif cmd == "threat" then
+        db.threatLine = not db.threatLine
+        F.Print(db.threatLine and "threat line on: a line along the top of each square fills as that player closes on the aggro of your target" or (db.tankMode and "threat line stays up while tank mode is on" or "threat line off"))
+        if F.Apply then F.Apply() end
     elseif cmd == "swing" then
         db.swing = not db.swing
         if F.Swing then F.Swing.Preview() end

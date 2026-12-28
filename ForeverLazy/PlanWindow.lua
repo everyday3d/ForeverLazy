@@ -515,7 +515,7 @@ function addon.DrawXPHeat()
         heatLabel = CreateFrame("Frame", nil, heatFrame)
         heatLabel:SetSize(10, 10)
         heatLabel.bg = heatLabel:CreateTexture(nil, "BACKGROUND")
-        heatLabel.bg:SetAllPoints(); heatLabel.bg:SetColorTexture(0, 0, 0, 0.7)
+        heatLabel.bg:SetAllPoints(); if EverydayKit and EverydayKit.Soften then EverydayKit.Soften(heatLabel.bg) end heatLabel.bg:SetColorTexture(0, 0, 0, 0.7)
         heatLabel.text = heatLabel:CreateFontString(nil, "OVERLAY", "GameFontNormal")
         heatLabel.text:SetPoint("CENTER")
     end

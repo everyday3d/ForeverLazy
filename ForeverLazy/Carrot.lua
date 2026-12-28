@@ -584,6 +584,7 @@ function addon.RideWindow()
         close:SetPoint("TOPRIGHT", 2, 2)
         local on = CreateFrame("CheckButton", nil, f, "UICheckButtonTemplate")
         on:SetSize(24, 24); on:SetPoint("TOPLEFT", 8, -30)
+        if EverydayKit and EverydayKit.Tick then EverydayKit.Tick(on) end   -- a glass switch, not a tick box
         on:SetScript("OnClick", function(self) addon.GetDB().autoCarrot = self:GetChecked() and true or false; Redraw() end)
         local words = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
         words:SetPoint("LEFT", on, "RIGHT", 2, 0); words:SetText("Change into my riding set when I mount")

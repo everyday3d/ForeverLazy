@@ -904,7 +904,7 @@ local function TaxiHighlight()
         taxiHint:SetSize(360, 26)
         taxiHint:SetFrameStrata("FULLSCREEN_DIALOG")
         local bg = taxiHint:CreateTexture(nil, "BACKGROUND")
-        bg:SetAllPoints(); bg:SetColorTexture(0, 0, 0, 0.8)
+        bg:SetAllPoints(); if EverydayKit and EverydayKit.Soften then EverydayKit.Soften(bg) end bg:SetColorTexture(0, 0, 0, 0.8)
         taxiHint.text = taxiHint:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
         taxiHint.text:SetPoint("CENTER")
     end

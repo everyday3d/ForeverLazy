@@ -291,7 +291,7 @@ local function Build()
     w:SetMovable(true); w:EnableMouse(true); w:RegisterForDrag("LeftButton")
     w:SetScript("OnDragStart", w.StartMoving); w:SetScript("OnDragStop", w.StopMovingOrSizing)
     if w.SetBackdrop then
-        w:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1 })
+        w:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 10, insets = { left = 2, right = 2, top = 2, bottom = 2 } })
         w:SetBackdropColor(0.05, 0.05, 0.08, 0.96); w:SetBackdropBorderColor(0.4, 0.4, 0.45, 1)
         if addon.Look then addon.Look.Backdrop(w, 0.96) end
     else
@@ -357,6 +357,7 @@ local function Build()
     w.bAge = Choice(130, w.bRole, "LEFT", "RIGHT", 2, 0, ageEntries, function() return Filt().maxAge or 0 end, function(v) Filt().maxAge = v end)
     w.bSort = Choice(130, w, "TOPLEFT", "TOPLEFT", 12, -66, sortEntries, function() return Filt().sort or "new" end, function(v) Filt().sort = v end)    w.fit = CreateFrame("CheckButton", nil, w, "UICheckButtonTemplate")
     w.fit:SetSize(24, 24)
+    if EverydayKit and EverydayKit.Tick then EverydayKit.Tick(w.fit) end   -- a glass switch, not a tick box
     w.fit:SetPoint("LEFT", w.bSort, "RIGHT", 14, 0)
     w.fit:SetScript("OnClick", function(self) Filt().fitLevel = self:GetChecked() and true or nil; offset = 0; Update() end)
     local fitText = w:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")

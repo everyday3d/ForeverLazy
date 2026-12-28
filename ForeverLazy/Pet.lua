@@ -32,7 +32,7 @@ local function MakeFrame()
         DB().pos.pet = { point = point, x = x, y = y }
     end)
     local bg = f:CreateTexture(nil, "BACKGROUND")
-    bg:SetAllPoints(); bg:SetColorTexture(0, 0, 0, 0.55)
+    bg:SetAllPoints(); if EverydayKit and EverydayKit.Soften then EverydayKit.Soften(bg) end bg:SetColorTexture(0, 0, 0, 0.55)
     f.icon = f:CreateTexture(nil, "ARTWORK")
     f.icon:SetSize(34, 34)
     f.icon:SetPoint("LEFT", 5, 0)

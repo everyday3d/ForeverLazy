@@ -166,7 +166,7 @@ local function BuildStepWindow()
         if db then db.pos = db.pos or {}; db.pos.steps = { point = point, rel = rel, x = x, y = y } end
     end)
     local bg = f:CreateTexture(nil, "BACKGROUND")
-    bg:SetAllPoints(); bg:SetColorTexture(0.04, 0.04, 0.07, 0.85)
+    bg:SetAllPoints(); if EverydayKit and EverydayKit.Soften then EverydayKit.Soften(bg) end bg:SetColorTexture(0.04, 0.04, 0.07, 0.85)
     f.title = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     f.title:SetPoint("TOPLEFT", 8, -8)
     local close = LookClose(CreateFrame("Button", nil, f, "UIPanelCloseButton"))

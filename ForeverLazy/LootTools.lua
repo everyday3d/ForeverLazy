@@ -236,11 +236,129 @@ local function Tossable()
     return addon.TossCandidates(slots, addon.IsKeptItem, QuestWants())
 end
 
+--------------------------------------------------------------------------------
+-- Leftover quest items (/lazy leftover): quest items in my bags whose quests are all handed in and none is in my log.
+-- Only the game's "quest" kind of item is ever listed, so cloth and the like that a quest once asked for never is. An item
+-- that starts a quest, one I keep, and one I know no quest for all stay off the list. Tests: tests/leftover.lua
+--------------------------------------------------------------------------------
+local root = select(2, ...)          -- (beside the quest data: BoxerUI's TrueNorth module, or Forever Lazy's own)
+
+local function QuestDB()
+    local data = root and (root.data or (root.mods and root.mods.TrueNorth and root.mods.TrueNorth.data))
+    local db = data and data.Module and data.Module("QuestieDB")
+    if not db and _G.QuestieLoader then
+        local ok, m = pcall(_G.QuestieLoader.ImportModule, _G.QuestieLoader, "QuestieDB")
+        db = ok and m or nil
+    end
+    return db and db.QueryQuestSingle and db.QuestPointers and db or nil
+end
+
+local questsFor = {}          -- itemID -> the quests that use it (looked up once: there are thousands of quests)
+
+local function FindQuests(ids)
+    local want, any = {}, false
+    for id in pairs(ids) do
+        if not questsFor[id] then want[id], any = {}, true end
+    end
+    if not any then return true end
+    local db = QuestDB()
+    if not db then return false end
+    local function Ask(quest, field)
+        local ok, v = pcall(db.QueryQuestSingle, quest, field)
+        if ok then return v end
+    end
+    local function Note(item, quest)
+        local list = want[item]
+        if list and list[#list] ~= quest then list[#list + 1] = quest end
+    end
+    for quest in pairs(db.QuestPointers) do
+        Note(Ask(quest, "sourceItemId"), quest)
+        for _, item in ipairs(Ask(quest, "requiredSourceItems") or {}) do Note(item, quest) end
+        local objectives = Ask(quest, "objectives")
+        for _, o in ipairs(objectives and objectives[3] or {}) do Note(type(o) == "table" and o[1] or o, quest) end
+    end
+    -- a quest for another race or class can never be handed in by me, so it does not hold its item back
+    local function Mine(mask, n)
+        return not mask or mask == 0 or not n or math.floor(mask / 2 ^ (n - 1)) % 2 == 1
+    end
+    local race = UnitRace and select(3, UnitRace("player"))
+    local class = UnitClass and select(3, UnitClass("player"))
+    for item, list in pairs(want) do
+        local keep = {}
+        for _, quest in ipairs(list) do
+            if Mine(Ask(quest, "requiredRaces"), race) and Mine(Ask(quest, "requiredClasses"), class) then keep[#keep + 1] = quest end
+        end
+        questsFor[item] = keep
+    end
+    return true
+end
+
+local function HandedIn(quest)
+    local f = (C_QuestLog and C_QuestLog.IsQuestFlaggedCompleted) or _G.IsQuestFlaggedCompleted
+    if not f then return false end
+    local ok, done = pcall(f, quest)
+    return ok and done == true
+end
+
+local function InLog(quest)
+    if C_QuestLog and C_QuestLog.GetLogIndexForQuestID then
+        local ok, i = pcall(C_QuestLog.GetLogIndexForQuestID, quest)
+        if ok and i and i > 0 then return true end
+    end
+    if _G.GetQuestLogIndexByID then
+        local ok, i = pcall(_G.GetQuestLogIndexByID, quest)
+        if ok and i and i > 0 then return true end
+    end
+    return false
+end
+
+-- quests: the ids that use an item. Leftover only when there is at least one and every one is finished with
+function addon.QuestsAllDone(quests, handedIn, inLog)
+    if not quests or #quests == 0 then return false end
+    for _, q in ipairs(quests) do
+        if inLog(q) or not handedIn(q) then return false end
+    end
+    return true
+end
+
+-- the leftovers, one line for each bag slot; second answer false when there is no quest data to judge by
+function addon.LeftoverItems()
+    local found, ids = {}, {}
+    if not (C_Container and C_Container.GetContainerNumSlots and C_Container.GetContainerItemInfo) then return found, true end
+    for _, bag in ipairs(BagIds()) do
+        for slot = 1, (C_Container.GetContainerNumSlots(bag) or 0) do
+            local info = C_Container.GetContainerItemInfo(bag, slot)
+            if info and info.itemID and info.hyperlink then
+                local name, _, _, _, _, _, _, _, _, icon, _, classId = GetItemInfo(info.hyperlink)
+                local qi
+                if C_Container.GetContainerItemQuestInfo then
+                    local ok, v = pcall(C_Container.GetContainerItemQuestInfo, bag, slot)
+                    qi = ok and type(v) == "table" and v or nil
+                end
+                local quest = classId == 12 or (qi and qi.isQuestItem)
+                local starts = qi and qi.questID and qi.questID > 0 and not qi.isActive and not HandedIn(qi.questID)
+                if name and quest and not starts and not (addon.IsKeptItem and addon.IsKeptItem(name)) then
+                    found[#found + 1] = { bag = bag, slot = slot, id = info.itemID, name = name, quality = info.quality or 1,
+                                          count = info.stackCount or 1, locked = info.isLocked, leftover = true,
+                                          icon = info.iconFileID or icon, link = info.hyperlink }
+                    ids[info.itemID] = true
+                end
+            end
+        end
+    end
+    if not FindQuests(ids) then return {}, false end
+    local out = {}
+    for _, e in ipairs(found) do
+        if not e.locked and addon.QuestsAllDone(questsFor[e.id], HandedIn, InLog) then out[#out + 1] = e end
+    end
+    return out, true
+end
+
 -- destroy what that line showed, and only that: the slot is read again first
 function addon.TossItem(e)
     if GetCursorInfo and GetCursorInfo() then Print(L("toss: put down what you are holding first")); return false end
     local still = false
-    for _, s in ipairs(Tossable()) do
+    for _, s in ipairs(e.leftover and addon.LeftoverItems() or Tossable()) do
         if s.bag == e.bag and s.slot == e.slot and s.id == e.id and s.count == e.count then still = true end
     end
     if not still then Print(L("toss: that has moved or changed, so nothing was destroyed")); return false end
@@ -248,14 +366,25 @@ function addon.TossItem(e)
     local kind, id = GetCursorInfo()
     if kind ~= "item" or id ~= e.id then ClearCursor(); return false end
     DeleteCursorItem()
-    Print(string.format(L("destroyed %s x%d (%s at a vendor)"), e.link or e.name, e.count, Money(e.value)))
+    if e.leftover then
+        Print(string.format(L("destroyed %s x%d (its quest is done)"), e.link or e.name, e.count))
+    else
+        Print(string.format(L("destroyed %s x%d (%s at a vendor)"), e.link or e.name, e.count, Money(e.value)))
+    end
     return true
 end
 
 local toss
 local function TossRefresh()
     if not (toss and toss:IsShown()) then return end
-    local list = Tossable()
+    local mine, known = toss.leftover, true
+    local list
+    if mine then list, known = addon.LeftoverItems() else list = Tossable() end
+    toss.title:SetText(mine and L("Leftover quest items") or L("Bags full? Toss this"))
+    toss.note:SetText(mine and L("Quest items whose quests are all handed in. Destroying cannot be undone.")
+        or L("Grey things first, then cheap food and trade goods. Never quest items or your keep list. Destroying cannot be undone."))
+    toss.none:SetText(not known and L("I have no quest data loaded, so I cannot tell which quests these belong to.")
+        or mine and L("No leftover quest items in your bags.") or L("Nothing here is safe to throw away."))
     for i, row in ipairs(toss.rows) do
         local e = list[i]
         row.entry = e
@@ -264,7 +393,7 @@ local function TossRefresh()
         if e then
             row.icon:SetTexture(e.icon)
             row.name:SetText((e.quality == 0 and "|cff9d9d9d" or "|cffffffff") .. e.name .. "|r" .. (e.count > 1 and (" x" .. e.count) or ""))
-            row.value:SetText(Money(e.value))
+            row.value:SetText(mine and L("quest done") or Money(e.value))
             row:Show()
         else
             row:Hide()
@@ -291,7 +420,7 @@ local function BuildToss()
     if UISpecialFrames then do local n = "ForeverLazyTossFrame"; local sc = securecallfunction or function(fn, ...) return fn(...) end; if _G[n] then sc(rawset, _G, n, _G[n]) end; sc(table.insert, UISpecialFrames, n) end end
     local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     title:SetPoint("TOPLEFT", 12, -10)
-    title:SetText(L("Bags full? Toss this"))
+    f.title = title
     local close = LookClose(CreateFrame("Button", nil, f, "UIPanelCloseButton"))
     close:SetPoint("TOPRIGHT", 2, 2)
     f.rows = {}
@@ -325,20 +454,22 @@ local function BuildToss()
     end
     f.none = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     f.none:SetPoint("TOPLEFT", 14, -40)
-    f.none:SetText(L("Nothing here is safe to throw away."))
     local note = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     note:SetPoint("BOTTOMLEFT", 12, 10)
     note:SetWidth(356); note:SetJustifyH("LEFT")
-    note:SetText(L("Grey things first, then cheap food and trade goods. Never quest items or your keep list. Destroying cannot be undone."))
+    f.note = note
     f:Hide()
     return f
 end
 
-function addon.ShowToss()
+local function Open(leftover)
     toss = toss or BuildToss()
+    toss.leftover = leftover
     toss:Show()
     TossRefresh()
 end
+function addon.ShowToss() Open(false) end
+function addon.ShowLeftovers() Open(true) end
 
 local offeredAt = -100
 local function BagsFull(message)
@@ -390,6 +521,9 @@ function addon:HandleExtraCommand(cmd, rest)
         if f ~= nil then db.sellGray = f and true or nil end
         Print(L("sell grey loot at vendors: ") .. (db.sellGray == true and "on" or "OFF") .. L("  (/lazy sellgray on|off, or /lazy sellgray now at an open vendor; items you protect with /lazy keep are never sold)"))
         if addon.RefreshOptions then addon.RefreshOptions() end
+        return true
+    elseif c == "leftover" or c == "leftovers" then
+        addon.ShowLeftovers()
         return true
     elseif c == "toss" then
         if a == "on" or a == "off" then

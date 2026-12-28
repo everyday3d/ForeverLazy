@@ -70,7 +70,7 @@ if not News.Open then
     local function Button(parent, label, w, main, fn)
         local b = CreateFrame("Button", nil, parent)
         b:SetSize(w, 28)
-        b.bg = b:CreateTexture(nil, "BACKGROUND"); b.bg:SetAllPoints(); Tint(b.bg, main and C.gold or { 0.12, 0.15, 0.24 }, 1)
+        b.bg = b:CreateTexture(nil, "BACKGROUND"); b.bg:SetAllPoints(); if EverydayKit and EverydayKit.Soften then EverydayKit.Soften(b.bg) end Tint(b.bg, main and C.gold or { 0.12, 0.15, 0.24 }, 1)
         local hl = b:CreateTexture(nil, "HIGHLIGHT"); hl:SetAllPoints(); hl:SetColorTexture(1, 1, 1, 0.12)
         b.text = Words(b:CreateFontString(nil, "OVERLAY"), 13, main and { 0.1, 0.1, 0.1 } or C.text)
         b.text:SetPoint("CENTER"); b.text:SetText(label)

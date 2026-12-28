@@ -280,6 +280,11 @@ end
 -- What is new
 --------------------------------------------------------------------------------
 local NEW = {
+    { "0.76.0", {
+        "JUNK from quests you FINISHED WEEKS AGO!!! Still in your BAGS! AAAHHH!!! Find it! DELETE IT!",
+        "TANKS!!! Main tank frames! A threat line! You will KNOW who pulled it! OHHH OHHHH!",
+        "INTERRUPT THAT CAST!!! It TELLS you! Why are you just STANDING there?!",
+    } },
     { "0.75.0", {
         "GREEN ARROW on your face!!! Your finished quests are ENOUGH TO LEVEL!",
         "TURN THEM IN!!! What are you WAITING for?! OHHH OHHHH!",

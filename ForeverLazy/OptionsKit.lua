@@ -116,13 +116,55 @@ function K.Tick(box)
     return box
 end
 
+-- a flat square ground (and its thin edge, if it has one) drawn as a rounded panel instead. The texture handed in
+-- still takes colours, Show, Hide and SetAlpha: they land on the panel
+function K.Soften(ground, edge)
+    local f = ground and ground.GetParent and ground:GetParent()
+    if not (f and Mixin and BackdropTemplateMixin) or f.softened then return end
+    if not f.SetBackdrop then
+        Mixin(f, BackdropTemplateMixin)
+        if f.HookScript and f.OnBackdropSizeChanged then f:HookScript("OnSizeChanged", f.OnBackdropSizeChanged) end
+    end
+    f.softened = true
+    f:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 10,
+                    insets = { left = 2, right = 2, top = 2, bottom = 2 } })
+    local look = { ground = { 0, 0, 0, 0 }, alpha = 1, on = true }
+    local function Draw()
+        local a = look.on and look.alpha or 0
+        local c, r = look.ground, look.edge or look.ground
+        f:SetBackdropColor(c[1], c[2], c[3], c[4] * a)
+        f:SetBackdropBorderColor(r[1], r[2], r[3], r[4] * a)
+    end
+    ground:Hide()
+    ground.SetColorTexture = function(_, r, g, b, a) look.ground = { r, g, b, a or 1 }; Draw() end
+    ground.Show = function() look.on = true; Draw() end
+    ground.Hide = function() look.on = false; Draw() end
+    ground.SetShown = function(_, on) look.on = on and true or false; Draw() end
+    ground.IsShown = function() return look.on end
+    ground.SetAlpha = function(_, a) look.alpha = a; Draw() end
+    if edge then
+        edge:Hide()
+        edge.SetColorTexture = function(_, r, g, b, a) look.edge = { r, g, b, a or 1 }; Draw() end
+        edge.Show = function() end
+    end
+    Draw()
+end
 function K.Button(parent, text, width, fn)
     local c = Accent()
     local b = CreateFrame("Button", nil, parent)
     b.tile = true
     b:SetSize(width, 26)
-    Paint(b, "BACKGROUND", c[1], c[2], c[3], 0.22):SetAllPoints()
-    Paint(b, "HIGHLIGHT", c[1], c[2], c[3], 0.18):SetAllPoints()
+    if Mixin and BackdropTemplateMixin then     -- rounded corners
+        Mixin(b, BackdropTemplateMixin)
+        b:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 10,
+                        insets = { left = 2, right = 2, top = 2, bottom = 2 } })
+        b:SetBackdropColor(c[1], c[2], c[3], 0.22)
+        b:SetBackdropBorderColor(c[1], c[2], c[3], 0.6)
+    else
+        Paint(b, "BACKGROUND", c[1], c[2], c[3], 0.22):SetAllPoints()
+    end
+    local over = Paint(b, "HIGHLIGHT", c[1], c[2], c[3], 0.18)
+    over:SetPoint("TOPLEFT", 2, -2); over:SetPoint("BOTTOMRIGHT", -2, 2)
     local s = b:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     s:SetPoint("CENTER")
     b:SetFontString(s)

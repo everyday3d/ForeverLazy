@@ -350,6 +350,9 @@ local function Build()
         { "Dispel key: mouse over only", "cureMouseOnly", "On, the dispel key below only casts on whoever your mouse is over. Off, with nobody under the mouse it goes to your friendly target, then to you." },
         { "Mana bar", "mana", "A thin mana bar along the bottom of each party and raid square." },
         { "Light red outline on anyone with aggro", "aggroTint", "Outlines a square in light red while something is attacking that player. The square itself is left alone." },
+        { "Tank mode", "tankMode", "For tanks. A player who pulls a mob off you turns bright red, and your own square stays as it is. Middle-click their square to taunt what they are targeting." },
+        { "Main tank frames", "mainTanks", "Squares of their own for up to four tanks, each with what they are targeting beside it. Alt + right-click a player's square to set them as main tank, or type /pb mt add with them targeted; raid main tanks and the Tank role show by themselves. Drag them where you want them." },
+        { "Threat line", "threatLine", "A thin line along the top of each square: how close that player is to taking your target off whoever has it. Yellow, then orange from 80 percent, red with aggro. Tank mode shows it too. The game can hide threat, mostly on bosses." },
         { "Fade players out of range", "rangeFade", "Players too far away to reach are drawn faded." },
         { "Show when I am alone", "solo", "Keep your own square up when you are not in a group." },
         { "Hide the game's party and raid frames", "hideGame", "Puts the game's own party and raid frames away. After turning it off, /reload to get them back." },
@@ -357,6 +360,8 @@ local function Build()
         local after
         if row[2] == "hideGame" then
             after = function() F.Print(F.DB().hideGame and "type /reload to hide the game's frames" or "type /reload to get the game's frames back") end
+        elseif row[2] == "tankMode" or row[2] == "threatLine" or row[2] == "mainTanks" then
+            after = function() if F.Apply then F.Apply() end end
         elseif row[2] == "cureMouseOnly" then
             after = function() if F.ApplyCureKey then F.ApplyCureKey() end end
         elseif row[2] == "group" then

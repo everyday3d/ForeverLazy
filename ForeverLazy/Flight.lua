@@ -86,7 +86,7 @@ local function MakeFrame()
         DB().pos.flight = { point = point, x = x, y = y }
     end)
     local bg = f:CreateTexture(nil, "BACKGROUND")
-    bg:SetAllPoints(); bg:SetColorTexture(0, 0, 0, 0.55)
+    bg:SetAllPoints(); if EverydayKit and EverydayKit.Soften then EverydayKit.Soften(bg) end bg:SetColorTexture(0, 0, 0, 0.55)
     f.title = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     f.title:SetPoint("TOP", 0, -6)
     f.time = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")

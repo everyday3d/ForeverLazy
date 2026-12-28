@@ -149,6 +149,21 @@ function F.Cures()
     return out
 end
 
+-- my taunt, or nil: Warrior Taunt, Druid Growl, Paladin Hand of Reckoning
+local TAUNTS = { 355, 6795, 62124 }
+function F.Taunt()
+    local info = C_Spell and C_Spell.GetSpellInfo
+    for _, id in ipairs(TAUNTS) do
+        local found = info and Safe(info, id)
+        local name = (found and found.name) or (not info and Safe(GetSpellInfo, id))
+        if name then
+            local mine
+            if info then mine = Safe(info, name) else mine = Safe(GetSpellInfo, name) end
+            if mine then return name end
+        end
+    end
+end
+
 local function Debuff(unit, i, filter)
     return C_UnitAuras and Safe(C_UnitAuras.GetAuraDataByIndex, unit, i, filter)
 end
@@ -320,6 +335,11 @@ function F.ArmSquare(f, on)
     Cast(f, "%s2", nil)
     Cast(f, "ctrl-%s2", on and one and one.name or nil)
     Cast(f, "shift-%s2", on and two and two.name or nil)
+    -- tank mode: middle-click taunts whatever that player is targeting (a mob cannot be picked by who it is hitting)
+    local unit = f.GetAttribute and f:GetAttribute("unit")
+    local taunt = unit and F.DB().tankMode and F.Taunt() or nil
+    f:SetAttribute("type3", taunt and "macro" or nil)
+    f:SetAttribute("macrotext3", taunt and ("/cast [@" .. unit .. "target,harm,nodead] " .. taunt) or nil)
 end
 
 local function CureArm(b, db, inRaid)
@@ -380,6 +400,8 @@ local function UpdateAll()
 end
 Raid.UpdateAll = UpdateAll
 
+local TankClick             -- written with the main tank frames, further down
+
 local function Button(parent, unit)
     local b = CreateFrame("Button", "PillboxUF_" .. unit, parent, "SecureUnitButtonTemplate")
     b:SetAttribute("unit", unit)
@@ -400,6 +422,7 @@ local function Button(parent, unit)
     ClickCastFrames = ClickCastFrames or {}
     ClickCastFrames[b] = true
     F.Draggable(b, anchor, SavePlace)
+    TankClick(b)
     if unit:sub(1, 4) ~= "raid" then b.cure = F.MakeCure(b, "PillboxUF_Cure_" .. unit, unit) end
     RegisterUnitWatch(b)
     buttons[unit] = b
@@ -486,6 +509,156 @@ function Raid.Placer()
     b:Show()
 end
 
+--------------------------------------------------------------------------------
+-- Main tank frames: up to four tanks, each with what they are targeting beside them. A tank is who I picked from the
+-- right-click menu, then who the raid made Main Tank, then who took the Tank role
+--------------------------------------------------------------------------------
+local MT_MAX = 4
+local mt            -- { anchor, rows = { { tank, target }, ... } }
+
+local function NameOf(unit)
+    local name = UnitName and Safe(UnitName, unit)
+    if not F.Hidden(name) and name then return name end
+end
+
+function F.IsMainTank(name) return name ~= nil and F.DB().tankNames ~= nil and F.DB().tankNames[name] == true end
+
+function F.MainTanks()
+    local db = F.DB()
+    local raidOn = IsInRaid and IsInRaid()
+    local units = {}
+    if raidOn then for i = 1, 40 do units[#units + 1] = "raid" .. i end
+    else units = { "player", "party1", "party2", "party3", "party4" } end
+    local picked, given, role, seen = {}, {}, {}, {}
+    for _, unit in ipairs(units) do
+        local name = (not UnitExists or Safe(UnitExists, unit)) and NameOf(unit)
+        if name and not seen[name] then
+            seen[name] = true
+            if F.IsMainTank(name) then picked[#picked + 1] = unit
+            elseif GetPartyAssignment and Safe(GetPartyAssignment, "MAINTANK", unit) == true then given[#given + 1] = unit
+            elseif UnitGroupRolesAssigned and Safe(UnitGroupRolesAssigned, unit) == "TANK" then role[#role + 1] = unit end
+        end
+    end
+    local out = {}
+    for _, list in ipairs({ picked, given, role }) do
+        for _, unit in ipairs(list) do
+            if #out < MT_MAX then out[#out + 1] = unit end
+        end
+    end
+    return out
+end
+
+function F.SetMainTank(name, on)
+    if not name then return end
+    local db = F.DB()
+    db.tankNames = db.tankNames or {}
+    db.tankNames[name] = on and true or nil
+    if on then db.mainTanks = true end
+    F.Print(name .. (on and " is a main tank" or " is no longer picked as main tank"))
+    if InCombat() then F.Print("the main tank frames change when the fight is over") end
+    F.Apply()
+end
+
+-- Alt + right-click on one of my squares picks that player, or unpicks them. The game's own menu is left alone, so
+-- nothing of mine can taint it
+TankClick = function(b)
+    b:SetAttribute("alt-type2", "pillboxtank")       -- a kind the game does not know: it does nothing itself, so no menu
+    b:HookScript("PostClick", function(self, button)
+        if button ~= "RightButton" or not (IsAltKeyDown and IsAltKeyDown()) then return end
+        if (IsControlKeyDown and IsControlKeyDown()) or (IsShiftKeyDown and IsShiftKeyDown()) then return end
+        local name = NameOf(self:GetAttribute("unit"))
+        if name then F.SetMainTank(name, not F.IsMainTank(name)) end
+    end)
+end
+
+-- /pb mt add and remove: whoever I am targeting
+function F.TargetTank(on)
+    local name = (not UnitIsPlayer or Safe(UnitIsPlayer, "target")) and NameOf("target")
+    if not name then F.Print("target a player first"); return end
+    F.SetMainTank(name, on)
+end
+
+local function MTSquare(unit)
+    local b = CreateFrame("Button", nil, mt.anchor, "SecureUnitButtonTemplate")
+    b:SetAttribute("unit", unit)
+    b:SetAttribute("*type1", "target")
+    b:SetAttribute("*type2", "togglemenu")
+    b:RegisterForClicks("AnyUp")
+    b.face = F.MakeFace(b)
+    F.Draggable(b, mt.anchor, function(x, y) local db = F.DB(); db.mtX, db.mtY = x, y end)
+    TankClick(b)
+    ClickCastFrames = ClickCastFrames or {}
+    ClickCastFrames[b] = true
+    b:Hide()
+    return b
+end
+
+local function MTPaint(b, db, isTarget)
+    local unit = b:GetAttribute("unit")
+    if not (unit and b:IsVisible()) then return end
+    local d = F.Read(unit, myClass)
+    if isTarget then d.aggro, d.threat, d.missing = false, nil, nil end
+    F.Paint(b.face, d, db)
+    if isTarget then
+        -- what a tank is on: red when it can be attacked
+        local can = UnitCanAttack and Safe(UnitCanAttack, "player", unit)
+        if not F.Hidden(can) and can then b.face.health:SetStatusBarColor(0.6, 0.12, 0.1) end
+    else
+        F.Range(b.face, unit, db)
+    end
+end
+
+local function MTUpdate()
+    if not mt then return end
+    local db = F.Cfg(F.ActiveSize())
+    for _, row in ipairs(mt.rows) do
+        MTPaint(row.tank, db, false)
+        MTPaint(row.target, db, true)
+    end
+end
+
+-- out of combat only: who stands in which square
+local function MTApply()
+    if InCombat() then return end
+    local db = F.DB()
+    local list = (db.mainTanks and db.group ~= false) and F.MainTanks() or {}
+    if not mt then
+        if not list[1] then return end
+        mt = { anchor = CreateFrame("Frame", "PillboxUFTanks", UIParent), rows = {} }
+        mt.anchor:SetSize(10, 10)
+        mt.anchor:SetMovable(true)
+        mt.anchor:SetClampedToScreen(true)
+    end
+    local cfg = F.Cfg(F.ActiveSize())
+    mt.anchor:ClearAllPoints()
+    mt.anchor:SetPoint("TOPLEFT", UIParent, "CENTER", db.mtX or 180, db.mtY or 80)
+    for i = 1, MT_MAX do
+        local unit, row = list[i], mt.rows[i]
+        if unit and not row then
+            row = { tank = MTSquare(unit), target = MTSquare(unit .. "target") }
+            mt.rows[i] = row
+        end
+        if row then
+            for n, b in ipairs({ row.tank, row.target }) do
+                if unit then
+                    b:SetAttribute("unit", n == 1 and unit or unit .. "target")
+                    b:SetSize(cfg.width, cfg.height)
+                    b:ClearAllPoints()
+                    b:SetPoint("TOPLEFT", mt.anchor, "TOPLEFT", (n - 1) * (cfg.width + 4), -(i - 1) * (cfg.height + (cfg.spacing or 3)))
+                    F.SizeFace(b.face, cfg)
+                    RegisterUnitWatch(b)
+                    if n == 1 then F.ArmSquare(b, CureOn(db)) end
+                else
+                    UnregisterUnitWatch(b)
+                    b:Hide()
+                end
+            end
+        end
+    end
+    MTUpdate()
+end
+Raid.MainTankApply = MTApply
+
 function Raid.Apply()
     if not anchor then return end
     if InCombat() then pending = true; return end
@@ -501,6 +674,7 @@ function Raid.Apply()
     Raid.Placer()
     Raid.Preview()
     UpdateAll()
+    MTApply()
     F.ApplyCureKey()
 end
 F.Apply = Raid.Apply
@@ -517,8 +691,9 @@ function F.Sample(i)
     if d.class ~= "WARRIOR" and d.class ~= "ROGUE" then d.mpMax, d.mp = 100, 100 - (i * 29) % 60 end
     if i % 7 == 2 then d.dispel = { icon = ICON, kind = "Magic" } end
     if i % 7 == 5 then d.debuff = { icon = ICON } end
-    d.aggro = i == 1
+    d.aggro = i == 1 or (i == 4 and F.DB().tankMode == true)
     d.leader = i == 1
+    if F.ThreatOn() then d.threat = ({ 100, 35, 60, 92, 15 })[(i - 1) % 5 + 1] end
     d.mark = i == 3 and 8 or nil
     d.ready = i % 4 == 0 and "ready" or (i == 6 and "notready") or nil
     if i % 3 == 0 then d.heals = 20 end
@@ -626,6 +801,7 @@ local function Build()
     -- range has no event to listen for; debuff news is gathered up and drawn once a frame
     local since, dirty = 0, {}
     Raid.dirty = dirty
+    local threatShown
     anchor:SetScript("OnUpdate", function(_, elapsed)
         for unit in pairs(dirty) do Update(unit); dirty[unit] = nil end
         since = since + elapsed
@@ -634,6 +810,15 @@ local function Build()
         local now = F.DB()
         for unit, b in pairs(buttons) do
             if b:IsVisible() then F.Range(b.face, unit, now) end
+        end
+        MTUpdate()      -- a tank's target has no events of its own
+        -- threat climbs without an event for every step, and follows my target
+        local on = F.ThreatOn()
+        if on or threatShown then
+            threatShown = on
+            for unit, b in pairs(buttons) do
+                if b:IsVisible() then F.PaintThreat(b.face, on and F.Threat(unit) or nil) end
+            end
         end
     end)
     Raid.Apply()
@@ -644,6 +829,7 @@ F.On("PLAYER_LOGIN", function()
     Build()
     HideGameFrames()
 end)
+F.On("PLAYER_ROLES_ASSIGNED", function() if anchor then MTApply() end end)
 F.On("PLAYER_REGEN_ENABLED", function()
     if not anchor then Build(); HideGameFrames() elseif pending then Raid.Apply() end
 end)
@@ -654,7 +840,8 @@ F.On("SPELLS_CHANGED", function()                  -- a cure just learned (or a 
         for i, cure in ipairs(list or {}) do out[i] = cure.name end
         return table.concat(out, ",")
     end
-    if Names(F.Cures()) ~= Names(F.cures) then F.Apply() end
+    local taunt = F.DB().tankMode and F.Taunt() or nil
+    if Names(F.Cures()) ~= Names(F.cures) or taunt ~= Raid.taunt then Raid.taunt = taunt; F.Apply() end
 end)
 F.On("PLAYER_REGEN_ENABLED", UpdateAll)          -- buff names the game hid in the fight can be read again
 F.On("PLAYER_ENTERING_WORLD", function() Raid.Apply(); UpdateAll() end)     -- a raid zone sets the size

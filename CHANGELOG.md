@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.76.0
+
+### New
+- Leftover quest items: find the ones you no longer need and delete them.
+- Tanks: main tank frames, a threat line and a tank mode that shows who pulled a mob off you.
+- A list of enemy casts to interrupt first, with a warning on the icon.
+
+### Changed
+- Whisper chats (Heyo) have rounded panels.
+- Rounder corners on windows, buttons and panels, and switches where there were still tick boxes.
+- Quest data is brought up to date.
+
 ## 0.75.0
 
 ### New

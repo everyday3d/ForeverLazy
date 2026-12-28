@@ -7,6 +7,13 @@ local ADDON = "Heyo"
 
 ns.WhatsNew = {
     {
+        version = "0.4.0", date = "2026-12-28",
+        changes = {
+            "A rounded new look for the chat window and its panels.",
+            "Fully quit and restart the game after updating (there is a new file).",
+        },
+    },
+    {
         version = "0.3.4", date = "2026-12-26",
         changes = {
             "Battle.net chats could show up under the wrong friend after restarting the game, and a reply could go to that friend. Chats are now filed by BattleTag.",
