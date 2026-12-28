@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.79.0
+
+Fully quit and restart the game after updating (there are new files).
+
+### New
+- Breath, fatigue and feign death get their own bars with moving art. Drag them where you like.
+- Flights get a sky bar, coloured for the city you are flying to.
+- Bubbles drift up your mana, embers rise in rage and sparks crackle on energy.
+- The level up card puts on a show: it pops in with light rays, a burst and confetti, lights run round the edge and your numbers arrive one by one.
+- The level up card always shows money made and money spent, in gold, silver and copper.
+- Switches to turn the new bar art off.
+
+The bar art is part of the Pillbox unit frames.
+
 ## 0.78.0
 
 Fully quit and restart the game after updating (there are new files).

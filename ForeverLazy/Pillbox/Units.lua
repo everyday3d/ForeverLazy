@@ -703,6 +703,8 @@ local function FlightTip(cast)
     GameTooltip:Show()
 end
 
+F.FlightTip = FlightTip
+
 -- how strong the fill is, without touching the words on top of it
 function F.FillGlow(cast, a)
     local tex = cast.GetStatusBarTexture and cast:GetStatusBarTexture()
@@ -801,6 +803,15 @@ local function Cast(f)
     local ride = f.spec.key == "player" and F.DB().playerFlight ~= false and FlightStatus() or nil
     cast.flight = ride
     cast:EnableMouse(ride ~= nil)            -- the tip needs the mouse; otherwise the strip stays out of the way of clicks
+    if f.spec.key == "player" and F.CastFlight then
+        if ride and F.FancyCast() then          -- the themed bar draws the ride
+            cast.finish = nil
+            cast:Hide()
+            F.CastFlight(ride)
+            return
+        end
+        F.CastFlight(nil)
+    end
     if ride then
         cast.name:SetText(ride.dest and ("Flying to " .. ride.dest) or "Flying")
         cast.channel, cast.finish = nil, nil

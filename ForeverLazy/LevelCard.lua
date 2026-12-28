@@ -76,6 +76,15 @@ local function Money(copper)
     return string.format("%dc", c)
 end
 
+-- the same on the card, each coin in its own colour
+local function Coins(copper)
+    local g, s, c = math.floor(copper / 10000), math.floor(copper / 100) % 100, copper % 100
+    local text = "|cffeda55f" .. c .. "c|r"
+    if g > 0 or s > 0 then text = "|cffc7c7cf" .. s .. "s|r " .. text end
+    if g > 0 then text = "|cffffd100" .. g .. "g|r " .. text end
+    return text
+end
+
 -- the game says when a boss falls, not when a dungeon is done: a dungeon counts as cleared when its last boss does. The
 -- newer dungeons, whose last boss is not listed here, show how many bosses fell instead
 local LAST = {}
@@ -124,10 +133,8 @@ function addon.LevelCardRows(card)
     if card.yards and card.yards >= 1 and addon.PedometerFormat then
         rows[#rows + 1] = { L("Distance walked"), addon.PedometerFormat(card.yards), ICONS .. ICON.walk }
     end
-    if (card.earned or 0) > 0 or (card.spent or 0) > 0 then
-        rows[#rows + 1] = { L("Money made"), Money(card.earned or 0), ICONS .. ICON.money }
-        rows[#rows + 1] = { L("Money spent"), Money(card.spent or 0), ICONS .. ICON.spent }
-    end
+    rows[#rows + 1] = { L("Money made"), Coins(card.earned or 0), ICONS .. ICON.money }
+    rows[#rows + 1] = { L("Money spent"), Coins(card.spent or 0), ICONS .. ICON.spent }
     rows[#rows + 1] = { L("Deaths"), tostring(card.deaths or 0), ICONS .. ICON.deaths }
     local dungeons = card.dungeons or {}
     for i = 1, math.min(#dungeons, SHOWN) do
@@ -238,6 +245,7 @@ function addon.ShowLevelCard(card)
     end
     frame:SetHeight(190 + math.max(0, #rows - 5) * 18)          -- dungeons make it taller
     if addon.DressLevelCard then addon.DressLevelCard(frame, card, rows) end      -- BoxerUI puts its dog on it
+    if _G.PillboxSparkle then _G.PillboxSparkle(frame, card.done and "level" or "soft") end      -- drifting stars
     frame.age = 0
     frame:SetAlpha(0)
     frame:Show()

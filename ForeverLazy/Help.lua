@@ -280,6 +280,12 @@ end
 -- What is new
 --------------------------------------------------------------------------------
 local NEW = {
+    { "0.79.0", {
+        "YOU LEVELED UP!!! CONFETTI! LIGHT RAYS! And it shows the MONEY you BLEW! AAAHHH!!!",
+        "You're DROWNING and the breath bar has BUBBLES! BUBBLES!! OHHH OHHHH!",
+        "Flights have a SKY! Mana BUBBLES! Rage is ON FIRE! Energy SPARKS!",
+        "RESTART THE GAME! The WHOLE GAME! Not a reload! OHHH OHHHH!",
+    } },
     { "0.78.0", {
         "LOOK AT THAT CAST BAR!!! EVERY SPELL has its OWN LOOK! EVERY ONE! All NINE CLASSES! AAAHHH!!!",
         "Drag it OFF your frame! It gets BIGGER! With a PICTURE! OHHH OHHHH!",

@@ -12,7 +12,6 @@ local MEDIA = "Interface\\AddOns\\" .. ADDON .. "\\media\\"
 local OWN_W, OWN_H, ICON = 360, 36, 36          -- the bar standing on its own
 local IN_H = 24                                 -- the bar on my frame (the mana bar it covers is about half that)
 local SHAPES, GAP = 12, 38
-local WIDE, TALL, INNER_W, INNER_H = OWN_W, OWN_H, OWN_W - 6, OWN_H - 6
 
 F.DEFAULTS.castFancy, F.DEFAULTS.castApart, F.DEFAULTS.castX, F.DEFAULTS.castY = true, false, -180, -232
 
@@ -240,48 +239,72 @@ local function Plate(parent, size)
     return words, back
 end
 
-local function Build()
-    if bar then return bar end
-    bar = CreateFrame("Frame", "PillboxUF_CastBar", UIParent, "BackdropTemplate")
-    bar:SetSize(WIDE, TALL)
-    bar:SetClampedToScreen(true)
-    bar:SetBackdrop({ bgFile = "Interface\\Tooltips\\UI-Tooltip-Background", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
-                      edgeSize = 12, insets = { left = 3, right = 3, top = 3, bottom = 3 } })
-    bar:SetBackdropColor(0.08, 0.11, 0.14, 0.95)
+-- a bar with a dark ground, a moving pattern, drifting bits, a bright edge and two lines of words. The other themed bars
+-- (BarArt.lua) are made of this too.
+local function Make(globalName)
+    local b = CreateFrame("Frame", globalName, UIParent, "BackdropTemplate")
+    b:SetClampedToScreen(true)
+    b:SetBackdrop({ bgFile = "Interface\\Tooltips\\UI-Tooltip-Background", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+                    edgeSize = 12, insets = { left = 3, right = 3, top = 3, bottom = 3 } })
+    b:SetBackdropColor(0.08, 0.11, 0.14, 0.95)
 
-    local icon = CreateFrame("Frame", nil, bar, "BackdropTemplate")
+    local icon = CreateFrame("Frame", nil, b, "BackdropTemplate")
     icon:SetSize(ICON + 4, ICON + 4)
-    icon:SetPoint("RIGHT", bar, "LEFT", -2, 0)
+    icon:SetPoint("RIGHT", b, "LEFT", -2, 0)
     icon:SetBackdrop({ edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 10 })
     icon.picture = icon:CreateTexture(nil, "ARTWORK")
     icon.picture:SetPoint("TOPLEFT", 3, -3)
     icon.picture:SetPoint("BOTTOMRIGHT", -3, 3)
     icon.picture:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-    bar.icon = icon
+    b.icon = icon
 
     -- the fill: a window that widens, over a pattern that stays put behind it
-    local fill = CreateFrame("Frame", nil, bar)
+    local fill = CreateFrame("Frame", nil, b)
     fill:SetPoint("TOPLEFT", 3, -3)
-    fill:SetSize(1, INNER_H)
     if fill.SetClipsChildren then fill:SetClipsChildren(true) end
     fill.ground = fill:CreateTexture(nil, "BACKGROUND")
     fill.ground:SetAllPoints()
     fill.shapes, fill.bits = {}, {}
     for i = 1, SHAPES do fill.shapes[i] = Art(fill, "ARTWORK") end
     for i = 1, 12 do fill.bits[i] = Art(fill, "OVERLAY") end
-    bar.fill = fill
+    b.fill = fill
 
-    local top = CreateFrame("Frame", nil, bar)
+    local top = CreateFrame("Frame", nil, b)
     top:SetAllPoints()
-    bar.top = top
-    bar.spark = top:CreateTexture(nil, "ARTWORK", nil, 2)          -- over the shades, under the words
-    bar.spark:SetSize(4, TALL + 4)
-    bar.glow = Art(top, "BACKGROUND", "dot")
-    bar.glow:SetPoint("CENTER", bar.spark, "CENTER")
-    bar.name, bar.nameBack = Plate(top, 14)
-    bar.name:SetWordWrap(false)
-    bar.time, bar.timeBack = Plate(top, 12)
+    b.top = top
+    b.spark = top:CreateTexture(nil, "ARTWORK", nil, 2)          -- over the shades, under the words
+    b.glow = Art(top, "BACKGROUND", "dot")
+    b.glow:SetPoint("CENTER", b.spark, "CENTER")
+    b.name, b.nameBack = Plate(top, 14)
+    b.name:SetWordWrap(false)
+    b.time, b.timeBack = Plate(top, 12)
+    return b
+end
 
+local function Fit(b, w, h)
+    b.w, b.h, b.iw, b.ih = w, h, w - 6, h - 6
+    b:SetSize(w, h)
+    b.fill:SetSize(1, b.ih)
+    for _, s in ipairs(b.fill.shapes) do s:SetSize(b.ih + 8, b.ih + 2) end
+    b.spark:SetSize(4, h + 4)
+    b.glow:SetSize(26, h + 14)
+    local base = b:GetFrameLevel()          -- the layers inside keep their order over the bar, wherever it has just been put
+    b.fill:SetFrameLevel(base + 1)
+    b.icon:SetFrameLevel(base + 1)
+    b.top:SetFrameLevel(base + 4)
+end
+
+local function Words(b, name, room)
+    b.name:SetWidth(0)
+    b.name:SetText(name)
+    if (b.name:GetStringWidth() or 0) > room then b.name:SetWidth(room) end
+end
+
+local function Build()
+    if bar then return bar end
+    bar = Make("PillboxUF_CastBar")
+    bar:SetScript("OnEnter", function(self) if self.flight and F.FlightTip then F.FlightTip(self) end end)
+    bar:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
     if F.Draggable then
         F.Draggable(bar, bar, "castX", "castY")
         local go = bar:GetScript("OnDragStart")
@@ -291,18 +314,19 @@ local function Build()
             if not bar.apart then F.CastLooksPull() end          -- pulled off the frame: it stands on its own from here
             if go then go(self, ...) end
         end)
-    end    bar:Hide()
+    end
+    bar:Hide()
     return bar
 end
-
 -- where the bar stands and how big it is: over my mana bar, or on its own (also when my frame is not there)
 local function Layout()
     local db = F.DB()
     local frames = F.Units and F.Units.frames
     local f = db.castApart ~= true and frames and frames.player or nil
     local apart = not (f and f.power and f.spec)
+    local w, h
     if apart then
-        WIDE, TALL = OWN_W, OWN_H
+        w, h = OWN_W, OWN_H
         bar:SetParent(UIParent)
         bar:SetFrameStrata("MEDIUM")
         if not bar.moving then
@@ -311,25 +335,14 @@ local function Layout()
         end
     else
         local edge = f.spec.height - f.spec.bodyX + 2          -- clear of the portrait
-        WIDE, TALL = f.spec.bodyW - edge, IN_H
+        w, h = f.spec.bodyW - edge, IN_H
         bar:SetParent(f.body or f)
         bar:SetFrameLevel(f.power:GetFrameLevel() + 4)
         bar:ClearAllPoints()
         bar:SetPoint("TOPLEFT", f.power, "TOPLEFT", edge, 1)
     end
-    INNER_W, INNER_H = WIDE - 6, TALL - 6
     bar.apart = apart
-    -- the layers inside keep their order over the bar, wherever it has just been put
-    local base = bar:GetFrameLevel()
-    bar.fill:SetFrameLevel(base + 1)
-    bar.icon:SetFrameLevel(base + 1)
-    bar.top:SetFrameLevel(base + 4)
-    bar:SetSize(WIDE, TALL)
-    bar.fill:SetHeight(INNER_H)
-    for _, s in ipairs(bar.fill.shapes) do s:SetSize(INNER_H + 8, INNER_H + 2) end
-    bar.spark:SetSize(4, TALL + 4)
-    bar.glow:SetSize(26, TALL + 14)
-    bar.icon:SetShown(apart)
+    Fit(bar, w, h)    bar.icon:SetShown(apart)
     bar.name:ClearAllPoints(); bar.name:SetPoint("LEFT", bar, "LEFT", apart and 14 or 10, 0)
     bar.time:ClearAllPoints(); bar.time:SetPoint("RIGHT", bar, "RIGHT", apart and -12 or -9, 0)
 end
@@ -347,7 +360,7 @@ function F.CastLooksPull()
     Layout()
 end
 
-local function Wear(look)
+local function Wear(bar, look)
     local fill = bar.fill
     bar.look = look
     local r, g, b = RGB(look.dark)
@@ -363,7 +376,7 @@ local function Wear(look)
 end
 
 -- where bit i is at time t: x, y from the fill's bottom left, how strong it shows, and its size
-local function Bit(move, i, t)
+local function Bit(move, i, t, INNER_W, INNER_H)
     local phase = (t * 0.7 + i * 0.137) % 1
     local x, y = (i * 67) % INNER_W, 4 + (i * 11) % (INNER_H - 8)
     local size = 9 + (i % 3) * 3
@@ -378,9 +391,9 @@ local function Bit(move, i, t)
     return x, y, shine, size
 end
 
-local function Draw(share, now)
+local function Draw(bar, share, now)
     local fill, look = bar.fill, bar.look
-    local wide = math.max(1, INNER_W * share)
+    local wide = math.max(1, bar.iw * share)
     fill:SetWidth(wide)
     for i, s in ipairs(fill.shapes) do
         local x = ((i - 1) * GAP + now * 24) % (SHAPES * GAP) - 36
@@ -388,7 +401,7 @@ local function Draw(share, now)
         s:SetPoint("LEFT", fill, "LEFT", x, 0)
     end
     for i, s in ipairs(fill.bits) do
-        local x, y, shine, size = Bit(look.move, i, now)
+        local x, y, shine, size = Bit(look.move, i, now, bar.iw, bar.ih)
         s:ClearAllPoints()
         s:SetPoint("CENTER", fill, "BOTTOMLEFT", x, y)
         s:SetSize(size, size)
@@ -405,8 +418,15 @@ local function Step()
         if now >= state.gone then state = nil; bar:Hide() end
         return
     end
-    local share, left = 1, nil
-    if state.preview then
+    local share, left, clock = 1, nil, nil
+    if state.flight then
+        local ride = state.flight
+        local gone = now - ride.start
+        if ride.total then
+            share = gone / ride.total
+            clock = ride.total - gone > 1 and F.Clock(ride.total - gone) or ""
+        else clock = F.Clock(gone) end          -- a route not flown before: the sky runs full and counts up
+    elseif state.preview then
         share = state.channel and 1 - (now % 4) / 4 or (now % 4) / 4
         left = 4 - now % 4
     elseif state.finish then
@@ -415,20 +435,19 @@ local function Step()
         left = state.finish - now
         share = state.channel and left / whole or (now - state.start) / whole
     end
-    bar.time:SetText(left and string.format("%.1f", left) or "")
-    bar.timeBack:SetShown(left ~= nil)
-    Draw(math.max(0, math.min(1, share)), now)
+    local said = clock or (left and string.format("%.1f", left)) or ""
+    bar.time:SetText(said)
+    bar.timeBack:SetShown(said ~= "")
+    Draw(bar, math.max(0, math.min(1, share)), now)
 end
 
 local function Begin(name, picture, start, finish, channel, preview)
     Build()
     Layout()
-    Wear(F.CastLook(name))
+    Wear(bar, F.CastLook(name))
+    bar.flight = nil
     bar.icon.picture:SetTexture(picture or "Interface\\Icons\\INV_Misc_QuestionMark")
-    bar.name:SetWidth(0)
-    bar.name:SetText(name)
-    local room = WIDE - (bar.apart and 80 or 56)          -- the rest is the time's
-    if (bar.name:GetStringWidth() or 0) > room then bar.name:SetWidth(room) end
+    Words(bar, name, bar.w - (bar.apart and 80 or 56))          -- the rest is the time's
     state = { start = start, finish = finish, channel = channel, preview = preview }
     bar:EnableMouse(preview and true or false)
     bar:SetScript("OnUpdate", Step)
@@ -437,6 +456,40 @@ local function Begin(name, picture, start, finish, channel, preview)
 end
 
 local function Visible(v) return v ~= nil and not F.Hidden(v) end
+
+-- the sky a flight is drawn on, coloured for where it goes
+local SKIES = {
+    { "Stormwind", "0b2a5c", "4a90e0", "fff2c0" }, { "Ironforge", "3c1810", "c0603c", "ffe0b0" },
+    { "Darnassus", "241452", "8a5cd0", "d8ffd8" }, { "Orgrimmar", "4a1404", "e0581c", "ffe0a0" },
+    { "Undercity", "142410", "5c9030", "e0c0ff" }, { "Thunder Bluff", "3c2c10", "b89050", "f0ffc0" },
+}
+local function Sky(dest)
+    for _, s in ipairs(SKIES) do
+        if dest and dest:find(s[1], 1, true) then return L(s[2], s[3], s[4], "cloud", "wing", "fly") end
+    end
+    return L("0c3460", "5ca8e0", "ffffff", "cloud", "wing", "fly")
+end
+
+-- a flight takes the themed bar (Units.lua says when it starts, changes and ends)
+function F.CastFlight(ride)
+    if not ride then
+        if state and state.flight then state = nil; bar:Hide() end
+        if bar then bar.flight = nil end
+        return
+    end
+    Build()
+    Layout()
+    Wear(bar, Sky(ride.dest))
+    local horde = UnitFactionGroup and UnitFactionGroup("player") == "Horde"
+    bar.icon.picture:SetTexture("Interface\\Icons\\Ability_Mount_" .. (horde and "Wyvern_01" or "Gryphon_01"))
+    Words(bar, ride.dest and ("Flying to " .. ride.dest) or "Flying", bar.w - (bar.apart and 80 or 56))
+    bar.flight = ride
+    state = { flight = ride }
+    bar:EnableMouse(true)          -- the details on the mouse-over
+    bar:SetScript("OnUpdate", Step)
+    bar:Show()
+    Step()
+end
 
 -- what I am casting right now, onto the bar; nothing being cast clears it
 local function Cast()
@@ -450,7 +503,7 @@ local function Cast()
     if UnitCastingInfo then ok, name, _, picture, start, finish = pcall(UnitCastingInfo, "player") end
     if not (ok and type(name) ~= "nil") and UnitChannelInfo then ok, name, _, picture, start, finish = pcall(UnitChannelInfo, "player"); channel = true end
     if not (ok and type(name) ~= "nil") then
-        if state and not state.gone and not state.preview then state = nil; bar:Hide() end
+        if state and not state.gone and not state.preview and not state.flight then state = nil; bar:Hide() end
         return
     end
     if not Visible(name) then return end
@@ -481,6 +534,8 @@ for _, e in ipairs({ "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_DELAYED", "UNIT_SPE
     end)
 end
 F.On("UNIT_SPELLCAST_INTERRUPTED", function(_, unit) if unit == "player" then Interrupted() end end)
+
+F.ArtKit = { Make = Make, Fit = Fit, Wear = Wear, Draw = Draw, Words = Words, Look = L, RGB = RGB, MEDIA = MEDIA }
 
 -- while the frames are being arranged, a stand-in cast shows, to be dragged
 local since = 0
