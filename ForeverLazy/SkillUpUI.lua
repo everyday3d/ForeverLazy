@@ -23,6 +23,8 @@ if addon.skillQuiet then
 end
 local api = ns.api
 local Print = addon.Print
+-- rounded corners, when the look that is loaded has them (square is better than no planner)
+local function Round(f, r) if addon.Look and addon.Look.Round then addon.Look.Round(f, r) end end
 local function LookClose(b) return addon.Look and addon.Look.SkinClose(b) or b end
 
 local CALLER = ADDON
@@ -317,12 +319,60 @@ local function Fnt(fs, size, c, flags)
 end
 local function Tint(tex, c, a) tex:SetColorTexture(c[1], c[2], c[3], a or c[4] or 1) end
 
+-- the pictures: an item or profession icon cut round, on a coloured ring
+local PROF_ICON = { Alchemy = "Trade_Alchemy", Blacksmithing = "Trade_BlackSmithing", Cooking = "INV_Misc_Food_15", Enchanting = "Trade_Engraving",
+    Engineering = "Trade_Engineering", ["First Aid"] = "Spell_Holy_SealOfSacrifice", Leatherworking = "INV_Misc_ArmorKit_17", Tailoring = "Trade_Tailoring" }
+local function ItemIcon(id)
+    local icon = id and ((C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(id)) or (GetItemIcon and GetItemIcon(id)))
+    return icon or "Interface\\Icons\\INV_Misc_QuestionMark"
+end
+local function Medal(parent, size)
+    local m = CreateFrame("Frame", nil, parent)
+    m:SetSize(size, size)
+    m.ring = m:CreateTexture(nil, "ARTWORK"); m.ring:SetAllPoints()
+    m.ring:SetColorTexture(1, 1, 1, 1)
+    pcall(function()
+        local edge = m:CreateMaskTexture()
+        edge:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+        edge:SetAllPoints(m.ring)
+        m.ring:AddMaskTexture(edge)
+    end)
+    m.icon = m:CreateTexture(nil, "OVERLAY")
+    m.icon:SetPoint("TOPLEFT", 2, -2); m.icon:SetPoint("BOTTOMRIGHT", -2, 2)
+    pcall(function()
+        local mask = m:CreateMaskTexture()
+        mask:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+        mask:SetAllPoints(m.icon)
+        m.icon:AddMaskTexture(mask)
+    end)
+    m:SetScript("OnEnter", function(self)
+        local id = rawget(self, "item")
+        if not (id and GameTooltip and GameTooltip.SetItemByID) then return end
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); GameTooltip:SetItemByID(id); GameTooltip:Show()
+    end)
+    m:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+    function m.show(texture, ring, item)
+        m.icon:SetTexture(texture)
+        m.ring:SetVertexColor(ring[1], ring[2], ring[3], 1)
+        m.item = item
+        m:EnableMouse(item and true or false)
+        m:Show()
+    end
+    return m
+end
+local function RowMedal(r, size)
+    if not rawget(r, "art") then r.art = Medal(r, size) end
+    r.art:SetSize(size, size); r.art:ClearAllPoints()
+    return r.art
+end
+
 local function NewRow(parent)
     local r = CreateFrame("Frame", nil, parent)
     r:SetWidth(ROW_W)
     r.bg = r:CreateTexture(nil, "BACKGROUND"); r.bg:SetAllPoints()
     r.stripe = r:CreateTexture(nil, "BORDER")
-    r.stripe:SetPoint("TOPLEFT"); r.stripe:SetPoint("BOTTOMLEFT"); r.stripe:SetWidth(3)
+    r.stripe:SetPoint("TOPLEFT", 3, -6); r.stripe:SetPoint("BOTTOMLEFT", 3, 6); r.stripe:SetWidth(3)
+    Round(r, 9)
     r.rule = r:CreateTexture(nil, "BORDER")
     r.rule:SetPoint("BOTTOMLEFT"); r.rule:SetPoint("BOTTOMRIGHT"); r.rule:SetHeight(1)
     r.num = Fnt(r:CreateFontString(nil, "OVERLAY"), 18, C.muted, "OUTLINE")
@@ -335,13 +385,27 @@ local function NewRow(parent)
     return r
 end
 
+-- a row's ground: rounded with a faint teal edge (nothing at all when no alpha is given)
+local function Ground(r, c, a)
+    if r.roundKit then
+        r:SetBackdropColor(c[1], c[2], c[3], a or 0)
+        r:SetBackdropBorderColor(C.teal[1], C.teal[2], C.teal[3], a and 0.22 or 0)
+    elseif a then
+        Tint(r.bg, c, a); r.bg:Show()
+    end
+end
+
 local function Clear(r)
+    Ground(r, C.card)
     r:SetAlpha(1)
     r.onClick = nil; r:EnableMouse(false)
     r.title:SetWidth(0)
     r.bg:Hide(); r.stripe:Hide(); r.rule:Hide(); r.track:Hide(); r.fill:Hide()
     for _, fs in ipairs({ r.num, r.title, r.sub, r.right }) do fs:SetText(""); fs:ClearAllPoints() end
     if rawget(r, "craft") then r.craft:Hide() end
+    if rawget(r, "art") then r.art:Hide() end
+    if rawget(r, "gem") then r.gem:Hide() end
+    if rawget(r, "fade") then r.fade:Hide() end
     if rawget(r, "lack") then r.lack:Hide() end
     if rawget(r, "make") then r.make:Hide() end
     for _, p in ipairs(rawget(r, "parts") or {}) do p.text:Hide(); p.button:Hide() end
@@ -366,11 +430,12 @@ local function Tell(msg)
             f:SetScript("OnDragStart", f.StartMoving); f:SetScript("OnDragStop", f.StopMovingOrSizing)
             f:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 10, insets = { left = 2, right = 2, top = 2, bottom = 2 } })
             f:SetBackdropColor(0.04, 0.06, 0.1, 0.96); f:SetBackdropBorderColor(0.31, 0.82, 0.77, 0.8)
+            Round(f, 14)
             local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
             title:SetPoint("TOPLEFT", 12, -10); title:SetText("Crafting")
             f.text = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
             f.text:SetPoint("TOPLEFT", 12, -30); f.text:SetWidth(356); f.text:SetJustifyH("LEFT"); f.text:SetSpacing(3)
-            local x = CreateFrame("Button", nil, f, "UIPanelCloseButton")
+            local x = LookClose(CreateFrame("Button", nil, f, "UIPanelCloseButton"))
             x:SetPoint("TOPRIGHT", 2, 2)
             x:SetScript("OnClick", function() f:Hide(); while #said > 0 do table.remove(said) end end)
             box = f
@@ -544,6 +609,7 @@ local function GlassButton(parent, text, w)
     label:SetPoint("CENTER"); label:SetText(text)
     b:SetScript("OnEnter", function() Paint(true) end)
     b:SetScript("OnLeave", function() Paint(false) end)
+    Round(b, 10)
     Paint(false)
     b.label = label
     return b
@@ -553,9 +619,19 @@ local STYLE = {}
 function STYLE.head(r, it)
     Clear(r); r:SetHeight(28)
     Fnt(r.title, 12, C.teal, "OUTLINE")
-    r.title:SetPoint("BOTTOMLEFT", 2, 5); r.title:SetText(it.text)
+    r.title:SetPoint("BOTTOMLEFT", 18, 6); r.title:SetText(it.text)
+    if not rawget(r, "gem") then
+        r.gem = r:CreateTexture(nil, "OVERLAY"); r.gem:SetSize(7, 7)
+        pcall(function() r.gem:SetRotation(math.rad(45)) end)
+        r.fade = r:CreateTexture(nil, "ARTWORK"); r.fade:SetPoint("BOTTOMLEFT"); r.fade:SetPoint("BOTTOMRIGHT"); r.fade:SetHeight(2)
+    end
+    Tint(r.gem, C.gold, 1); r.gem:ClearAllPoints(); r.gem:SetPoint("BOTTOMLEFT", 4, 8); r.gem:Show()
+    r.fade:SetColorTexture(1, 1, 1, 1)
+    if not pcall(function() r.fade:SetGradient("HORIZONTAL", CreateColor(C.teal[1], C.teal[2], C.teal[3], 0.9), CreateColor(C.teal[1], C.teal[2], C.teal[3], 0)) end) then
+        Tint(r.fade, C.teal, 0.4)
+    end
+    r.fade:Show()
     if it.right then Fnt(r.right, 11, C.muted); r.right:SetPoint("BOTTOMRIGHT", -4, 5); r.right:SetText(it.right) end
-    Tint(r.rule, C.edge, 0.6); r.rule:Show()
 end
 function STYLE.note(r, it)
     Clear(r)
@@ -566,11 +642,16 @@ end
 function STYLE.step(r, it)
     Clear(r); r:SetHeight(52)
     local st = it.st
-    Tint(r.bg, C.card, it.now and 0.95 or 0.7); r.bg:Show()
+    Ground(r, C.card, it.now and 0.95 or 0.7)
     Tint(r.stripe, it.done and C.green or (it.now and C.gold or C.edge), 1); r.stripe:Show()
-    Fnt(r.num, 20, it.now and C.gold or C.muted, "OUTLINE"); r.num:SetPoint("LEFT", 14, 2); r.num:SetText(tostring(it.index))
+    local art = RowMedal(r, 34)
+    art:SetPoint("TOPLEFT", 12, -9)
+    art.show(st.r.i and ItemIcon(st.r.i) or ("Interface\\Icons\\" .. (PROF_ICON[it.plan.prof] or "INV_Misc_QuestionMark")),
+        it.done and C.green or (it.now and C.gold or C.teal), st.r.i)
+    if not rawget(r, "badge") then r.badge = CreateFrame("Frame", nil, art); r.badge:SetAllPoints(); r.num = r.badge:CreateFontString(nil, "OVERLAY") end
+    Fnt(r.num, 12, it.now and C.gold or C.text, "OUTLINE"); r.num:ClearAllPoints(); r.num:SetPoint("BOTTOMRIGHT", art, "BOTTOMRIGHT", 3, -3); r.num:SetText(tostring(it.index))
     Fnt(r.title, 13, C.text)
-    r.title:SetPoint("TOPLEFT", 44, -9); r.title:SetPoint("RIGHT", r, "RIGHT", -110, 0); r.title:SetJustifyH("LEFT")
+    r.title:SetPoint("TOPLEFT", 56, -9); r.title:SetPoint("RIGHT", r, "RIGHT", -110, 0); r.title:SetJustifyH("LEFT")
     r.title:SetText(string.format("%s until skill %d", st.r.n, st.to))     -- a skill to stop at, not a number to make
     local how
     if st.known then how = "you know it"
@@ -578,15 +659,15 @@ function STYLE.step(r, it)
     elseif st.byItem then how = "learn it from the recipe in your bags"
     else how = string.format("learn it at a trainer for %s%s", st.estimated and "about " or "", SU.Money(st.fee)) end
     Fnt(r.sub, 10, C.muted)
-    r.sub:SetPoint("TOPLEFT", 44, -28); r.sub:SetPoint("RIGHT", r, "RIGHT", -12, 0); r.sub:SetJustifyH("LEFT"); r.sub:SetText(string.format("From %d  -  usually about %d crafts, materials for %d  -  %s", st.from, math.ceil(st.expected - 1e-9), st.safe, how))
+    r.sub:SetPoint("TOPLEFT", 56, -28); r.sub:SetPoint("RIGHT", r, "RIGHT", -12, 0); r.sub:SetJustifyH("LEFT"); r.sub:SetText(string.format("From %d  -  usually about %d crafts, materials for %d  -  %s", st.from, math.ceil(st.expected - 1e-9), st.safe, how))
     Fnt(r.right, 13, C.gold); r.right:SetPoint("TOPRIGHT", -12, -9); r.right:SetText(SU.Money(st.cost))
     -- where this step sits in the whole climb
     local span = math.max(1, it.plan.to - it.plan.from)
-    local w = ROW_W - 56
+    local w = ROW_W - 68
     Tint(r.track, C.edge, 0.45); r.track:ClearAllPoints()
-    r.track:SetPoint("BOTTOMLEFT", 44, 6); r.track:SetSize(w, 3); r.track:Show()
+    r.track:SetPoint("BOTTOMLEFT", 56, 6); r.track:SetSize(w, 3); r.track:Show()
     Tint(r.fill, it.done and C.green or (it.now and C.gold or C.teal), 1); r.fill:ClearAllPoints()
-    r.fill:SetPoint("BOTTOMLEFT", 44 + w * (st.from - it.plan.from) / span, 6)
+    r.fill:SetPoint("BOTTOMLEFT", 56 + w * (st.from - it.plan.from) / span, 6)
     r.fill:SetSize(math.max(3, w * (st.to - st.from) / span), 3); r.fill:Show()
     if it.done then r:SetAlpha(0.55) end
     -- the step you are on gets a button (not Enchanting: each enchant needs an item picked)
@@ -602,7 +683,7 @@ function STYLE.step(r, it)
         if #short > 0 then
             if not rawget(r, "lack") then r.lack = r:CreateFontString(nil, "OVERLAY") end
             Fnt(r.lack, 10, C.red)
-            r.lack:ClearAllPoints(); r.lack:SetPoint("TOPLEFT", 44, -44); r.lack:SetPoint("RIGHT", r, "RIGHT", -10, 0)
+            r.lack:ClearAllPoints(); r.lack:SetPoint("TOPLEFT", 56, -44); r.lack:SetPoint("RIGHT", r, "RIGHT", -10, 0)
             r.lack:SetJustifyH("LEFT"); r.lack:SetText("Missing: " .. table.concat(short, ", "))
             r.lack:Show()
             r:SetHeight(52 + math.max(14, math.ceil((r.lack.GetStringHeight and tonumber(r.lack:GetStringHeight())) or 14)))
@@ -619,7 +700,7 @@ function STYLE.step(r, it)
                 local p = r.parts[shown]
                 if not p then p = { text = r:CreateFontString(nil, "OVERLAY"), button = GlassButton(r, "Craft", 74) }; r.parts[shown] = p end
                 Fnt(p.text, 11, C.text)
-                p.text:ClearAllPoints(); p.text:SetPoint("TOPLEFT", 44, -(y + (shown - 1) * 22 + 3))
+                p.text:ClearAllPoints(); p.text:SetPoint("TOPLEFT", 56, -(y + (shown - 1) * 22 + 3))
                 p.text:SetText(string.format("%s: you have %d of %d", Name(need[1]), bags, want))
                 p.button:ClearAllPoints(); p.button:SetPoint("TOPRIGHT", -10, -(y + (shown - 1) * 22))
                 p.button.label:SetText("Craft " .. part.n)
@@ -632,9 +713,17 @@ function STYLE.step(r, it)
 end
 function STYLE.line(r, it)
     Clear(r); r:SetHeight(24)
-    Tint(r.bg, C.card, 0.45); r.bg:Show()
+    Ground(r, C.card, 0.45)
     Tint(r.stripe, it.colour or C.edge, 1); r.stripe:Show()
-    Fnt(r.title, 12, C.text); r.title:SetPoint("LEFT", 12, 0); r.title:SetText(it.text)
+    local x = 12
+    if it.id then
+        r:SetHeight(30)
+        local art = RowMedal(r, 24)
+        art:SetPoint("LEFT", 10, 0)
+        art.show(ItemIcon(it.id), it.colour or C.edge, it.id)
+        x = 42
+    end
+    Fnt(r.title, 12, C.text); r.title:SetPoint("LEFT", x, 0); r.title:SetText(it.text)
     if it.right then Fnt(r.right, 11, it.rightColour or C.muted); r.right:SetPoint("RIGHT", it.part and -86 or -10, 0); r.right:SetText(it.right) end
     if it.click then r.onClick = it.click; r:EnableMouse(true) end
     if it.part then
@@ -677,7 +766,7 @@ local function PlanItems(p, skill)
     if p.extraLearn and #p.extraLearn > 0 then
         Add({ kind = "head", text = "Also learn, to make parts yourself" })
         for _, e in ipairs(p.extraLearn) do
-            Add({ kind = "line", text = e.r.n, right = (e.estimated and "about " or "") .. SU.Money(e.fee), rightColour = C.gold, colour = C.teal })
+            Add({ kind = "line", id = e.r.i, text = e.r.n, right = (e.estimated and "about " or "") .. SU.Money(e.fee), rightColour = C.gold, colour = C.teal })
         end
     end
     local makes = {}
@@ -685,7 +774,7 @@ local function PlanItems(p, skill)
     table.sort(makes, function(a, b) return Name(a.id) < Name(b.id) end)
     if #makes > 0 then
         Add({ kind = "head", text = "Make along the way" })
-        for _, m in ipairs(makes) do Add({ kind = "line", text = Name(m.id), right = "x " .. m.n, colour = C.teal, part = SU.Part(m.id, p.prof, m.n - ((GetItemCount and GetItemCount(m.id)) or 0)) }) end
+        for _, m in ipairs(makes) do Add({ kind = "line", id = m.id, text = Name(m.id), right = "x " .. m.n, colour = C.teal, part = SU.Part(m.id, p.prof, m.n - ((GetItemCount and GetItemCount(m.id)) or 0)) }) end
     end
     local list = {}
     for id, n in pairs(p.mats) do list[#list + 1] = { id = id, n = n, need = p.need[id] or 0 } end
@@ -697,7 +786,7 @@ local function PlanItems(p, skill)
         if m.need == 0 then colour, right = C.green, string.format("%d needed - you have them", m.n)
         elseif have > 0 then colour, right = C.amber, string.format("%d needed - have %d, buy %d", m.n, have, m.need)
         else colour, right = C.red, string.format("%d needed - buy %d", m.n, m.need) end
-        Add({ kind = "line", text = Name(m.id), right = right, rightColour = colour, colour = colour, part = SU.Part(m.id, p.prof, m.need) })
+        Add({ kind = "line", id = m.id, text = Name(m.id), right = right, rightColour = colour, colour = colour, part = SU.Part(m.id, p.prof, m.need) })
     end
     return items
 end
@@ -783,6 +872,8 @@ function Show()
     local skills = MySkills()
     local mine = skills[chosenProf]
     local skill = mine and mine.rank or 1
+    if win.stats[1].art then win.stats[1].art.icon:SetTexture("Interface\\Icons\\" .. (PROF_ICON[chosenProf] or "INV_Misc_Book_09")) end
+    if win.progress then win.progress(0) end
     local labels = browsing and { "Your skill", "Recipes", "You know" } or { "Skill", "Whole plan", "Still to pay" }
     for i, s in ipairs(win.stats) do if s.cap then s.cap:SetText(labels[i]) end end
     if browsing then
@@ -804,6 +895,7 @@ function Show()
         win.stats[1].value:SetText(tostring(plan.from)); win.stats[2].value:SetText("-"); win.stats[3].value:SetText("-")
     else
         win.stats[1].value:SetText(string.format("%d to %d", plan.from, plan.to))
+        if win.progress and plan.to > 0 then win.progress(skill / plan.to) end
         win.stats[2].value:SetText(SU.Money(plan.total + plan.fees))
         win.stats[3].value:SetText(SU.Money(plan.toBuy + plan.fees))
     end
@@ -871,14 +963,20 @@ local function Chip(parent, text, w, primary, fn)
     b.label:SetPoint("CENTER")
     b.label:SetText(text)
     local on, hover = false, false
+    Round(b, 11)
     local function Paint()
-        if primary or on then
-            Tint(b.bg, C.gold, hover and 1 or 0.92)
-            b.label:SetTextColor(C.goldDark[1], C.goldDark[2], C.goldDark[3])
+        local gold = primary or on
+        local c, a = { 1, 1, 1 }, hover and 0.16 or 0.07
+        if gold then c, a = C.gold, hover and 1 or 0.92 end
+        if b.roundKit then
+            b:SetBackdropColor(c[1], c[2], c[3], a)
+            local e = gold and C.gold or C.teal
+            b:SetBackdropBorderColor(e[1], e[2], e[3], (gold or hover) and 0.9 or 0.45)
         else
-            Tint(b.bg, { 1, 1, 1 }, hover and 0.16 or 0.07)
-            b.label:SetTextColor(C.text[1], C.text[2], C.text[3])
+            Tint(b.bg, c, a)
         end
+        local t = gold and C.goldDark or C.text
+        b.label:SetTextColor(t[1], t[2], t[3])
     end
     function b.light(state) on = state and true or false; Paint() end
     b:SetScript("OnEnter", function() hover = true; Paint() end)
@@ -893,14 +991,12 @@ local function Field(parent, w, hint, numeric)
     local box = CreateFrame("Frame", nil, parent)
     box:SetSize(w, 24)
     box:SetFrameLevel((parent:GetFrameLevel() or 1) + 8)
-    local bg = box:CreateTexture(nil, "BACKGROUND"); bg:SetAllPoints(); Tint(bg, { 0.02, 0.03, 0.06 }, 0.9)
-    for _, side in ipairs({ "TOP", "BOTTOM" }) do
-        local e = box:CreateTexture(nil, "BORDER")
-        e:SetPoint(side .. "LEFT"); e:SetPoint(side .. "RIGHT"); e:SetHeight(1); Tint(e, C.edge, 0.9)
-    end
-    for _, side in ipairs({ "LEFT", "RIGHT" }) do
-        local e = box:CreateTexture(nil, "BORDER")
-        e:SetPoint("TOP" .. side); e:SetPoint("BOTTOM" .. side); e:SetWidth(1); Tint(e, C.edge, 0.9)
+    Round(box, 11)
+    if box.roundKit then
+        box:SetBackdropColor(0.02, 0.03, 0.06, 0.9)
+        box:SetBackdropBorderColor(C.teal[1], C.teal[2], C.teal[3], 0.5)
+    else
+        local bg = box:CreateTexture(nil, "BACKGROUND"); bg:SetAllPoints(); Tint(bg, { 0.02, 0.03, 0.06 }, 0.9)
     end
     local eb = CreateFrame("EditBox", nil, box)
     eb:SetPoint("TOPLEFT", 7, -3); eb:SetPoint("BOTTOMRIGHT", -7, 3)
@@ -930,7 +1026,8 @@ local function Build()
     f:SetFrameStrata("DIALOG")
     f:SetClampedToScreen(true)
     f:SetMovable(true); f:EnableMouse(true); f:RegisterForDrag("LeftButton")
-    f:SetScript("OnDragStart", f.StartMoving); f:SetScript("OnDragStop", f.StopMovingOrSizing)
+    f:SetScript("OnDragStart", function(self) if not rawget(self, "docked") then self:StartMoving() end end)     -- not out of the profession window
+    f:SetScript("OnDragStop", f.StopMovingOrSizing)
     if addon.Look then addon.Look.Backdrop(f, 0.97) end
     f.rows, f.stats, f.goalChips, f.tabs = {}, {}, {}, {}
     -- the drawn artwork: warm and cool light in the body, a workbench of tools along the top
@@ -958,18 +1055,25 @@ local function Build()
         b:EnableMouse(true)
         if b.RegisterForClicks then b:RegisterForClicks("LeftButtonUp") end
         b.prof = prof
-        local box = b:CreateTexture(nil, "BACKGROUND"); box:SetAllPoints(); Tint(box, C.gold, 0)
-        local dim = b:CreateTexture(nil, "ARTWORK")
-        dim:SetPoint("TOPLEFT", 2, -2); dim:SetPoint("TOPRIGHT", -2, -2); dim:SetHeight(42); Tint(dim, { 0.03, 0.04, 0.09 }, 0.62); dim:Hide()
+        Round(b, 12)
+        local box
+        if not b.roundKit then box = b:CreateTexture(nil, "BACKGROUND"); box:SetAllPoints() end
         local line = b:CreateTexture(nil, "OVERLAY")
         line:SetPoint("BOTTOM", 0, 1); line:SetSize(44, 3); Tint(line, C.gold, 1); line:Hide()
         local fs = Fnt(b:CreateFontString(nil, "OVERLAY"), 9, { 0.95, 0.9, 0.7 })
         fs:SetPoint("BOTTOM", 0, 6); fs:SetWidth(54); fs:SetWordWrap(false); fs:SetJustifyH("CENTER"); fs:SetText(label)
         local chosen, off, hover = false, false, false
         local function Paint()
-            Tint(box, hover and { 1, 1, 1 } or C.gold, chosen and 0.20 or (hover and 0.10 or 0))
+            local tint = hover and { 1, 1, 1 } or C.gold
+            local a = chosen and 0.20 or (hover and 0.10 or 0)
+            if off and not chosen and not hover then tint, a = { 0.03, 0.04, 0.09 }, 0.55 end     -- not one of yours: dimmed
+            if b.roundKit then
+                b:SetBackdropColor(tint[1], tint[2], tint[3], a)
+                b:SetBackdropBorderColor(C.gold[1], C.gold[2], C.gold[3], chosen and 0.8 or 0)
+            else
+                Tint(box, tint, a)
+            end
             line:SetShown(chosen)
-            dim:SetShown(off and not chosen)
             local c = chosen and C.gold or (off and C.muted or { 0.95, 0.9, 0.7 })
             fs:SetTextColor(c[1], c[2], c[3])
         end
@@ -1023,14 +1127,30 @@ local function Build()
         local card = CreateFrame("Frame", nil, f)
         card:SetSize(168, 44)
         card:SetPoint("TOPLEFT", f, "TOPLEFT", 18 + (i - 1) * 176, -122)
-        local bg = card:CreateTexture(nil, "BACKGROUND"); bg:SetAllPoints(); Tint(bg, C.card, 0.9)
-        local top = card:CreateTexture(nil, "BORDER")
-        top:SetPoint("TOPLEFT"); top:SetPoint("TOPRIGHT"); top:SetHeight(2); Tint(top, i == 3 and C.gold or C.teal, 0.9)
+        Round(card, 11)
+        local accent = i == 3 and C.gold or C.teal
+        if card.roundKit then
+            card:SetBackdropColor(C.card[1], C.card[2], C.card[3], 0.9)
+            card:SetBackdropBorderColor(accent[1], accent[2], accent[3], 0.75)
+        else
+            local bg = card:CreateTexture(nil, "BACKGROUND"); bg:SetAllPoints(); Tint(bg, C.card, 0.9)
+        end
         local value = Fnt(card:CreateFontString(nil, "OVERLAY"), 16, i == 3 and C.gold or C.text, "OUTLINE")
-        value:SetPoint("TOPLEFT", 10, -9)
+        value:SetPoint("TOPLEFT", 44, -8)
+        local art = Medal(card, 28)
+        art:SetPoint("LEFT", 9, 0)
+        art.show("Interface\\Icons\\" .. ({ "INV_Misc_Book_09", "INV_Misc_Coin_01", "INV_Misc_Bag_08" })[i], i == 3 and C.gold or C.teal)
         local cap = Fnt(card:CreateFontString(nil, "OVERLAY"), 10, C.muted)
-        cap:SetPoint("BOTTOMLEFT", 10, 6); cap:SetText(label)
-        f.stats[i] = { frame = card, value = value, cap = cap }
+        cap:SetPoint("BOTTOMLEFT", 44, 8); cap:SetText(label)
+        f.stats[i] = { frame = card, value = value, cap = cap, art = art }
+        if i == 1 then
+            local track = card:CreateTexture(nil, "ARTWORK"); track:SetPoint("BOTTOMLEFT", 44, 4); track:SetSize(112, 3); Tint(track, C.edge, 0.6)
+            local fill = card:CreateTexture(nil, "OVERLAY"); fill:SetPoint("BOTTOMLEFT", 44, 4); fill:SetSize(1, 3); Tint(fill, C.teal, 1)
+            function f.progress(part)
+                part = math.max(0, math.min(1, tonumber(part) or 0))
+                track:SetShown(part > 0); fill:SetShown(part > 0); fill:SetWidth(math.max(1, 112 * part))
+            end
+        end
     end
 
     local scroll = CreateFrame("ScrollFrame", nil, f, "UIPanelScrollFrameTemplate")
@@ -1167,13 +1287,26 @@ end
 
 local craftButtons = {}
 
--- opened from the profession window's tab, the planner is one of its pages: it sits over the window, with a solid
--- backing so nothing shows round it. The window stays open underneath, which the game needs for Craft.
+-- opened from the profession window's tab, the planner is one of its pages: it takes the window's size (scaled to its
+-- width, the list getting the height that is left), so it is one panel and not a panel on a black square. The window
+-- stays open underneath, which the game needs for Craft.
 local cover
 local function Covering() return cover ~= nil and cover:IsShown() end
+local function Fit(f)
+    local w, h = f.GetWidth and tonumber(f:GetWidth()), f.GetHeight and tonumber(f:GetHeight())
+    local theirs = f.GetEffectiveScale and tonumber(f:GetEffectiveScale())
+    local ours = UIParent and UIParent.GetEffectiveScale and tonumber(UIParent:GetEffectiveScale())
+    if not (w and h and w > 0 and h > 0) then return end
+    local ratio = (theirs and ours and ours > 0) and theirs / ours or 1
+    local scale = math.max(0.8, math.min(1.4, (w + 4) * ratio / 580))
+    win:SetScale(scale)
+    win:SetSize(580, math.max(460, (h + 4) * ratio / scale))
+end
 local function Uncover()
     if not Covering() then return end
     cover:Hide()
+    win.docked = nil
+    win:SetScale(1); win:SetSize(580, 620)
     win:ClearAllPoints(); win:SetPoint("CENTER")
 end
 local function CoverWindow(f)
@@ -1181,11 +1314,18 @@ local function CoverWindow(f)
     if not cover then
         cover = CreateFrame("Frame", nil, win)
         cover:EnableMouse(true)          -- clicks must not reach the window underneath
-        local back = cover:CreateTexture(nil, "BACKGROUND")
-        back:SetAllPoints(); back:SetColorTexture(0.03, 0.04, 0.08, 1)
+        Round(cover, 14)     -- the same shape as the planner, so no corners stick out
+        if cover.roundKit then
+            cover:SetBackdropColor(0.03, 0.04, 0.08, 1)
+        else
+            local back = cover:CreateTexture(nil, "BACKGROUND")
+            back:SetAllPoints(); back:SetColorTexture(0.03, 0.04, 0.08, 1)
+        end
         win:HookScript("OnHide", Uncover)
         f:HookScript("OnHide", function() if Covering() then win:Hide() end end)
     end
+    win.docked = true
+    Fit(f)
     win:ClearAllPoints(); win:SetPoint("CENTER", f, "CENTER", 0, 0)
     win:SetFrameLevel(math.max(win:GetFrameLevel() or 1, (f:GetFrameLevel() or 1) + 100))
     cover:ClearAllPoints()

@@ -5,7 +5,7 @@
 <p align="center">
   <img alt="Game" src="https://img.shields.io/badge/WoW-Forever-4db8ff?style=for-the-badge">
   <img alt="Interface" src="https://img.shields.io/badge/interface-16001-ffd94d?style=for-the-badge">
-  <img alt="Version" src="https://img.shields.io/badge/version-0.76.0-6bd16b?style=for-the-badge">
+  <img alt="Version" src="https://img.shields.io/badge/version-0.77.0-6bd16b?style=for-the-badge">
   <img alt="License" src="https://img.shields.io/badge/license-GPL--3.0-ff9ad5?style=for-the-badge">
 </p>
 
@@ -33,6 +33,12 @@ It knows your quests, your bags, your professions and the MAP, and its COMPASS p
 Type `/lazy debug` in chat. It prints your version and any errors from this addon since you logged in. Do the thing that goes wrong, then type it. Screenshot the lines and send them with your report.
 
 ---
+
+## What's new in 0.77.0
+
+- A list of your characters in the bags, and tabs for bags, bank and mail.
+- Drag items onto any category.
+- Who can learn a recipe, and which of your characters a piece of gear upgrades.
 
 ## What's new in 0.76.0
 

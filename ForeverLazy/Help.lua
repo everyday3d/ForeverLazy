@@ -280,6 +280,12 @@ end
 -- What is new
 --------------------------------------------------------------------------------
 local NEW = {
+    { "0.77.0", {
+        "You have FIVE CHARACTERS and you can't remember what's in their BAGS?! Click CHARACTER! LOOK! OHHH!",
+        "A PATTERN DROPPED! It TELLS you who can learn it! You do NOT have to GUESS! AAAHHH!!!",
+        "UPGRADE! For you, or for your OTHER GUY! Stop VENDORING IT!",
+        "RESTART THE GAME! The WHOLE GAME! Not a reload! OHHH OHHHH!",
+    } },
     { "0.76.0", {
         "JUNK from quests you FINISHED WEEKS AGO!!! Still in your BAGS! AAAHHH!!! Find it! DELETE IT!",
         "TANKS!!! Main tank frames! A threat line! You will KNOW who pulled it! OHHH OHHHH!",

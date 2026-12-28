@@ -374,6 +374,7 @@ function addon.TossItem(e)
     return true
 end
 
+local QUALITY = { [0] = { 0.62, 0.62, 0.62 }, [1] = { 1, 1, 1 }, [2] = { 0.12, 1, 0 }, [3] = { 0.25, 0.6, 1 }, [4] = { 0.72, 0.35, 0.95 } }
 local toss
 local function TossRefresh()
     if not (toss and toss:IsShown()) then return end
@@ -392,50 +393,78 @@ local function TossRefresh()
         row.go:SetText(L("Destroy"))
         if e then
             row.icon:SetTexture(e.icon)
-            row.name:SetText((e.quality == 0 and "|cff9d9d9d" or "|cffffffff") .. e.name .. "|r" .. (e.count > 1 and (" x" .. e.count) or ""))
+            local tint = QUALITY[e.quality] or QUALITY[1]
+            row.name:SetText(e.name .. (e.count > 1 and (" x" .. e.count) or ""))
+            row.name:SetTextColor(tint[1], tint[2], tint[3])
             row.value:SetText(mine and L("quest done") or Money(e.value))
             row:Show()
         else
             row:Hide()
         end
     end
-    toss.none:SetShown(#list == 0)
-    toss:SetHeight(86 + math.max(#list, 1) * 26)
+    local empty = #list == 0
+    toss.none:SetShown(empty)
+    toss.empty:SetShown(empty)
+    toss.cheer:SetShown(empty and known)
+    toss.cheer:SetText(mine and L("All clean!") or L("Nothing to toss"))
+    toss.empty:SetTexture(known and "Interface\\RaidFrame\\ReadyCheck-Ready" or "Interface\\RaidFrame\\ReadyCheck-Waiting")
+    toss:SetHeight(48 + (empty and 112 or #list * 36) + 46)
+end
+
+local function Round(f, r, g, b, a, er, eg, eb, ea)
+    if not f.SetBackdrop and Mixin and BackdropTemplateMixin then Mixin(f, BackdropTemplateMixin) end
+    if not f.SetBackdrop then return end
+    f:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 10,
+                    insets = { left = 2, right = 2, top = 2, bottom = 2 } })
+    f:SetBackdropColor(r, g, b, a)
+    f:SetBackdropBorderColor(er, eg, eb, ea)
+    if EverydayRound then EverydayRound(f, 12) end
 end
 
 local function BuildToss()
     local f = CreateFrame("Frame", "ForeverLazyTossFrame", UIParent, "BackdropTemplate")
-    f:SetSize(380, 242)
+    local c = BoxerUIAccent or { 0.31, 0.82, 0.77 }
+    f:SetSize(400, 206)
     f:SetPoint("CENTER", 0, 120)
     f:SetFrameStrata("DIALOG")
     f:SetClampedToScreen(true)
     f:SetMovable(true); f:EnableMouse(true); f:RegisterForDrag("LeftButton")
-    f:SetScript("OnDragStart", function(self) self:StartMoving() end)
+    f:SetScript("OnDragStart", function(self) self.moved = true; self:StartMoving() end)
     f:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() end)
-    f:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 14,
-                    insets = { left = 3, right = 3, top = 3, bottom = 3 } })
-    f:SetBackdropColor(0.04, 0.04, 0.06, 0.95)
-    f:SetBackdropBorderColor(0.6, 0.6, 0.7, 1)
-    if addon.Look then addon.Look.Backdrop(f, 0.95) end
+    Round(f, 0.04, 0.05, 0.09, 0.97, c[1], c[2], c[3], 0.7)
     if UISpecialFrames then do local n = "ForeverLazyTossFrame"; local sc = securecallfunction or function(fn, ...) return fn(...) end; if _G[n] then sc(rawset, _G, n, _G[n]) end; sc(table.insert, UISpecialFrames, n) end end
-    local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    title:SetPoint("TOPLEFT", 12, -10)
+    -- the title starts clear of the corner, where BoxerUI's dog peeks in
+    local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+    title:SetPoint("TOPLEFT", 38, -12)
     f.title = title
+    local stripe = f:CreateTexture(nil, "ARTWORK")
+    stripe:SetColorTexture(c[1], c[2], c[3], 0.8)
+    stripe:SetPoint("TOPLEFT", 14, -34); stripe:SetSize(372, 2)
     local close = LookClose(CreateFrame("Button", nil, f, "UIPanelCloseButton"))
     close:SetPoint("TOPRIGHT", 2, 2)
     f.rows = {}
     for i = 1, TOSS_ROWS do
         local row = CreateFrame("Frame", nil, f)
-        row:SetSize(356, 24)
-        row:SetPoint("TOPLEFT", 12, -34 - (i - 1) * 26)
+        row:SetSize(380, 34)
+        row:SetPoint("TOPLEFT", 10, -44 - (i - 1) * 36)
+        Round(row, 1, 1, 1, 0.05, 1, 1, 1, 0.08)
         row.icon = row:CreateTexture(nil, "ARTWORK")
-        row.icon:SetSize(22, 22); row.icon:SetPoint("LEFT")
-        row.name = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-        row.name:SetPoint("LEFT", row.icon, "RIGHT", 6, 0); row.name:SetWidth(170); row.name:SetJustifyH("LEFT"); row.name:SetWordWrap(false)
-        row.value = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-        row.value:SetPoint("RIGHT", row, "RIGHT", -86, 0)
-        row.go = LookSkin(CreateFrame("Button", nil, row, "UIPanelButtonTemplate"))
-        row.go:SetSize(78, 20); row.go:SetPoint("RIGHT")
+        row.icon:SetSize(26, 26); row.icon:SetPoint("LEFT", 5, 0)
+        row.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        row.name = row:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+        row.name:SetPoint("TOPLEFT", row.icon, "TOPRIGHT", 8, 1); row.name:SetWidth(246); row.name:SetJustifyH("LEFT"); row.name:SetWordWrap(false)
+        row.value = row:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+        row.value:SetPoint("BOTTOMLEFT", row.icon, "BOTTOMRIGHT", 8, -1)
+        row.go = CreateFrame("Button", nil, row)
+        row.go.tile = true                                  -- BoxerUI's own skin leaves it alone
+        row.go:SetSize(78, 22); row.go:SetPoint("RIGHT", -6, 0)
+        Round(row.go, 0.45, 0.10, 0.12, 0.55, 1, 0.38, 0.38, 0.75)
+        local over = row.go:CreateTexture(nil, "HIGHLIGHT")
+        over:SetColorTexture(1, 0.4, 0.4, 0.2)
+        over:SetPoint("TOPLEFT", 2, -2); over:SetPoint("BOTTOMRIGHT", -2, 2)
+        local words = row.go:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        words:SetPoint("CENTER")
+        row.go:SetFontString(words)
         row.go:SetScript("OnClick", function()
             local e = row.entry
             if not e then return end
@@ -452,19 +481,29 @@ local function BuildToss()
         end)
         f.rows[i] = row
     end
+    f.empty = f:CreateTexture(nil, "ARTWORK")
+    f.empty:SetSize(44, 44); f.empty:SetPoint("TOP", 0, -48)
+    f.cheer = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+    f.cheer:SetPoint("TOP", 0, -98)
     f.none = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    f.none:SetPoint("TOPLEFT", 14, -40)
+    f.none:SetPoint("TOP", 0, -122)
+    f.none:SetWidth(360)
     local note = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-    note:SetPoint("BOTTOMLEFT", 12, 10)
-    note:SetWidth(356); note:SetJustifyH("LEFT")
+    note:SetPoint("BOTTOMLEFT", 14, 12)
+    note:SetWidth(280); note:SetJustifyH("LEFT")
     f.note = note
     f:Hide()
     return f
 end
-
 local function Open(leftover)
     toss = toss or BuildToss()
     toss.leftover = leftover
+    local bags = _G.ForeverBagtasticFrame
+    if not toss.moved then
+        toss:ClearAllPoints()
+        if bags and bags:IsShown() then toss:SetPoint("TOPRIGHT", bags, "TOPLEFT", -30, 0)
+        else toss:SetPoint("CENTER", 0, 120) end
+    end
     toss:Show()
     TossRefresh()
 end

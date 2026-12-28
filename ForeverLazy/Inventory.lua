@@ -22,8 +22,22 @@ local function RealmNow()
     return root and root.lastRealm or ""
 end
 
+-- My full name. This server gives each character a second name ("Tank Hanks"), which the game hands over where a realm
+-- would go; two characters may share a first name, so things are filed under both. Kept once the game has given it.
+local second
+local function MyFull()
+    local first = UnitName("player") or "?"
+    if not second and UnitFullName then
+        local ok, _, r = pcall(UnitFullName, "player")
+        local realm = GetRealmName and GetRealmName() or ""
+        if ok and type(r) == "string" and r ~= "" and r ~= realm and r ~= (realm:gsub("[%s%-]", "")) then second = r end
+    end
+    if second then return first .. " " .. second, true end
+    return first, false
+end
+
 local function Key()
-    return (UnitName("player") or "?") .. "-" .. RealmNow()
+    return (MyFull()) .. "-" .. RealmNow()
 end
 
 local function Store()
@@ -35,17 +49,27 @@ end
 local function Me()
     local inv = Store()
     local k = Key()
+    local full, whole = MyFull()
+    -- what was filed under my first name alone, before, moves over to my full name (a namesake's is left where it is)
+    local old = (UnitName("player") or "?") .. "-" .. RealmNow()
+    local was = inv[old]
+    if whole and old ~= k and type(was) == "table" and (was.full == nil or was.full == full) then
+        local now = inv[k] or {}
+        for field, v in pairs(was) do if now[field] == nil then now[field] = v end end
+        inv[k], inv[old] = now, nil
+    end
     inv[k] = inv[k] or {}
     local me = inv[k]
     me.name = UnitName("player")
-    -- the full name: this server gives each character a second part ("Tank Hanks") as the realm part of the name
-    local okF, n, r = pcall(UnitFullName, "player")
-    if okF and n and r and r ~= "" then me.full = n .. " " .. r else me.full = nil end
+    me.full = whole and full or nil
     me.realm = RealmNow()
     me.class = select(2, UnitClass("player"))
     me.faction = UnitFactionGroup and UnitFactionGroup("player") or nil
     return me
 end
+
+-- the name my own things are filed under, for the bag window (moving an old filing over first)
+addon.InventoryKey = function() Me(); return Key() end
 
 -- MONEY BEGIN
 -- what each character was last seen holding, for the bag window's money tooltip
@@ -64,6 +88,7 @@ function addon.MoneyRows()
     for key, c in pairs(Store()) do
         if type(c) == "table" and (c.name or type(c.money) == "number") then          -- no amount yet: still listed
             found[#found + 1] = { name = c.full or c.name or key, short = c.name or key:match("^([^%-]*)"), realm = c.realm or key:match("%-(.*)$") or "",
+                full = c.full,
                 class = c.class, money = c.money, me = key == mine, when = c.moneyTime or 0 }
         end
     end
@@ -78,7 +103,8 @@ function addon.MoneyRows()
     for _, r in ipairs(found) do
         local twice = false
         for _, kept in ipairs(rows) do
-            if kept.short == r.short and (kept.realm == r.realm or kept.realm == "" or r.realm == "") then twice = true; break end
+            if kept.short == r.short and (not kept.full or not r.full or kept.full == r.full)
+                and (kept.realm == r.realm or kept.realm == "" or r.realm == "") then twice = true; break end
         end
         if not twice then rows[#rows + 1] = r; total = total + (r.money or 0) end
     end
@@ -338,10 +364,20 @@ local function AddCounts(tt, id)
     -- One character can have been saved more than once under different realm spellings (a half-saved copy, the server name, the
     -- name part). Those copies are the same character: list one of them. Mine wins, then the copy that has the full name.
     local keep, groupOf = {}, {}
+    local function First(k) local c = inv[k]; return ((c.full or c.name or k):match("^(%S+)") or k):match("^([^%-]+)") or k end
+    -- the full names known for each first name: a copy without one belongs to it when there is only the one
+    local fulls = {}
     for _, k in ipairs(keys) do
         local c = inv[k]
-        local first = ((c.full or c.name or k):match("^(%S+)") or k):match("^([^%-]+)") or k
-        local group = first .. "|" .. tostring(c.class)
+        if c.full then
+            local at = First(k) .. "|" .. tostring(c.class)
+            if fulls[at] == nil then fulls[at] = c.full elseif fulls[at] ~= c.full then fulls[at] = false end
+        end
+    end
+    for _, k in ipairs(keys) do
+        local c = inv[k]
+        local first = First(k) .. "|" .. tostring(c.class)
+        local group = c.full and (c.full .. "|" .. tostring(c.class)) or (fulls[first] and (fulls[first] .. "|" .. tostring(c.class))) or first
         local cur = groupOf[group]
         if not cur or k == myKey or (cur ~= myKey and c.full and not inv[cur].full) then groupOf[group] = k end
     end
@@ -392,24 +428,172 @@ local function AddCounts(tt, id)
     if tt.Show then tt:Show() end
 end
 
+-- LEARN BEGIN  (tests/learn.lua)
+-- On a pattern, plan or recipe: which of my characters can learn it, which are not skilled enough yet, and which know it.
+-- Each character writes down its own skills and known recipes when it is played.
+local function Secret(v) return issecretvalue and issecretvalue(v) or false end
+
+local function ReadSkills()
+    local found, closed = {}, false
+    local S = C_SkillInfo
+    if S and S.GetNumSkillLines and S.GetSkillLineInfo then
+        for i = 1, S.GetNumSkillLines() do
+            local line = S.GetSkillLineInfo(i)
+            if line then
+                if line.isHeader then closed = closed or line.isCollapsed == true
+                elseif line.name then found[line.name] = line.rank or line.skillRank or 0 end
+            end
+        end
+    elseif GetNumSkillLines and GetSkillLineInfo then
+        for i = 1, GetNumSkillLines() do
+            local name, header, expanded, rank = GetSkillLineInfo(i)
+            if header then closed = closed or not expanded
+            elseif name then found[name] = rank or 0 end
+        end
+    end
+    if not next(found) then return end
+    local me = Me()
+    -- lines under a closed heading are not listed: then only add to what was saved
+    if closed and me.skills then for k, v in pairs(found) do me.skills[k] = v end else me.skills = found end
+end
+
+-- what the open profession window says I know
+local function ReadKnown()
+    if (IsTradeSkillLinked and IsTradeSkillLinked()) or (C_TradeSkillUI and C_TradeSkillUI.IsTradeSkillLinked and C_TradeSkillUI.IsTradeSkillLinked()) then return end
+    local names = {}
+    local C = C_TradeSkillUI
+    if C and C.GetAllRecipeIDs and C.GetRecipeInfo then
+        for _, id in ipairs(C.GetAllRecipeIDs() or {}) do
+            local info = C.GetRecipeInfo(id)
+            if info and info.name and info.learned ~= false then names[#names + 1] = info.name end
+        end
+    end
+    if GetNumTradeSkills and GetTradeSkillInfo then
+        for i = 1, (GetNumTradeSkills() or 0) do
+            local name, kind = GetTradeSkillInfo(i)
+            if name and kind ~= "header" then names[#names + 1] = name end
+        end
+    end
+    if GetNumCrafts and GetCraftInfo then
+        for i = 1, (GetNumCrafts() or 0) do
+            local name, _, kind = GetCraftInfo(i)
+            if name and kind ~= "header" then names[#names + 1] = name end
+        end
+    end
+    if #names == 0 then return end
+    local me = Me()
+    me.knows = me.knows or {}
+    for _, n in ipairs(names) do me.knows[n] = true end
+end
+
+-- "Requires Blacksmithing (150)" and "Already known", read off the tooltip itself
+local function TooltipNeeds(tt)
+    local name = tt.GetName and tt:GetName()
+    if not name then return end
+    local pattern = (ITEM_MIN_SKILL or "Requires %s (%d)"):gsub("%%%d%$", "%%"):gsub("[%(%)%.%+%-%*%?%[%^%$]", "%%%0")
+    pattern = "^" .. pattern:gsub("%%s", "(.-)"):gsub("%%d", "(%%d+)") .. "$"
+    local skill, need, known
+    for i = 1, (tt.NumLines and tt:NumLines() or 0) do
+        local fs = _G[name .. "TextLeft" .. i]
+        local text = fs and fs:GetText()
+        if text and not Secret(text) then
+            if text == (ITEM_SPELL_KNOWN or "Already known") then known = true end
+            if not skill then
+                local s, n = text:match(pattern)
+                if s and tonumber(n) then skill, need = s, tonumber(n) end
+            end
+        end
+    end
+    return skill, need, known
+end
+
+local function KnowsIt(c, skill, recipe)
+    if not recipe then return false end
+    if c.knows and c.knows[recipe] then return true end
+    local shelf = LibTippleDB and LibTippleDB.recipes and LibTippleDB.recipes[(c.name or "") .. "-" .. (c.realm or "")]
+    return shelf and shelf[skill] and shelf[skill][recipe] ~= nil or false
+end
+
+local function AddLearn(tt, id)
+    local db = DB()
+    if not db or db.itemTooltip == false or db.recipeTooltip == false or not id or not tt or not tt.AddDoubleLine then return end
+    if tt.everydayLearn == id then return end          -- only once, however many of my addons are listening
+    if not GetItemInfoInstant or select(6, GetItemInfoInstant(id)) ~= 9 then return end          -- 9 = recipes
+    local skill, need, knownHere = TooltipNeeds(tt)
+    if not skill then return end
+    local itemName = GetItemInfo and GetItemInfo(id)
+    local recipe = itemName and (itemName:match("^[^:]+:%s*(.+)$") or itemName)
+    local mine = Key()
+    local me = Me()
+    if knownHere and recipe then me.knows = me.knows or {}; me.knows[recipe] = true end
+    local rows, seen = {}, {}
+    local function Take(k, c)
+        if type(c) ~= "table" then return end
+        local who = c.full or c.name or k
+        local rank = c.skills and c.skills[skill]
+        if seen[who] or not rank then return end
+        seen[who] = true
+        local row = { name = who .. (k == mine and " (you)" or ""), class = c.class }
+        if KnowsIt(c, skill, recipe) then row.order, row.text, row.colour = 3, "already knows it", { 0.6, 0.65, 0.7 }
+        elseif rank >= need then row.order, row.text, row.colour = 1, "can learn it (" .. rank .. ")", { 0.35, 0.95, 0.4 }
+        else row.order, row.text, row.colour = 2, "not yet: " .. rank .. " of " .. need, { 1, 0.75, 0.25 } end
+        rows[#rows + 1] = row
+    end
+    local inv = Store()
+    Take(mine, inv[mine])
+    if db.itemTooltipAlts ~= false then
+        local keys = {}
+        for k in pairs(inv) do keys[#keys + 1] = k end
+        table.sort(keys)
+        for _, k in ipairs(keys) do Take(k, inv[k]) end
+    end
+    table.sort(rows, function(a, b)
+        if a.order ~= b.order then return a.order < b.order end
+        return a.name < b.name
+    end)
+    tt.everydayLearn = id
+    tt:AddLine(" ")
+    tt:AddLine("Your characters: " .. skill .. " " .. need, 0.31, 0.82, 0.77)
+    if #rows == 0 then tt:AddLine("  none of them has " .. skill .. " (as far as saved)", 0.6, 0.65, 0.7) end
+    for _, r in ipairs(rows) do
+        local c = r.class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[r.class]
+        tt:AddDoubleLine("  " .. r.name, r.text, c and c.r or 1, c and c.g or 1, c and c.b or 1, r.colour[1], r.colour[2], r.colour[3])
+    end
+    if tt.Show then tt:Show() end
+end
+addon.RecipeTip = AddLearn
+
+local learnEv = CreateFrame("Frame")
+for _, e in ipairs({ "PLAYER_LOGIN", "SKILL_LINES_CHANGED", "TRADE_SKILL_SHOW", "TRADE_SKILL_LIST_UPDATE", "CRAFT_SHOW", "CRAFT_UPDATE" }) do
+    pcall(learnEv.RegisterEvent, learnEv, e)
+end
+local learnWait = {}
+learnEv:SetScript("OnEvent", function(_, event)
+    if not (C_Timer and C_Timer.After) then return end
+    local read = (event == "PLAYER_LOGIN" or event == "SKILL_LINES_CHANGED") and ReadSkills or ReadKnown
+    if learnWait[read] then return end
+    learnWait[read] = true
+    C_Timer.After(event == "PLAYER_LOGIN" and 5 or 0.5, function() learnWait[read] = nil; pcall(read) end)
+end)
+-- LEARN END
 local function Hook()
     local hooked = false
     if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall and Enum and Enum.TooltipDataType and Enum.TooltipDataType.Item then
         local ok = pcall(TooltipDataProcessor.AddTooltipPostCall, Enum.TooltipDataType.Item, function(tt, data)
             local id = data and data.id
-            if id then AddCounts(tt, id) end
+            if id then AddCounts(tt, id); pcall(AddLearn, tt, id) end
         end)
         hooked = ok
     end
     for _, name in ipairs({ "GameTooltip", "ItemRefTooltip", "ShoppingTooltip1", "ShoppingTooltip2" }) do
         local tt = _G[name]
         if tt and tt.HookScript then
-            pcall(tt.HookScript, tt, "OnTooltipCleared", function(self) self.flInv = nil end)
+            pcall(tt.HookScript, tt, "OnTooltipCleared", function(self) self.flInv = nil; self.everydayLearn = nil end)
             if not hooked then
                 pcall(tt.HookScript, tt, "OnTooltipSetItem", function(self)
                     local _, link = self:GetItem()
                     local id = link and tonumber(link:match("item:(%d+)"))
-                    if id then AddCounts(self, id) end
+                    if id then AddCounts(self, id); pcall(AddLearn, self, id) end
                 end)
             end
         end

@@ -115,6 +115,101 @@ local ROLE_SPEC = {
 -- before any talent point is spent (and for a class that has no tree named here)
 local DEFAULT_TREE = { WARRIOR = 1, PALADIN = 3, HUNTER = 2, ROGUE = 2, PRIEST = 3, SHAMAN = 2, MAGE = 3, WARLOCK = 1, DRUID = 2 }
 
+-- WOWSIMS BEGIN
+-- Stat weights from the WoWSims team's World of Warcraft Forever simulator, https://github.com/wowsims/forever
+-- (their pre-raid sets where there are several). Specs they give no weights for keep the priority lists above.
+--
+-- MIT License. Copyright (c) 2022 wowsims team
+-- Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated
+-- documentation files (the "Software"), to deal in the Software without restriction, including without limitation the
+-- rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to
+-- permit persons to whom the Software is furnished to do so, subject to the following conditions: The above copyright
+-- notice and this permission notice shall be included in all copies or substantial portions of the Software.
+-- THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO
+-- THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+-- AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
+-- TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+-- SOFTWARE.
+-- "per" is the stat counted as 1.0 (the others are scaled to it, which changes no percentage).
+local TURRET = { per = "AGI", AGI = 1, INT = 0.81, SPI = 0.21, AP = 0.34, RAP = 0.34, HIT = 1.32, CRIT = 0.87, HASTE = 0.84, MP5 = 0.66, DPS = 2.63 }
+local TURRET_NOPET = {}
+for k, v in pairs(TURRET) do TURRET_NOPET[k] = v end
+TURRET_NOPET.HASTE = 0.68
+local WOWSIMS = {
+    WARRIOR = {
+        { per = "STR", STR = 2.2, AGI = 1.76, AP = 1, HIT = 5.03, HASTE = 1.29, CRIT = 2.32, EXPERTISE = 1.57, DPS = 16.71 },
+        { per = "STR", STR = 2.2, AGI = 1.7, AP = 1, HIT = 1.69, HASTE = 1.76, CRIT = 2.26, EXPERTISE = 2.35, DPS = 12.59 },
+        { per = "STA", STA = 1.15, STR = 0.62, AGI = 0.56, AP = 0.27, HIT = 0.04, CRIT = 0.44, HASTE = 0.27, EXPERTISE = 2.16,
+          DEF = 0.32, BLOCK = 0, BLOCKVAL = 0.74, DODGE = 0.09, PARRY = 0.11, ARMOR = 0.07, DPS = 1.39 },
+    },
+    PALADIN = {
+        [3] = { per = "STR", STR = 2.4, AGI = 1.79, INT = 1.11, SP = 1.46, AP = 1, HIT = 6.726, CRIT = 2.458, HASTE = 2.067,
+                EXPERTISE = 5.341, MP5 = 0.03, DPS = 14.25 },
+    },
+    HUNTER = { TURRET, TURRET, TURRET_NOPET },
+    ROGUE = {
+        { per = "AGI", STA = 0.01, AGI = 2.06, STR = 1.1, CRIT = 2.02, HASTE = 1.93, HIT = 2.8, EXPERTISE = 2.77, AP = 1, DPS = 8.44 },
+        { per = "AGI", STA = 0.01, AGI = 1.96, STR = 1.1, CRIT = 1.7, HASTE = 1.72, HIT = 2.42, EXPERTISE = 2.55, AP = 1, DPS = 10.57 },
+        { per = "AGI", STA = 0.01, AGI = 1.93, STR = 1.1, CRIT = 1.63, HASTE = 1.43, HIT = 2.12, EXPERTISE = 2.42, AP = 1, DPS = 10.47 },
+    },
+    PRIEST = {
+        { per = "HEAL", HEAL = 1, SP = 1, CRIT = 0.7, HASTE = 0.15, INT = 0.2, SPI = 0.15, MP5 = 0.4 },
+        { per = "HEAL", HEAL = 1, SP = 1, CRIT = 0.3, HASTE = 0.5, INT = 0.35, SPI = 0.3, MP5 = 0.6 },
+        { per = "SP", INT = 0.26, SP = 1, HIT = 1.2, CRIT = 0.99, HASTE = -0.09, MP5 = 0.01, SPELLPEN = 2.49 },
+    },
+    SHAMAN = {
+        { per = "SP", INT = 0.19, SPI = 0.02, SP = 1, HIT = 1.18, CRIT = 0.61, HASTE = 1.23, MP5 = 0.04, SPELLPEN = 1.81 },
+        { per = "STR", STR = 2.2, AGI = 1.54, INT = 2.21, SPI = 0.28, AP = 1, HIT = 7.7, CRIT = 2.91, HASTE = 2.52,
+          EXPERTISE = 5.02, SP = 1.38, SPELLPEN = 3.09, DPS = 14.44 },
+    },
+    DRUID = {
+        { per = "SP", INT = 0.23, SPI = 0.02, SP = 1, HIT = 1.15, CRIT = 0.72, HASTE = 1, MP5 = 0.08 },
+        { per = "AGI", STR = 0.598, AGI = 0.677, INT = 0.051, SPI = 0.021, AP = 0.245, FAP = 0.245, HIT = 0.575, CRIT = 0.53,
+          HASTE = 0.207, EXPERTISE = 0.55, MP5 = 0.072, DPS = 2.168 },
+    },
+}
+-- Mage, warlock, paladin healing and tanking, and the shaman and druid healers: from GearSimForever
+-- (https://github.com/BeepBeepPhew/GearSimForever, Profiles.lua, single target), GNU GPL v3, the same licence as this.
+-- Its healer shaman and druid numbers are set by hand, the rest came from the WoWSims simulator. Its hit, crit, haste,
+-- dodge, parry and block are per 1%, so they are divided by the rating one percent costs (from WoWSims).
+local PER = { HIT = 10, CRIT = 14, HASTE = 10, DODGE = 12, PARRY = 15, BLOCK = 5 }
+local function GSF(per, set)
+    set.per = per
+    for stat, rating in pairs(PER) do if set[stat] then set[stat] = set[stat] / rating end end
+    return set
+end
+-- healers: spell power on an item heals too, so it counts as healing does
+WOWSIMS.MAGE = {
+    GSF("SP", { SP = 1, HIT = 14.0, CRIT = 9.9, HASTE = 7.1, INT = 1.26, SPI = 0.69, MP5 = 0.75 }),
+    GSF("SP", { SP = 1, HIT = 15.7, CRIT = 13.2, HASTE = 4.0, INT = 0.62, SPI = 0.12, MP5 = 0.34 }),
+    GSF("SP", { SP = 1, HIT = 12.6, CRIT = 9.4, HASTE = 12.0, INT = 0.27, SPI = 0.12, MP5 = 0.22 }),
+}
+WOWSIMS.WARLOCK = {
+    GSF("SP", { SP = 1, HIT = 9.5, CRIT = 10.5, HASTE = 1.5, INT = 0.27, SPI = 0.1, MP5 = 0.16, STA = 0.15 }),
+    GSF("SP", { SP = 1, HIT = 13.7, CRIT = 12.7, HASTE = 11.3, INT = 0.48, SPI = 0.19, MP5 = 0.42, STA = 0.25 }),
+    GSF("SP", { SP = 1, HIT = 11.0, CRIT = 9.8, HASTE = 5.7, INT = 0.32, SPI = 0.17, MP5 = 0.3, STA = 0.1 }),
+}
+WOWSIMS.PALADIN[1] = GSF("HEAL", { HEAL = 1, SP = 1, CRIT = 9.5, HASTE = 4.5, MP5 = 0.9, INT = 0.65, SPI = 0.2 })
+WOWSIMS.PALADIN[2] = GSF("STA", { STA = 2.4, DEF = 2.5, ARMOR = 0.12, DODGE = 17.0, PARRY = 18.0, BLOCK = 15.0, BLOCKVAL = 1.25,
+    STR = 1.45, SP = 1.4, AGI = 1.2, AP = 0.6, HIT = 18.0, CRIT = 20.0, HASTE = 14.5, DPS = 3.5, INT = 0.35, MP5 = 0.5 })
+WOWSIMS.SHAMAN[3] = GSF("HEAL", { HEAL = 1, SP = 1, HASTE = 5.5, CRIT = 5.5, MP5 = 0.95, INT = 0.45, SPI = 0.2 })
+WOWSIMS.DRUID[3] = GSF("HEAL", { HEAL = 1, SP = 1, HASTE = 5.0, CRIT = 4.5, MP5 = 0.75, SPI = 0.55, INT = 0.4 })
+local function FromSims(set)
+    local w = {}
+    local one = set[set.per]
+    for stat, v in pairs(set) do
+        if stat ~= "per" then w[stat] = v / one end
+    end
+    -- they are raid numbers: a little stamina and armour still breaks a tie while levelling, and spell penetration,
+    -- which does nothing out in the world, stays low
+    if not w.STA or w.STA < 0.05 then w.STA = 0.05 end
+    if not w.ARMOR then w.ARMOR = 0.002 end
+    if w.SPELLPEN then w.SPELLPEN = math.min(w.SPELLPEN, CEILING.SPELLPEN) end
+    return w
+end
+addon.GearSimWeights = function(class, tree) local set = WOWSIMS[class] and WOWSIMS[class][tree]; return set and FromSims(set) or nil end
+-- WOWSIMS END
+
 -- turn a priority list into weights
 local function Weights(kind, priority)
     local w = {}
@@ -152,7 +247,9 @@ function addon.GearSpec()
         if not def then def = ROLE_SPEC.str_melee end
     end
     local name, kind, priority = def[1], def[2], def[3]
-    cached = { name = name, kind = kind, priority = priority, weights = Weights(kind, priority), cap = CAP[kind] or 8, forced = forced, class = class }
+    local sims = not forced and addon.GearSimWeights(class, tree or DEFAULT_TREE[class] or 1) or nil          -- a role I picked by hand stays as picked
+    cached = { name = name, kind = kind, priority = priority, weights = sims or Weights(kind, priority), sims = sims ~= nil,
+               cap = CAP[kind] or 8, forced = forced, class = class }
     cacheKey = key
     return cached
 end
@@ -162,6 +259,7 @@ end
 --------------------------------------------------------------------------------
 -- how much hit I still need: 1 while below the cap, close to 0 once I am at it
 local function HitFactor(spec)
+    if spec.other then return 1 end
     if not (GetCombatRating and GetCombatRatingBonus) then return 1 end
     local id = (spec.kind == "caster" or spec.kind == "healer") and _G.CR_HIT_SPELL or (spec.kind == "ranged" and _G.CR_HIT_RANGED or _G.CR_HIT_MELEE)
     if not id then return 1 end
@@ -416,3 +514,295 @@ end
 
 -- reached the end of the file without an error (used by /lazy check)
 do local ns2 = select(2, ...); if ns2 and ns2.addon then ns2.addon.loaded = ns2.addon.loaded or {}; ns2.addon.loaded["Gear.lua"] = true end end
+
+-- ALTS BEGIN  (tests/altgear.lua)
+-- Gear that can still change hands: is it an upgrade for another of my characters, and by how much?
+-- Each character writes down its spec and what it wears when it is played.
+-- what each class can put on (the classic rules). Armour: 1 cloth, 2 leather, 3 mail, 4 plate, 6 shield: the level needed
+local ARMOR_AT = {
+    WARRIOR = { [1] = 1, [2] = 1, [3] = 1, [4] = 40, [6] = 1 }, PALADIN = { [1] = 1, [2] = 1, [3] = 1, [4] = 40, [6] = 1, [7] = 1 },
+    HUNTER = { [1] = 1, [2] = 1, [3] = 40 }, SHAMAN = { [1] = 1, [2] = 1, [3] = 40, [6] = 1, [9] = 1 },
+    ROGUE = { [1] = 1, [2] = 1 }, DRUID = { [1] = 1, [2] = 1, [8] = 1 },
+    MAGE = { [1] = 1 }, PRIEST = { [1] = 1 }, WARLOCK = { [1] = 1 },
+}
+local function Set(...) local s = {} for _, v in ipairs({ ... }) do s[v] = true end return s end
+-- weapon kinds: 0/1 axes, 2 bow, 3 gun, 4/5 maces, 6 polearm, 7/8 swords, 10 staff, 13 fist, 15 dagger, 16 thrown, 18 crossbow, 19 wand
+local WEAPONS = {
+    WARRIOR = Set(0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 13, 15, 16, 18), PALADIN = Set(0, 1, 4, 5, 6, 7, 8),
+    HUNTER = Set(0, 1, 2, 3, 6, 7, 8, 10, 13, 15, 16, 18), ROGUE = Set(2, 3, 4, 7, 13, 15, 16, 18),
+    SHAMAN = Set(0, 1, 4, 5, 10, 13, 15), DRUID = Set(4, 5, 10, 13, 15),
+    MAGE = Set(7, 10, 15, 19), PRIEST = Set(4, 10, 15, 19), WARLOCK = Set(7, 10, 15, 19),
+}
+local TWO_HANDS = Set("WARRIOR", "ROGUE", "HUNTER")          -- who can fight with a weapon in each hand
+
+-- one list for the whole account, whatever settings profile a character uses
+local function Shelf() return (addon.GetRoot and addon.GetRoot()) or BoxerUIDB end
+
+local function MyKey()
+    local first, second = UnitName("player"), nil
+    if UnitFullName then local ok, _, r = pcall(UnitFullName, "player"); if ok and type(r) == "string" and r ~= "" then second = r end end
+    return second and (first .. " " .. second) or first
+end
+
+local function Remember()
+    local db = Shelf()
+    if not db or not GetInventoryItemLink then return end
+    local me = MyKey()
+    if not me then return end
+    local worn, any = {}, false
+    for slot = 1, 18 do
+        local link = GetInventoryItemLink("player", slot)
+        if link then worn[slot] = link; any = true end
+    end
+    if not any then return end          -- not loaded yet (or bare): keep what was saved
+    local spec = addon.GearSpec()
+    db.altGear = db.altGear or {}
+    db.altGear[me] = { class = select(2, UnitClass("player")), level = UnitLevel("player"),
+        faction = UnitFactionGroup and UnitFactionGroup("player") or nil, worn = worn,
+        spec = { name = spec.name, kind = spec.kind, weights = spec.weights, cap = spec.cap, other = true } }
+end
+
+local function Usable(c, equipLoc, classID, subID)
+    if classID == 2 then
+        if not (WEAPONS[c.class] and WEAPONS[c.class][subID]) then return false end
+        if equipLoc == "INVTYPE_WEAPONOFFHAND" and not TWO_HANDS[c.class] then return false end
+    elseif classID == 4 and subID and subID > 0 and equipLoc ~= "INVTYPE_CLOAK" then
+        local at = ARMOR_AT[c.class] and ARMOR_AT[c.class][subID]
+        if not at or (c.level or 1) < at then return false end
+    end
+    return true
+end
+
+-- the gain for one character: gain, what it is measured against, empty slot. nil when it cannot be worked out
+local function GainFor(c, mine, equipLoc, slots)
+    local spec = c.spec
+    if not spec or not spec.weights then return nil end
+    if spec.kind == "tank" and equipLoc == "INVTYPE_2HWEAPON" then return nil end
+    local function Worn(slot)
+        local link = c.worn and c.worn[slot]
+        if not link then return 0, true end
+        local s = addon.GearScore(link, spec)
+        if not s and not (GetItemInfo and GetItemInfo(link)) then return nil end          -- the game has not sent it yet
+        return s or 0, false
+    end
+    local against, empty
+    if equipLoc == "INVTYPE_2HWEAPON" then
+        local a, ea = Worn(16)
+        local b, eb = Worn(17)
+        if not a or not b then return nil end
+        against, empty = a + b, ea and eb
+    else
+        for _, slot in ipairs(slots) do
+            if not (equipLoc == "INVTYPE_WEAPON" and slot == 17 and not TWO_HANDS[c.class]) then
+                local s, e = Worn(slot)
+                if not s then return nil end
+                if not against or s < against then against, empty = s, e end
+            end
+        end
+    end
+    if not against then return nil end
+    return mine(spec) - against, against, empty
+end
+
+local function ForClass(tt)          -- "Classes: Mage, Priest" on the tooltip
+    local name = tt.GetName and tt:GetName()
+    if not name then return nil, false end
+    local head = (ITEM_CLASSES_ALLOWED or "Classes: %s"):gsub("%%s", ""):gsub("[%(%)%.%+%-%*%?%[%^%$%%]", "%%%0")
+    local classes, bound
+    for i = 1, (tt.NumLines and tt:NumLines() or 0) do
+        local fs = _G[name .. "TextLeft" .. i]
+        local text = fs and fs:GetText()
+        if text and not (issecretvalue and issecretvalue(text)) then
+            if text == (ITEM_SOULBOUND or "Soulbound") then bound = true end
+            local rest = text:match("^" .. head .. "(.+)$")
+            if rest then classes = rest end
+        end
+    end
+    return classes, bound
+end
+
+local function AddAlts(tt, link)
+    local db = DB()
+    if not db or db.gearAdvisor == false or db.altUpgrades == false or not link or not tt or not tt.AddDoubleLine then return end
+    if tt.everydayAlt == link then return end          -- only once, however many of my addons are listening
+    local shelf = Shelf()
+    if not (GetItemInfo and GetItemInfoInstant and shelf and shelf.altGear) then return end
+    local _, _, _, _, minLevel, _, _, _, equipLoc, _, _, classID, subID, bind = GetItemInfo(link)
+    local slots = equipLoc and SLOTS[equipLoc]
+    if not slots or bind == 1 or bind == 4 then return end          -- bound when picked up: nobody else can have it
+    local classes, bound = ForClass(tt)
+    if bound then return end
+    if not addon.GearItemStats(link) then return end
+    local function Mine(spec) return addon.GearScore(link, spec) or 0 end
+    local me, faction = MyKey(), UnitFactionGroup and UnitFactionGroup("player") or nil
+    local names = LOCALIZED_CLASS_NAMES_MALE or {}
+    local rows = {}
+    for who, c in pairs(shelf.altGear) do
+        local classOk = not classes or classes:find(names[c.class] or "\0", 1, true) ~= nil
+        if who ~= me and classOk and (not faction or not c.faction or c.faction == faction) and Usable(c, equipLoc, classID, subID) then
+            local gain, against, empty = GainFor(c, Mine, equipLoc, slots)
+            if gain and gain >= 2 and gain >= against * 0.03 then
+                rows[#rows + 1] = { name = who, class = c.class, gain = gain, pct = against > 0 and gain / against * 100 or nil, empty = empty,
+                    later = (minLevel or 0) > (c.level or 1) and minLevel or nil }
+            end
+        end
+    end
+    if #rows == 0 then return end
+    table.sort(rows, function(a, b)
+        local x, y = a.pct or 1000, b.pct or 1000
+        if x ~= y then return x > y end
+        return a.name < b.name
+    end)
+    tt.everydayAlt = link
+    tt:AddLine(" ")
+    tt:AddLine("Upgrade for your other characters:", 0.31, 0.82, 0.77)
+    for _, r in ipairs(rows) do
+        local col = r.class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[r.class]
+        local text = string.format("+%.0f", r.gain) .. (r.pct and string.format(" (%.0f%%)", r.pct) or "") .. (r.empty and " (empty slot)" or "")
+            .. (r.later and (" at level " .. r.later) or "")
+        tt:AddDoubleLine("  " .. r.name, text, col and col.r or 1, col and col.g or 1, col and col.b or 1, 0.35, 0.95, 0.4)
+    end
+    if tt.Show then tt:Show() end
+end
+addon.AltGearTip, addon.AltGearRemember = AddAlts, Remember
+
+if CreateFrame then
+    local ev = CreateFrame("Frame")
+    for _, e in ipairs({ "PLAYER_LOGIN", "PLAYER_EQUIPMENT_CHANGED", "PLAYER_LEVEL_UP", "CHARACTER_POINTS_CHANGED" }) do pcall(ev.RegisterEvent, ev, e) end
+    local hooked, waiting
+    ev:SetScript("OnEvent", function(_, event)
+        if event == "PLAYER_LOGIN" and not hooked then
+            hooked = true
+            if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall and Enum and Enum.TooltipDataType and Enum.TooltipDataType.Item then
+                pcall(TooltipDataProcessor.AddTooltipPostCall, Enum.TooltipDataType.Item, function(tt, data)
+                    if tt ~= GameTooltip and tt ~= ItemRefTooltip then return end
+                    local link = data and data.hyperlink
+                    if not link and tt.GetItem then local _, l = tt:GetItem(); link = l end
+                    if link then pcall(AddAlts, tt, link) end
+                end)
+            end
+            for _, n in ipairs({ "GameTooltip", "ItemRefTooltip" }) do
+                local tt = _G[n]
+                if tt and tt.HookScript then pcall(tt.HookScript, tt, "OnTooltipCleared", function(self) self.everydayAlt = nil end) end
+            end
+        end
+        if waiting or not (C_Timer and C_Timer.After) then return end
+        waiting = true
+        C_Timer.After(5, function() waiting = false; pcall(Remember) end)
+    end)
+end
+-- ALTS END
+
+-- MINE BEGIN  (tests/altgear.lua)
+-- The same for the character I am playing: a line on the tooltip, and a green ^ in the bags, on loot rolls and on quest
+-- rewards. Forever Lazy's gear advisor already does the tooltip and the bags: here only what it does not.
+local function Loaded(name)
+    local f = (C_AddOns and C_AddOns.IsAddOnLoaded) or IsAddOnLoaded
+    return f and f(name) and true or false
+end
+local function AdvisorHere() return addon.GearUpgrade ~= nil or Loaded("ForeverLazy") end
+
+-- { gain, pct, empty, later } when this would be an upgrade for me
+local function MyUpgrade(link)
+    local db = DB()
+    if not db or db.gearAdvisor == false or not link or not GetItemInfo then return nil end
+    local _, _, _, _, minLevel, _, _, _, equipLoc, _, _, classID, subID = GetItemInfo(link)
+    local slots = equipLoc and SLOTS[equipLoc]
+    if not slots then return nil end
+    local level = UnitLevel("player") or 1
+    local me = { class = select(2, UnitClass("player")), level = math.max(level, minLevel or 0), worn = {}, spec = addon.GearSpec() }
+    if not Usable(me, equipLoc, classID, subID) then return nil end
+    for slot = 1, 18 do
+        local worn = GetInventoryItemLink("player", slot)
+        if worn == link then return nil end
+        me.worn[slot] = worn
+    end
+    if not addon.GearItemStats(link) then return nil end
+    local gain, against, empty = GainFor(me, function(spec) return addon.GearScore(link, spec) or 0 end, equipLoc, slots)
+    if not gain or gain < 2 or gain < against * 0.03 then return nil end
+    return { gain = gain, pct = against > 0 and gain / against * 100 or nil, empty = empty, later = (minLevel or 0) > level and minLevel or nil, spec = me.spec.name }
+end
+addon.MyUpgrade = MyUpgrade
+
+local function AddMine(tt, link)
+    if AdvisorHere() or not link or not tt or not tt.AddLine or tt.everydayMine == link then return end
+    local up = MyUpgrade(link)
+    if not up then return end
+    tt.everydayMine = link
+    tt:AddLine(string.format("Upgrade for your %s: +%.0f", up.spec, up.gain) .. (up.pct and string.format(" (%.0f%%)", up.pct) or "")
+        .. (up.empty and " (empty slot)" or "") .. (up.later and (" at level " .. up.later) or ""), 0.2, 1, 0.2)
+    if tt.Show then tt:Show() end
+end
+addon.MyGearTip = AddMine
+
+-- the ^ sits on a small frame of my own, so nothing is written onto the game's buttons
+local marks = setmetatable({}, { __mode = "k" })
+local function Mark(button, link)
+    if not button or not CreateFrame then return end
+    local up = link and MyUpgrade(link)
+    local show = up and not up.later and (DB().gearArrows ~= false) and true or false
+    local m = marks[button]
+    if show and not m then
+        m = CreateFrame("Frame", nil, button)
+        m:SetAllPoints()
+        m:SetFrameLevel((button:GetFrameLevel() or 1) + 5)
+        local text = m:CreateFontString(nil, "OVERLAY", "NumberFontNormalLarge")
+        text:SetPoint("TOPRIGHT", -1, -1)
+        text:SetText("^")
+        text:SetTextColor(0.2, 1, 0.2)
+        marks[button] = m
+    end
+    if m then m:SetShown(show) end
+end
+-- the bag window (its own file) asks for this when Forever Lazy's advisor is not there
+EverydayGearMark = function(button, link) if not AdvisorHere() then Mark(button, link) end end
+
+local function MarkRolls()
+    if not GetLootRollItemLink then return end
+    for i = 1, 8 do
+        local f = _G["GroupLootFrame" .. i]
+        if f then Mark(f.IconFrame or f, f:IsShown() and f.rollID and GetLootRollItemLink(f.rollID) or nil) end
+    end
+end
+
+local function MarkRewards()
+    if not GetQuestItemLink then return end
+    for i = 1, 10 do
+        local b = _G["QuestInfoRewardsFrameQuestInfoItem" .. i]
+        if b then
+            local kind = b.type
+            local link = b:IsShown() and (kind == "choice" or kind == "reward") and GetQuestItemLink(kind, b:GetID()) or nil
+            Mark(b, link)
+        end
+    end
+end
+addon.MarkRewards, addon.MarkRolls = MarkRewards, MarkRolls
+
+if CreateFrame then
+    local ev = CreateFrame("Frame")
+    for _, e in ipairs({ "PLAYER_LOGIN", "START_LOOT_ROLL", "QUEST_DETAIL", "QUEST_COMPLETE", "QUEST_ITEM_UPDATE" }) do pcall(ev.RegisterEvent, ev, e) end
+    local hooked
+    ev:SetScript("OnEvent", function(_, event)
+        if event == "PLAYER_LOGIN" then
+            if hooked then return end
+            hooked = true
+            if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall and Enum and Enum.TooltipDataType and Enum.TooltipDataType.Item then
+                pcall(TooltipDataProcessor.AddTooltipPostCall, Enum.TooltipDataType.Item, function(tt, data)
+                    if tt ~= GameTooltip and tt ~= ItemRefTooltip then return end
+                    local link = data and data.hyperlink
+                    if not link and tt.GetItem then local _, l = tt:GetItem(); link = l end
+                    if link then pcall(AddMine, tt, link) end
+                end)
+            end
+            for _, n in ipairs({ "GameTooltip", "ItemRefTooltip" }) do
+                local tt = _G[n]
+                if tt and tt.HookScript then pcall(tt.HookScript, tt, "OnTooltipCleared", function(self) self.everydayMine = nil end) end
+            end
+        elseif C_Timer and C_Timer.After then
+            local fn = event == "START_LOOT_ROLL" and MarkRolls or MarkRewards
+            C_Timer.After(0.2, function() pcall(fn) end)
+            C_Timer.After(1.2, function() pcall(fn) end)          -- once more: item data may arrive late
+        end
+    end)
+end
+-- MINE END

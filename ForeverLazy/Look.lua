@@ -21,6 +21,56 @@ addon.Look = Look
 
 local function Fill(tex, c, a) tex:SetColorTexture(c[1], c[2], c[3], a or c[4] or 1) end
 
+-- Properly round corners. The game's own backdrop edge only rounds by a few pixels, so a disc and a ring are cut into
+-- corners and sides instead. SetBackdropColor and SetBackdropBorderColor go on working and colour these.
+local ART = "Interface\\AddOns\\" .. tostring(ADDON) .. "\\" .. "media\\"
+function Look.Round(f, radius)
+    if not (f and f.CreateTexture and BackdropTemplateMixin) or f.roundKit then return f end
+    if f.IsProtected and f:IsProtected() then return f end
+    local r = radius or 12
+    local tall = f.GetHeight and tonumber(f:GetHeight())
+    if tall and tall > 0 then r = math.min(r, math.floor(tall / 2)) end
+    local fill, ring = { 0, 0, 0, 0 }, { 0, 0, 0, 0 }
+    local had = f.GetBackdrop and f:GetBackdrop()
+    if had then
+        if f.GetBackdropColor then local a, b, c, d = f:GetBackdropColor(); if a then fill = { a, b, c, d or 1 } end end
+        if had.edgeFile and f.GetBackdropBorderColor then local a, b, c, d = f:GetBackdropBorderColor(); if a then ring = { a, b, c, d or 1 } end end
+        f:SetBackdrop(nil)
+    end
+    local function Set(file, layer, sub, middle)
+        local parts = {}
+        local function Part(l, rt, t, b)
+            local x = f:CreateTexture(nil, layer, nil, sub)
+            x:SetTexture(ART .. file); x:SetTexCoord(l, rt, t, b)
+            parts[#parts + 1] = x
+            return x
+        end
+        local tl = Part(0, 0.5, 0, 0.5); tl:SetSize(r, r); tl:SetPoint("TOPLEFT")
+        local tr = Part(0.5, 1, 0, 0.5); tr:SetSize(r, r); tr:SetPoint("TOPRIGHT")
+        local bl = Part(0, 0.5, 0.5, 1); bl:SetSize(r, r); bl:SetPoint("BOTTOMLEFT")
+        local br = Part(0.5, 1, 0.5, 1); br:SetSize(r, r); br:SetPoint("BOTTOMRIGHT")
+        local top = Part(0.5, 0.5, 0, 0.5); top:SetPoint("TOPLEFT", tl, "TOPRIGHT"); top:SetPoint("BOTTOMRIGHT", tr, "BOTTOMLEFT")
+        local bottom = Part(0.5, 0.5, 0.5, 1); bottom:SetPoint("TOPLEFT", bl, "TOPRIGHT"); bottom:SetPoint("BOTTOMRIGHT", br, "BOTTOMLEFT")
+        local left = Part(0, 0.5, 0.5, 0.5); left:SetPoint("TOPLEFT", tl, "BOTTOMLEFT"); left:SetPoint("BOTTOMRIGHT", bl, "TOPRIGHT")
+        local right = Part(0.5, 1, 0.5, 0.5); right:SetPoint("TOPLEFT", tr, "BOTTOMLEFT"); right:SetPoint("BOTTOMRIGHT", br, "TOPRIGHT")
+        if middle then
+            local mid = Part(0.5, 0.5, 0.5, 0.5); mid:SetPoint("TOPLEFT", tl, "BOTTOMRIGHT"); mid:SetPoint("BOTTOMRIGHT", br, "TOPLEFT")
+        end
+        return parts
+    end
+    local ground, rim = Set("round", "BACKGROUND", -8, true), Set("round_ring", "BORDER", -1, false)
+    local function Tint(parts, c) for _, x in ipairs(parts) do x:SetVertexColor(c[1], c[2], c[3], c[4]) end end
+    f.roundKit = true
+    f.SetBackdrop = function() end
+    f.SetBackdropColor = function(_, a, b, c, d) fill = { a, b, c, d or 1 }; Tint(ground, fill) end
+    f.SetBackdropBorderColor = function(_, a, b, c, d) ring = { a, b, c, d or 1 }; Tint(rim, ring) end
+    f.GetBackdropColor = function() return fill[1], fill[2], fill[3], fill[4] end
+    f.GetBackdropBorderColor = function() return ring[1], ring[2], ring[3], ring[4] end
+    Tint(ground, fill); Tint(rim, ring)
+    return f
+end
+EverydayRound = Look.Round
+
 -- the navy ground and a thin rounded edge
 function Look.Panel(f)
     if f.look then return f end
@@ -31,6 +81,7 @@ function Look.Panel(f)
                         insets = { left = 2, right = 2, top = 2, bottom = 2 } })
         f:SetBackdropColor(Look.navy[1], Look.navy[2], Look.navy[3], Look.navy[4])
         f:SetBackdropBorderColor(Look.edge[1], Look.edge[2], Look.edge[3], 1)
+        Look.Round(f, 14)
     else
         local bg = f:CreateTexture(nil, "BACKGROUND")
         bg:SetAllPoints(); Fill(bg, Look.navy)
@@ -45,6 +96,7 @@ function Look.Backdrop(f, alpha)
                     insets = { left = 2, right = 2, top = 2, bottom = 2 } })
     f:SetBackdropColor(Look.navy[1], Look.navy[2], Look.navy[3], tonumber(alpha) or Look.navy[4])
     f:SetBackdropBorderColor(Look.edge[1], Look.edge[2], Look.edge[3], 1)
+    Look.Round(f, 14)
     return f
 end
 
@@ -106,10 +158,17 @@ function Look.Skin(b)
     if not b or b.lookSkin then return b end
     b.lookSkin = true
     pcall(HidePieces, b)
-    local bg = b:CreateTexture(nil, "BACKGROUND")
-    bg:SetAllPoints(); Fill(bg, Look.raised, 1)
-    local edge = b:CreateTexture(nil, "BORDER")
-    edge:SetPoint("BOTTOMLEFT"); edge:SetPoint("BOTTOMRIGHT"); edge:SetHeight(1); Fill(edge, Look.edge, 1)
+    if Mixin and BackdropTemplateMixin then     -- rounded corners
+        if not b.SetBackdrop then Mixin(b, BackdropTemplateMixin) end
+        b:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 10,
+                        insets = { left = 2, right = 2, top = 2, bottom = 2 } })
+        b:SetBackdropColor(Look.raised[1], Look.raised[2], Look.raised[3], 1)
+        b:SetBackdropBorderColor(0.31, 0.82, 0.77, 0.6)
+        Look.Round(b, 10)
+    else
+        local bg = b:CreateTexture(nil, "BACKGROUND")
+        bg:SetAllPoints(); Fill(bg, Look.raised, 1)
+    end
     local fs = b.GetFontString and b:GetFontString()
     if fs then Font(fs, 12, Look.text) end
     b:HookScript("OnEnter", function() if fs and b:IsEnabled() then Font(fs, 12, Look.gold) end end)
@@ -119,6 +178,21 @@ function Look.Skin(b)
         pcall(hooksecurefunc, b, "Enable", function(self) self:SetAlpha(1) end)
     end
     return b
+end
+
+-- a typing box from the game's template: a rounded dark box in place of its three pieces
+function Look.SkinEdit(e)
+    if not e or e.lookSkin or not (Mixin and BackdropTemplateMixin) then return e end
+    e.lookSkin = true
+    Quiet(e.Left); Quiet(e.Middle); Quiet(e.Right)
+    if not e.SetBackdrop then Mixin(e, BackdropTemplateMixin) end
+    e:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 10,
+                    insets = { left = 2, right = 2, top = 2, bottom = 2 } })
+    e:SetBackdropColor(0.02, 0.03, 0.06, 0.9)
+    e:SetBackdropBorderColor(0.31, 0.82, 0.77, 0.5)
+    Look.Round(e, 9)
+    if e.SetTextInsets then e:SetTextInsets(5, 5, 0, 0) end
+    return e
 end
 
 function Look.SkinClose(b)
