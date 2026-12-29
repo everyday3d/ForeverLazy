@@ -1,8 +1,8 @@
 ## Interface: 16001
 ## Title: Bagtastic
 ## Notes: All your bags in one window, with search, sections, your bank, your other characters' items, and tidy-up helpers.
-## Version: 0.6.0
-## X-Whats-New: 0.6.0 | Polestar's quest item marks show in the bags.
+## Version: 0.12.0
+## X-Whats-New: 0.12.0 | Alike Items and Leftovers buttons on the bank window.
 ## Author: everyday3d
 ## License: GPL-3.0-or-later
 ## X-Curse-Project-ID: 1852495
@@ -22,4 +22,5 @@ BagWindow.lua
 BankSlots.lua
 Version.lua
 UpdateCheck.lua
+OptionsKit.lua
 Options.lua

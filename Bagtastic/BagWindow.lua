@@ -153,7 +153,32 @@ function addon.BagCatPut(itemID, name)
     local _, have = FindCat(name or "")
     db.bagsCatItems = db.bagsCatItems or {}
     db.bagsCatItems[itemID] = have
+    if db.bagsKind then db.bagsKind[itemID] = nil end          -- the newest drop decides
     Redraw()
+end
+-- dragged onto one of the built-in kinds (Potions, Misc and so on); key = nil puts it back where it belongs by itself
+function addon.BagKindPut(itemID, key)
+    local db = DB()
+    if not (db and itemID) then return end
+    if db.bagsCatItems then db.bagsCatItems[itemID] = nil end
+    db.bagsKind = db.bagsKind or {}
+    db.bagsKind[itemID] = key
+    Redraw()
+end
+function addon.BagKindOf(itemID)
+    local db = DB()
+    return db and itemID and db.bagsKind and db.bagsKind[itemID] or nil
+end
+-- what I am holding was dropped on a section (its heading, or its line in the list on the left)
+function addon.BagDrop(itemID, key)
+    local custom = key:match("^custom:(.+)$")
+    if custom then addon.BagCatPut(itemID, custom)
+    elseif key == "library" then Print(L("only library books go there"))
+    elseif key == "free" or key == "new" or key == "all" then addon.BagKindPut(itemID, nil)
+    else
+        if GetItemInfo and key ~= "junk" and select(3, GetItemInfo(itemID)) == 0 then Print(L("grey items always stay under Junk")) end
+        addon.BagKindPut(itemID, key)
+    end
 end
 function addon.BagCatOf(itemID)
     local db = DB()
@@ -246,7 +271,7 @@ local function AskName(itemID)
         title:SetPoint("TOP", 0, -10)
         title:SetText(L("Name your new category, then press Enter"))
         f.edit = CreateFrame("EditBox", nil, f, "InputBoxTemplate")
-        f.edit:SetSize(220, 20)
+        if addon.Look and addon.Look.SkinEdit then addon.Look.SkinEdit(f.edit) end; f.edit:SetSize(220, 20)
         f.edit:SetPoint("BOTTOM", 2, 16)
         f.edit:SetMaxLetters(24)
         f.edit:SetAutoFocus(true)
@@ -263,6 +288,12 @@ local function AskName(itemID)
     nameBox.edit:SetText("")
     nameBox:Show()
     nameBox.edit:SetFocus()
+end
+
+-- stacks split by hand (by our box, the game's splitter or anything else): auto sort waits until the window is closed
+local splitHold = false
+if hooksecurefunc and C_Container and C_Container.SplitContainerItem then
+    hooksecurefunc(C_Container, "SplitContainerItem", function() splitHold = true end)
 end
 
 -- Everything below (up to the end of "Open, close") is ONE bag window. At the bank there are two of them side by side:
@@ -392,8 +423,18 @@ local function CharList()
     local root = addon.GetRoot and addon.GetRoot()
     local inv = root and root.inv or {}
     local me = (UnitName("player") or "?")
+    local mine = addon.InventoryKey and addon.InventoryKey()          -- (asked first: it may move my own filing)
+    -- a name filed with no realm ("Tank-") is a second copy only when the same name also has one with a realm. Some
+    -- servers give no realm name at all, and then it is the only copy
+    local withRealm = {}
     for k, c in pairs(inv) do
-        if type(c) == "table" and not (k:sub(-1) == "-") then out[#out + 1] = { key = k, name = c.full or c.name or k, me = (c.name == me) } end
+        if type(c) == "table" and c.name and k:sub(-1) ~= "-" then withRealm[c.full or c.name] = true end
+    end
+    for k, c in pairs(inv) do
+        if type(c) == "table" and not (k:sub(-1) == "-" and withRealm[c.full or c.name]) then
+            local isMe; if mine then isMe = k == mine else isMe = c.name == me end
+            out[#out + 1] = { key = k, name = c.full or c.name or k, class = c.class, me = isMe }
+        end
     end
     table.sort(out, function(a, b)
         if a.me ~= b.me then return a.me end
@@ -410,6 +451,150 @@ local function BorderMin()
 end
 local BORDER_NAMES = { [-1] = "none", [0] = "all items", [1] = "common and up", [2] = "uncommon and up", [3] = "rare and up" }
 
+local BORDER_TINTS = { [-1] = { 0.6, 0.64, 0.7 }, [0] = { 0.62, 0.62, 0.62 }, [1] = { 1, 1, 1 }, [2] = { 0.12, 1, 0 }, [3] = { 0.25, 0.6, 1 } }
+
+-- the settings panel's own pieces
+local CIRCLE = "Interface\\CHARACTERFRAME\\TempPortraitAlphaMask"
+local PANEL_W = 256
+local function Accent() return BoxerUIAccent or { 0.31, 0.82, 0.77 } end
+local function Round(f, r, g, b, a, er, eg, eb, ea)
+    if not f.SetBackdrop and Mixin and BackdropTemplateMixin then Mixin(f, BackdropTemplateMixin) end
+    if not f.SetBackdrop then return end
+    f:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 10,
+                    insets = { left = 2, right = 2, top = 2, bottom = 2 } })
+    f:SetBackdropColor(r, g, b, a)
+    f:SetBackdropBorderColor(er, eg, eb, ea)
+    if EverydayRound then EverydayRound(f, 12) end
+end
+
+local function SettingsPanel(owner)
+    local panel = CreateFrame("Frame", nil, owner, "BackdropTemplate")
+    local c = Accent()
+    panel:SetPoint("TOPRIGHT", owner, "TOPLEFT", -4, 0)
+    panel:SetClampedToScreen(true)
+    panel:EnableMouse(true)
+    Round(panel, 0.04, 0.05, 0.09, 0.97, c[1], c[2], c[3], 0.7)
+    panel:Hide()
+    -- it always goes away with the bag window, and is its own top layer so it never hides behind it
+    panel:SetFrameStrata("DIALOG")
+    owner:HookScript("OnHide", function() panel:Hide() end)
+
+    local title = panel:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+    title:SetPoint("TOPLEFT", 14, -11)
+    title:SetText("Bag settings")
+    local stripe = panel:CreateTexture(nil, "ARTWORK")
+    stripe:SetColorTexture(c[1], c[2], c[3], 0.8)
+    stripe:SetPoint("TOPLEFT", 14, -31); stripe:SetSize(PANEL_W - 28, 2)
+
+    local y, rows = 40, {}
+    local function Changed()
+        for _, r in ipairs(rows) do r.update() end
+        if panel.after then panel.after() end
+    end
+    local function Line(name, icon, click)
+        local b = CreateFrame("Button", nil, panel)
+        b.tile = true                                   -- BoxerUI's own skin leaves it alone
+        b:SetSize(PANEL_W - 16, 26)
+        b:SetPoint("TOPLEFT", 8, -y)
+        y = y + 28
+        Round(b, 1, 1, 1, 0.05, 1, 1, 1, 0.08)
+        local over = b:CreateTexture(nil, "HIGHLIGHT")
+        over:SetColorTexture(c[1], c[2], c[3], 0.14)
+        over:SetPoint("TOPLEFT", 2, -2); over:SetPoint("BOTTOMRIGHT", -2, 2)
+        local pic = b:CreateTexture(nil, "ARTWORK")
+        pic:SetSize(18, 18); pic:SetPoint("LEFT", 6, 0)
+        pic:SetTexture("Interface\\Icons\\" .. icon)
+        pic:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        local words = b:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+        words:SetPoint("LEFT", pic, "RIGHT", 8, 0)
+        words:SetText(name)
+        b:SetScript("OnClick", function() click(); Changed() end)
+        return b
+    end
+
+    function panel:Head(text)
+        local s = panel:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        s:SetPoint("TOPLEFT", 14, -(y + 3))
+        s:SetText(text)
+        s:SetTextColor(c[1], c[2], c[3])
+        y = y + 19
+    end
+
+    -- on or off: a pill with a round knob that slides
+    function panel:Switch(name, icon, get, click)
+        local b = Line(name, icon, click)
+        local parts = {}
+        local function Piece(tex, w, h, point, x)
+            local t = b:CreateTexture(nil, "ARTWORK")
+            t:SetTexture(tex); t:SetSize(w, h); t:SetPoint(point, b, "RIGHT", x, 0)
+            parts[#parts + 1] = t
+            return t
+        end
+        Piece(CIRCLE, 16, 16, "LEFT", -42)
+        Piece(CIRCLE, 16, 16, "RIGHT", -8)
+        Piece("Interface\\Buttons\\WHITE8X8", 18, 16, "LEFT", -34)
+        local knob = b:CreateTexture(nil, "OVERLAY")
+        knob:SetTexture(CIRCLE); knob:SetSize(12, 12)
+        b.update = function()
+            local on = get() and true or false
+            for _, t in ipairs(parts) do
+                if on then t:SetVertexColor(c[1] * 0.85, c[2] * 0.85, c[3] * 0.85) else t:SetVertexColor(0.24, 0.26, 0.33) end
+            end
+            knob:ClearAllPoints()
+            knob:SetPoint("CENTER", b, "RIGHT", on and -16 or -34, 0)
+            knob:SetVertexColor(on and 1 or 0.72, on and 1 or 0.74, on and 1 or 0.8)
+        end
+        b.update()
+        rows[#rows + 1] = b
+    end
+
+    -- one of several: the current one on a chip at the right; a click moves to the next
+    function panel:Choice(name, icon, get, click)
+        local b = Line(name, icon, click)
+        local chip = CreateFrame("Frame", nil, b)
+        chip:SetSize(104, 18)
+        chip:SetPoint("RIGHT", -5, 0)
+        Round(chip, c[1], c[2], c[3], 0.18, c[1], c[2], c[3], 0.55)
+        local value = chip:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        value:SetPoint("CENTER")
+        b.update = function()
+            local text, tint = get()
+            value:SetText(text)
+            if tint then value:SetTextColor(tint[1], tint[2], tint[3]) else value:SetTextColor(1, 1, 1) end
+        end
+        b.update()
+        rows[#rows + 1] = b
+    end
+
+    function panel:Action(text, click)
+        local b = CreateFrame("Button", nil, panel)
+        b.tile = true
+        b:SetSize(PANEL_W - 16, 24)
+        b:SetPoint("TOPLEFT", 8, -y)
+        y = y + 28
+        Round(b, c[1], c[2], c[3], 0.22, c[1], c[2], c[3], 0.6)
+        local over = b:CreateTexture(nil, "HIGHLIGHT")
+        over:SetColorTexture(c[1], c[2], c[3], 0.18)
+        over:SetPoint("TOPLEFT", 2, -2); over:SetPoint("BOTTOMRIGHT", -2, 2)
+        local s = b:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+        s:SetPoint("CENTER"); s:SetText(text)
+        b:SetScript("OnClick", click)
+    end
+
+    function panel:Finish(note)
+        local s = panel:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+        s:SetPoint("TOPLEFT", 14, -(y + 2))
+        s:SetWidth(PANEL_W - 28)
+        s:SetJustifyH("LEFT")
+        s:SetText(note)
+        panel:SetSize(PANEL_W, y + 34)
+    end
+
+    function panel:Update()
+        for _, r in ipairs(rows) do r.update() end
+    end
+    return panel
+end
 local function BuildNow()
     frame = CreateFrame("Frame", "ForeverBagtasticFrame" .. GN, UIParent, "BackdropTemplate")
     frame:SetFrameStrata("HIGH")
@@ -431,6 +616,7 @@ local function BuildNow()
     frame:SetScale((DB() and DB().bagsScale) or 1)
     if UISpecialFrames then do local n = "ForeverBagtasticFrame" .. GN; local sc = securecallfunction or function(fn, ...) return fn(...) end; if _G[n] then sc(rawset, _G, n, _G[n]) end; sc(table.insert, UISpecialFrames, n) end end
     frame:Hide()
+    frame:HookScript("OnHide", function() splitHold = false end)
     -- closing my bags counts as having looked at what was new
     if not isBank then frame:HookScript("OnHide", function() if addon.AllItemsSeen then addon.AllItemsSeen() end end) end
 
@@ -442,29 +628,89 @@ local function BuildNow()
 
     -- who and where
     frame.who = Button("Character", 80, function()
+        GameTooltip:Hide()
+        local menu = frame.charMenu
+        if menu and menu:IsShown() then menu:Hide(); return end
+        if not menu then
+            menu = CreateFrame("Frame", nil, frame, "BackdropTemplate")
+            menu.rows = {}
+            menu:SetFrameStrata("FULLSCREEN_DIALOG")          -- over the map and anything else that is open
+            menu:SetFrameLevel(200)
+            menu:SetToplevel(true)
+            menu:SetClampedToScreen(true)
+            menu:EnableMouse(true)
+            menu:SetPoint("TOPLEFT", frame.who, "BOTTOMLEFT", 0, -4)
+            Round(menu, 0.04, 0.05, 0.09, 0.98, 0.31, 0.82, 0.77, 0.7)
+            menu.note = menu:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+            menu.note:SetWidth(196); menu.note:SetJustifyH("LEFT")
+            menu.note:SetText(L("Log into another character once and it shows here."))
+            frame:HookScript("OnHide", function() menu:Hide() end)
+            frame.charMenu = menu
+        end
         local list = CharList()
-        local cur = 0
-        for i, c in ipairs(list) do if c.key == view.char then cur = i end end
-        local nxt = list[cur + 1]
-        if cur == 0 then nxt = list[1] end
-        -- first one is me
-        if nxt and nxt.me then view.char = nil elseif nxt then view.char = nxt.key else view.char = nil end
-        if cur == #list then view.char = nil end
-        layoutNeeded = true
-        Refresh()
-    end, "Click to look at your other characters' bags (from what was saved when you played them)")
+        for i, c in ipairs(list) do
+            local row = menu.rows[i]
+            if not row then
+                row = CreateFrame("Button", nil, menu)
+                row.tile = true
+                row:SetSize(204, 24)
+                row:SetPoint("TOPLEFT", 8, -8 - (i - 1) * 26)
+                Round(row, 1, 1, 1, 0.05, 1, 1, 1, 0.08)
+                local over = row:CreateTexture(nil, "HIGHLIGHT")
+                over:SetColorTexture(0.31, 0.82, 0.77, 0.16)
+                over:SetPoint("TOPLEFT", 3, -3); over:SetPoint("BOTTOMRIGHT", -3, 3)
+                row.words = row:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+                row.words:SetPoint("LEFT", 10, 0)
+                menu.rows[i] = row
+            end
+            local showing = (c.me and view.char == nil) or view.char == c.key
+            row.words:SetText(c.name .. (c.me and " (you)" or ""))
+            local tint = c.class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[c.class]
+            if tint then row.words:SetTextColor(tint.r, tint.g, tint.b) else row.words:SetTextColor(1, 1, 1) end
+            if row.SetBackdropColor then
+                if showing then row:SetBackdropColor(0.31, 0.82, 0.77, 0.3) else row:SetBackdropColor(1, 1, 1, 0.05) end
+            end
+            row:SetScript("OnClick", function()
+                if c.me then view.char = nil else view.char = c.key end
+                menu:Hide()
+                layoutNeeded = true
+                Refresh()
+            end)
+            row:Show()
+        end
+        for i = #list + 1, #menu.rows do menu.rows[i]:Hide() end
+        local high = 16 + #list * 26
+        local alone = #list < 2
+        menu.note:SetShown(alone)
+        if alone then
+            menu.note:ClearAllPoints(); menu.note:SetPoint("TOPLEFT", 12, -high + 4)
+            high = high + 30
+        end
+        menu:SetSize(220, high)
+        menu:Show()
+    end, "See another character's bags (from what was saved when you played them)")
     frame.who:SetPoint("TOPLEFT", 10, -28)
 
-    frame.place = Button("Bags", 56, function()
-        if view.place == "bags" then view.place = "bank" elseif view.place == "bank" and view.char then view.place = "mail" elseif view.place == "mail" then view.place = "bags" else view.place = "bags" end
-        if view.place == "bank" and not view.char and not atBank then
-            -- not at the bank: show what the bank held last time
-            view.char = view.char
-        end
-        layoutNeeded = true
-        Refresh()
-    end, "Bags / bank (/ mail for other characters)")
-    frame.place:SetPoint("LEFT", frame.who, "RIGHT", 4, 0)
+    -- where I am looking: three tabs, the one showing lit up
+    frame.places = {}
+    local after = frame.who
+    for i, p in ipairs({
+        { "bags", "Bags", 50, "What I am carrying" },
+        { "bank", "Bank", 50, "The bank: live at a banker, as last seen anywhere else" },
+        { "mail", "Mail", 46, "What was waiting in the mailbox when I last looked" },
+    }) do
+        local key = p[1]
+        local tab = Button(p[2], p[3], function()
+            view.place = key
+            layoutNeeded = true
+            Refresh()
+        end, p[4])
+        tab.tile = true                 -- its colours say which one is showing: BoxerUI's skin leaves it alone
+        tab:SetPoint("LEFT", after, "RIGHT", i == 1 and 4 or 2, 0)
+        tab.place = key
+        frame.places[i] = tab
+        after = tab
+    end
 
     frame.sort = Button("Sort", 44, function()
         if view.char then return end
@@ -473,82 +719,87 @@ local function BuildNow()
         if view.place == "bank" then f = (C_Container and C_Container.SortBankBags) or SortBankBags or f end
         if f then pcall(f) end
     end, "Tidy the items up")
-    frame.sort:SetPoint("LEFT", frame.place, "RIGHT", 4, 0)
+    frame.sort:SetPoint("LEFT", after, "RIGHT", 4, 0)
 
-    -- settings: a little panel of buttons beside the window
-    local panel = CreateFrame("Frame", nil, frame, "BackdropTemplate")
-    panel:SetSize(210, 140)
-    panel:SetPoint("TOPRIGHT", frame, "TOPLEFT", -4, 0)
-    panel:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 14,
-                        insets = { left = 3, right = 3, top = 3, bottom = 3 } })
-    panel:SetBackdropColor(0.04, 0.04, 0.06, 0.95)
-    panel:SetBackdropBorderColor(0.6, 0.6, 0.7, 1)
-    if addon.Look then addon.Look.Backdrop(panel, 0.95) end
-    panel:Hide()
+    -- settings: a glass panel beside the window, with a switch for each on/off thing and a chip for each choice
+    local panel = SettingsPanel(frame)
     frame.panel = panel
-    -- the settings panel always goes away with the bag window (and is its own top layer so it never hides behind it)
-    panel:SetFrameStrata("DIALOG")
-    frame:HookScript("OnHide", function() panel:Hide() end)
-    local rows = {}
-    local function Row(i, get, click)
-        local b = LookSkin(CreateFrame("Button", nil, panel, "UIPanelButtonTemplate"))
-        b:SetSize(192, 22)
-        b:SetPoint("TOP", 0, -8 - (i - 1) * 26)
-        b:SetScript("OnClick", function() click(); for _, r in ipairs(rows) do r.update() end; layoutNeeded = true; Refresh() end)
-        b.update = function() b:SetText(get()) end
-        rows[#rows + 1] = b
-        b.update()
-    end
-    Row(1, function() return "Auto sort: " .. ((DB().bagsAutoSort ~= false) and "on" or "off") end,
+    panel:Head("Sorting")
+    panel:Switch("Auto sort", "INV_Misc_Gear_01", function() return DB().bagsAutoSort ~= false end,
         function() if DB().bagsAutoSort == false then DB().bagsAutoSort = nil else DB().bagsAutoSort = false end end)
-    Row(2, function() return "Border colours: " .. BORDER_NAMES[BorderMin()] end,
-        function() local v = BorderMin() + 1; if v > 3 then v = -1 end; DB().bagsBorderMin = v end)
-    Row(3, function() return "Quest item border: " .. ((DB().bagsQuestBorder ~= false) and "gold" or "off") end,
+    panel:Choice("Layout", "INV_Misc_Note_01", function() return ByCat() and "by category" or "bag order" end,
+        function() DB().bagsByCategory = ByCat() and false or nil end)
+    -- new style: the category list down the left. Old style: the window as it was, with tabs on top if wanted
+    panel:Choice("Style", "INV_Misc_Spyglass_03", function() return SideOn() and "new" or "old" end,
+        function() DB().bagsSide = not SideOn(); catFilter = nil end)
+    panel:Switch("Old style tabs on top", "INV_Misc_Book_09", TabsOn, function()
+        local tabs = not TabsOn()
+        DB().bagsTabs = tabs or nil
+        if tabs then DB().bagsSide = false end          -- tabs belong to the old style
+        catFilter = nil
+    end)
+    panel:Action("Add a category...", function() panel:Hide(); AskName() end)
+    panel:Head("Looks")
+    panel:Choice("Item size", "INV_Misc_Spyglass_02", function() return tostring(SZ) end,
+        function() local v = (DB().bagsItemSize or 37) + 5; if v > 47 then v = 27 end; DB().bagsItemSize = v end)
+    panel:Choice("Background", "INV_Fabric_Silk_01", function() return math.floor(((DB().bagsAlpha or 0.92) * 100) + 0.5) .. "%" end,
+        function() local v = (DB().bagsAlpha or 0.92); v = (v >= 0.99) and 0.4 or (v < 0.6 and 0.7 or (v < 0.9 and 0.92 or 1)); DB().bagsAlpha = v; frame:SetBackdropColor(0.04, 0.04, 0.06, v) end)
+    panel:Choice("Border colours", "INV_Misc_Gem_Emerald_02", function()
+        local v = BorderMin()
+        return BORDER_NAMES[v], BORDER_TINTS[v]
+    end, function() local v = BorderMin() + 1; if v > 3 then v = -1 end; DB().bagsBorderMin = v end)
+    panel:Switch("Quest item border", "INV_Misc_Coin_02", function() return DB().bagsQuestBorder ~= false end,
         function() if DB().bagsQuestBorder == false then DB().bagsQuestBorder = nil else DB().bagsQuestBorder = false end end)
-    Row(4, function()
-        return "Replace game bags: " .. (DB().bagsReplace == true and "on" or "off")
-    end, function()
+    panel:Switch("Item level on gear", "INV_Chest_Plate04", function() return DB().bagsItemLevel ~= false end,
+        function() if DB().bagsItemLevel == false then DB().bagsItemLevel = nil else DB().bagsItemLevel = false end end)
+    panel:Switch("New item glow", "Spell_Holy_HolyBolt", function() return DB().bagsNewGlow == true end,
+        function() DB().bagsNewGlow = DB().bagsNewGlow ~= true end)
+    panel:Switch("New section", "INV_Box_01", function() return DB().bagsNewSection ~= false end,
+        function() if DB().bagsNewSection == false then DB().bagsNewSection = nil else DB().bagsNewSection = false end end)
+    panel:Head("The game's bags")
+    panel:Switch("Replace game bags", "INV_Misc_Bag_08", function() return DB().bagsReplace == true end, function()
         if DB().bagsReplace == true then DB().bagsReplace = nil else DB().bagsReplace = true end
         if addon.BagSyncWrappers then addon.BagSyncWrappers(true) end
     end)
-    Row(5, function() return "Item size: " .. SZ end,
-        function() local v = (DB().bagsItemSize or 37) + 5; if v > 47 then v = 27 end; DB().bagsItemSize = v end)
-    Row(6, function() return "Background: " .. math.floor(((DB().bagsAlpha or 0.92) * 100) + 0.5) .. "%" end,
-        function() local v = (DB().bagsAlpha or 0.92); v = (v >= 0.99) and 0.4 or (v < 0.6 and 0.7 or (v < 0.9 and 0.92 or 1)); DB().bagsAlpha = v; frame:SetBackdropColor(0.04, 0.04, 0.06, v) end)
-    Row(7, function() return "Item level on gear: " .. ((DB().bagsItemLevel ~= false) and "on" or "off") end,
-        function() if DB().bagsItemLevel == false then DB().bagsItemLevel = nil else DB().bagsItemLevel = false end end)
-    Row(8, function() return "Layout: " .. (ByCat() and "by category" or "bag order") end,
-        function() DB().bagsByCategory = ByCat() and false or nil end)
-    -- new style: the category list down the left. Old style: the window as it was, with tabs on top if wanted
-    Row(9, function() return "Style: " .. (SideOn() and "new" or "old") end,
-        function() DB().bagsSide = not SideOn(); catFilter = nil end)
-    Row(10, function() return "New item glow: " .. ((DB().bagsNewGlow == true) and "on" or "off") end,
-        function() DB().bagsNewGlow = DB().bagsNewGlow ~= true end)
-    Row(11, function() return "New section: " .. ((DB().bagsNewSection ~= false) and "on" or "off") end,
-        function() if DB().bagsNewSection == false then DB().bagsNewSection = nil else DB().bagsNewSection = false end end)
-    Row(12, function() return "Add a category..." end, function() panel:Hide(); AskName() end)
-    Row(13, function() return "Old style tabs on top: " .. (TabsOn() and "on" or "off") end,
-        function()
-            local tabs = not TabsOn()
-            DB().bagsTabs = tabs or nil
-            if tabs then DB().bagsSide = false end          -- tabs belong to the old style
-            catFilter = nil
-        end)
-    panel:SetSize(210, 8 + 13 * 26 + 26)
-    local note = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    note:SetPoint("BOTTOM", 0, 6)
-    note:SetWidth(190)
-    note:SetText(L("off = the game's own bags (/lazy bags opens this window)"))
+    panel:Finish(L("off = the game's own bags (/lazy bags opens this window)"))
+    panel.after = function() layoutNeeded = true; Refresh() end
     frame.gear = Button("...", 24, function()
-        if panel:IsShown() then panel:Hide() else for _, r in ipairs(rows) do r.update() end; panel:Show() end
+        GameTooltip:Hide()      -- it would sit on top of the panel
+        if panel:IsShown() then panel:Hide() else panel:Update(); panel:Show() end
     end, "Settings: auto sort, border colours, replacing the game's bags")
     frame.gear:SetPoint("LEFT", frame.sort, "RIGHT", 4, 0)
+    -- quest items left over from quests I have finished: the list of them, to delete
+    frame.leftover = Button("Leftovers", 78, function()
+        GameTooltip:Hide()
+        if addon.ShowLeftovers then addon.ShowLeftovers() end
+    end, "Leftover quest items: see the ones you no longer need, and delete them")
+    frame.leftover:SetPoint("LEFT", frame.gear, "RIGHT", 4, 0)
     if isBank then
         -- the bank window is just the bank: no character / place / settings buttons
-        frame.who:Hide(); frame.place:Hide(); frame.gear:Hide()
+        frame.who:Hide(); frame.gear:Hide(); frame.leftover:Hide(); for _, tab in ipairs(frame.places) do tab:Hide() end
         frame.sort:ClearAllPoints(); frame.sort:SetPoint("TOPLEFT", 10, -28)
         -- closing it (Esc or the X) leaves the bank, like the game's own bank window does
         frame:HookScript("OnHide", function() if atBank and CloseBankFrame then pcall(CloseBankFrame) end end)
+        -- along the bottom: put in what the bank already has a stack of, and the finished quest items lying in here
+        frame.bankLeft = Button("Leftovers", 78, function()
+            GameTooltip:Hide()
+            if addon.ShowLeftovers then addon.ShowLeftovers(true) end
+        end, "Leftover quest items in your bank: see them, and delete them")
+        frame.bankLeft:SetPoint("BOTTOMRIGHT", -10, 5)
+        frame.alike = Button("Alike Items", 88, function()
+            if addon.MoveAlike then addon.MoveAlike() end
+        end)
+        frame.alike:SetPoint("RIGHT", frame.bankLeft, "LEFT", -4, 0)
+        -- pointing at it lights up, in my bags, what would go
+        frame.alike:SetScript("OnEnter", function(self)
+            local moves = addon.AlikePlan and addon.AlikePlan() or {}
+            if addon.BagGlow then addon.BagGlow(moves) end
+            GameTooltip:SetOwner(self, "ANCHOR_TOP")
+            GameTooltip:SetText(#moves == 0 and "Nothing in your bags matches what is in here"
+                or ("Put away the " .. #moves .. " stacks lit up in your bags"))
+            GameTooltip:Show()
+        end)
+        frame.alike:SetScript("OnLeave", function() GameTooltip:Hide(); if addon.BagGlow then addon.BagGlow({}) end end)
     end
 
     frame.less = Button("-", 22, function() DB().bagsCols = math.max(4, Cols() - 1); layoutNeeded = true; Refresh() end, "Fewer slots per row")
@@ -557,7 +808,7 @@ local function BuildNow()
     frame.less:SetPoint("RIGHT", frame.more, "LEFT", -2, 0)
 
     frame.search = CreateFrame("EditBox", "ForeverBagtasticSearch" .. GN, frame, "InputBoxTemplate")
-    frame.search:SetSize(120, 18)
+    if addon.Look and addon.Look.SkinEdit then addon.Look.SkinEdit(frame.search) end; frame.search:SetSize(120, 18)
     frame.search:SetAutoFocus(false)
     frame.search:SetPoint("RIGHT", frame.less, "LEFT", -8, 0)
     frame.search:SetScript("OnTextChanged", function(self)
@@ -607,15 +858,13 @@ local function BuildNow()
     local side = CreateFrame("Frame", nil, frame, "BackdropTemplate")
     side:SetPoint("TOPLEFT", 8, -52)
     side:SetWidth(SIDE_W - 8)
-    side:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8" })
-    side:SetBackdropColor(0, 0, 0, 0.75)          -- solid enough to read over a busy world
+    Round(side, 0.04, 0.05, 0.09, 0.9, 0.31, 0.82, 0.77, 0.28)          -- the window's own glass, solid enough to read over a busy world
     side:Hide()
     frame.side, frame.sideRows = side, {}
     local function PickSide(row)
         local held = CursorItem()
         if held then
-            local name = row.key:match("^custom:(.+)$")
-            addon.BagCatPut(held, name)
+            addon.BagDrop(held, row.key)
             if ClearCursor then ClearCursor() end
             return
         end
@@ -660,10 +909,24 @@ local function BuildNow()
         local ok, done = pcall(f, quest)
         return ok and done == true
     end
-    local function BooksDone()
+    local function Done(quest, theirs)
+        if theirs == nil then return HandedIn(quest) end
+        return theirs and theirs[quest] == true or false
+    end
+    local function BooksDone(theirs)
+        if theirs == false then return "?" end
         local n = 0
-        for _, e in ipairs(LIBRARY) do if HandedIn(e[2]) then n = n + 1 end end
+        for _, e in ipairs(LIBRARY) do if Done(e[2], theirs) then n = n + 1 end end
         return n
+    end
+    -- kept with my other things, so my reading list can be looked at from another character
+    frame.SaveBooks = function()
+        local root = addon.GetRoot and addon.GetRoot()
+        local me = root and root.inv and addon.InventoryKey and root.inv[addon.InventoryKey()]
+        if not me then return end
+        local done = {}
+        for _, e in ipairs(LIBRARY) do if HandedIn(e[2]) then done[e[2]] = true end end
+        me.books = done
     end
     local bookRows, bookTitle = {}, nil
     frame.HideBooks = function()
@@ -671,7 +934,7 @@ local function BuildNow()
         if bookTitle then bookTitle:Hide() end
     end
     -- under the books I carry; returns the new height and width of what is in the window
-    frame.DrawBooks = function(y, width, carried)
+    frame.DrawBooks = function(y, width, carried, theirs)
         local ROW = 18
         local across = (width >= 520) and 2 or 1          -- the window keeps its size: the list fits it, and scrolls
         local COL = math.floor(width / across)
@@ -680,7 +943,7 @@ local function BuildNow()
         end
         bookTitle:ClearAllPoints()
         bookTitle:SetPoint("TOPLEFT", 2, -(y + 2))
-        bookTitle:SetText(string.format(L("%d / %d completed"), BooksDone(), #LIBRARY))
+        bookTitle:SetText(string.format(L("%s / %d completed"), BooksDone(theirs), #LIBRARY) .. (theirs == false and ("  -  " .. L("log into them once to save their reading list")) or ""))
         bookTitle:Show()
         y = y + 22
         local half = math.ceil(#LIBRARY / across)
@@ -718,9 +981,9 @@ local function BuildNow()
                 bookRows[i] = row
             end
             row:SetSize(COL - 8, ROW)
-            local done, have = HandedIn(e[2]), carried[e[1]]
+            local done, have = Done(e[2], theirs), carried[e[1]]
             row.book, row.title = e[1], e[3]
-            row.state = done and L("Handed in") or have and L("In your bags: take it to the librarian") or L("Not found yet")
+            row.state = done and L("Handed in") or have and (theirs == nil and L("In your bags: take it to the librarian") or L("In their bags, not handed in yet")) or (theirs == false and L("Not known yet") or L("Not found yet"))
             row.tick:SetShown(done)
             local waiting = have and not done and true or false
             row.glow:SetShown(waiting)
@@ -737,7 +1000,7 @@ local function BuildNow()
     end
 
     -- draws the list: All, New, my own categories, then every other kind I am carrying. Returns how tall it is.
-    frame.DrawSide = function(have, total)
+    frame.DrawSide = function(have, total, saved, theirs)
         local n = 0
         local function Add(key, text, count, icon)
             n = n + 1
@@ -754,7 +1017,7 @@ local function BuildNow()
         if have.new then Add("new", L("New"), have.new) end
         for _, name in ipairs(addon.BagCatNames()) do Add("custom:" .. name, name, have["custom:" .. name] or 0, "custom") end
         for _, c in ipairs(CATS) do
-            if c.key == "library" then Add(c.key, L(c.text), BooksDone() .. "/" .. #LIBRARY)          -- always there: it is a checklist
+            if c.key == "library" and (not saved or theirs ~= nil) then Add(c.key, L(c.text), BooksDone(theirs) .. "/" .. #LIBRARY)          -- the checklist goes with the bags
             elseif c.key ~= "all" and c.key ~= "new" and have[c.key] then Add(c.key, L(c.text), have[c.key]) end
         end
         for i = n + 1, #frame.sideRows do frame.sideRows[i]:Hide() end
@@ -825,6 +1088,25 @@ local function BuildNow()
 
     frame.free = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     frame.money = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightLarge")
+    -- point at the money: what every character holds, and the lot together
+    local purse = CreateFrame("Frame", nil, frame)
+    purse:SetAllPoints(frame.money)
+    purse:EnableMouse(true)
+    purse:SetScript("OnEnter", function(self)
+        if not addon.MoneyRows then return end
+        local rows, total = addon.MoneyRows()
+        GameTooltip:SetOwner(self, "ANCHOR_TOPRIGHT")
+        GameTooltip:AddLine("Money")
+        for _, r in ipairs(rows) do
+            local c = RAID_CLASS_COLORS and r.class and RAID_CLASS_COLORS[r.class]
+            GameTooltip:AddDoubleLine(r.name, r.money and addon.CoinText(r.money) or "|cff888888log in to see|r", c and c.r or 1, c and c.g or 1, c and c.b or 1, 1, 1, 1)
+        end
+        GameTooltip:AddLine(" ")
+        GameTooltip:AddDoubleLine("All together", addon.CoinText(total), 1, 0.82, 0, 1, 1, 1)
+        GameTooltip:AddLine("Only the amounts shown are added up.", 0.6, 0.6, 0.6)
+        GameTooltip:Show()
+    end)
+    purse:SetScript("OnLeave", function() GameTooltip:Hide() end)
     return frame
 end
 
@@ -900,6 +1182,126 @@ local function GuardUse(b)
 end
 -- ARM END
 
+-- SPLIT BEGIN
+-- Shift-click a stack: a small box of our own says how many, and the new stack goes straight into an empty slot (the game's
+-- own splitter leaves it on the cursor for you to find a place). After any split, auto sort waits until the window is closed,
+-- or it would put the stacks straight back together.
+local splitBox
+
+local function SlotCount(bag, slot)
+    local info = C_Container.GetContainerItemInfo(bag, slot)
+    if not info then return 0 end
+    return info.stackCount or 0, info.isLocked, info.hyperlink
+end
+
+-- an empty slot that will take it: in its own bag first, then any ordinary bag of the same side (bags, or bank)
+local function FreeSlot(bag)
+    local list = { bag }
+    local others = (bag >= 0 and bag <= 4) and { 0, 1, 2, 3, 4 } or { -1, 5, 6, 7, 8, 9, 10, 11 }
+    for _, other in ipairs(others) do if other ~= bag then list[#list + 1] = other end end
+    for i, b in ipairs(list) do
+        local _, family = C_Container.GetContainerNumFreeSlots(b)
+        if i == 1 or (family or 0) == 0 then
+            for slot = 1, C_Container.GetContainerNumSlots(b) or 0 do
+                if not C_Container.GetContainerItemInfo(b, slot) then return b, slot end
+            end
+        end
+    end
+end
+
+-- true when n of the stack now sit in a slot of their own; else false and why
+local function SplitStack(bag, slot, n)
+    local count, locked = SlotCount(bag, slot)
+    if locked or (CursorHasItem and CursorHasItem()) then return false, "That stack is busy." end
+    if n < 1 or n >= count then return false, "Pick fewer than the whole stack." end
+    local toBag, toSlot = FreeSlot(bag)
+    if not toBag then return false, "No empty slot for the new stack." end
+    C_Container.SplitContainerItem(bag, slot, n)
+    C_Container.PickupContainerItem(toBag, toSlot)
+    return true
+end
+
+local function BuildSplitBox()
+    local box = CreateFrame("Frame", nil, UIParent, "BackdropTemplate")
+    box:SetSize(226, 108)
+    box:SetFrameStrata("FULLSCREEN_DIALOG")
+    box:SetClampedToScreen(true)
+    box:EnableMouse(true)
+    box:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 10, insets = { left = 2, right = 2, top = 2, bottom = 2 } })
+    box:SetBackdropColor(0.04, 0.04, 0.06, 0.96)
+    box:SetBackdropBorderColor(0.31, 0.82, 0.77, 0.9)
+    box.title = box:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    box.title:SetPoint("TOPLEFT", 10, -9)
+    box.title:SetWidth(190)
+    box.title:SetJustifyH("LEFT")
+    box.title:SetWordWrap(false)
+    local function Btn(text, w, x, y, onClick)
+        local b = CreateFrame("Button", nil, box, "UIPanelButtonTemplate")
+        b:SetSize(w, 22)
+        b:SetPoint("TOPLEFT", x, y)
+        b:SetText(text)
+        b:SetScript("OnClick", onClick)
+        return b
+    end
+    local function Do(n)
+        local ok, why = SplitStack(box.bag, box.slot, n)
+        if ok then box:Hide() else box.note:SetText(why) end
+    end
+    local function Pick(n)
+        box.n = math.max(1, math.min((box.count or 2) - 1, n))
+        box.amount:SetText(box.n)
+    end
+    box.Pick = Pick
+    Btn("x", 20, 200, -4, function() box:Hide() end)
+    box.quick = { Btn("1", 46, 10, -28, function() Do(1) end), Btn("5", 46, 62, -28, function() Do(5) end),
+                  Btn("10", 46, 114, -28, function() Do(10) end), Btn("Half", 50, 166, -28, function() Do(math.floor(box.count / 2)) end) }
+    Btn("-", 26, 10, -56, function() Pick(box.n - 1) end)
+    box.amount = box:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+    box.amount:SetPoint("TOPLEFT", 40, -59)
+    box.amount:SetWidth(46)
+    Btn("+", 26, 90, -56, function() Pick(box.n + 1) end)
+    Btn("Split", 90, 126, -56, function() Do(box.n) end)
+    box.note = box:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    box.note:SetPoint("BOTTOMLEFT", 10, 9)
+    box:EnableMouseWheel(true)
+    box:SetScript("OnMouseWheel", function(_, delta) Pick(box.n + delta) end)
+    box:SetScript("OnUpdate", function() if box.from and not box.from:IsVisible() then box:Hide() end end)
+    box:Hide()
+    return box
+end
+
+local function ShowSplit(b)
+    local count, locked, link = SlotCount(b.flBag, b.flSlot)
+    if count < 2 or locked then return end
+    splitBox = splitBox or BuildSplitBox()
+    local box = splitBox
+    box.from, box.bag, box.slot, box.count = b, b.flBag, b.flSlot, count
+    box.title:SetText("Split " .. (link or "stack") .. " x" .. count)
+    box.note:SetText("The new stack goes into an empty slot.")
+    for i, n in ipairs({ 1, 5, 10 }) do box.quick[i]:SetEnabled(n < count) end
+    box.Pick(math.floor(count / 2))
+    box:ClearAllPoints()
+    box:SetPoint("BOTTOMRIGHT", b, "TOPRIGHT", 0, 6)
+    box:Show()
+end
+
+local function GuardSplit(b)
+    if b.flSplit or not b.HookScript then return end
+    b.flSplit = true
+    b:HookScript("PostClick", function(self, button)
+        if button ~= "LeftButton" or not self.flBag then return end
+        if not (IsModifiedClick and IsModifiedClick("SPLITSTACK")) then return end
+        -- with a chat box open, Shift-click links the item instead
+        if ChatEdit_GetActiveWindow and ChatEdit_GetActiveWindow() then return end
+        if CursorHasItem and CursorHasItem() then return end
+        local count = SlotCount(self.flBag, self.flSlot)
+        if count < 2 then return end
+        if StackSplitFrame and StackSplitFrame:IsShown() then StackSplitFrame:Hide() end
+        ShowSplit(self)
+    end)
+end
+-- SPLIT END
+
 local function BagFrame(bag, parent)
     local bf = bagFrames[bag]
     if not bf then
@@ -961,7 +1363,8 @@ local function UpdateButton(b, bag, slot)
     -- Polestar offers its own marks to other bag windows (it only draws on the button)
     local star = _G.Polestar and _G.Polestar.API
     if star and star.PaintBagButton then pcall(star.PaintBagButton, b, bag, slot, info and info.hyperlink) end
-    if addon.GearMark then pcall(addon.GearMark, b, info and info.hyperlink) end          -- a green ^ on an upgrade (GearAdvisor.lua)
+    local mark = addon.GearMark or EverydayGearMark          -- a green ^ on an upgrade (GearAdvisor.lua, or Gear.lua in BoxerUI)
+    if mark then pcall(mark, b, info and info.hyperlink) end
     if r then b.flLevel:SetTextColor(r, g, bl) else b.flLevel:SetTextColor(1, 1, 1) end
     -- a pulsing blue glow on what has come in since I last looked; pointing at it is looking
     local new = info and addon.ItemIsNew and addon.ItemIsNew(info.itemID)
@@ -1007,6 +1410,12 @@ local function OffButton(i)
     b.icon = b:CreateTexture(nil, "ARTWORK")
     b.icon:SetAllPoints()
     b.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+    b.flBorder = b:CreateTexture(nil, "OVERLAY")
+    b.flBorder:SetTexture("Interface\\Buttons\\UI-ActionButton-Border")
+    b.flBorder:SetBlendMode("ADD")
+    b.flBorder:SetPoint("CENTER")
+    b.flBorder:SetSize(SZ * 1.7, SZ * 1.7)
+    b.flBorder:Hide()
     b.count = b:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
     b.count:SetPoint("BOTTOMRIGHT", -2, 2)
     b:SetScript("OnEnter", function(self)
@@ -1027,7 +1436,8 @@ end
 
 local function ShowOther()
     local root = addon.GetRoot and addon.GetRoot()
-    local c = root and root.inv and root.inv[view.char]
+    -- no name picked means me
+    local c = root and root.inv and root.inv[view.char or (addon.InventoryKey and addon.InventoryKey())]
     local items = c and c[view.place] or {}
     local list = {}
     for id, n in pairs(items) do
@@ -1038,7 +1448,7 @@ local function ShowOther()
     end
     table.sort(list, function(a, b) if a.name ~= b.name then return a.name < b.name end return a.id < b.id end)
     local cols = Cols()
-    local shown = 0
+    local shown, entries = 0, {}
     for i, e in ipairs(list) do
         local b = OffButton(i)
         b.itemId = e.id
@@ -1048,11 +1458,17 @@ local function ShowOther()
         b:SetPoint("TOPLEFT", frame.body, "TOPLEFT", ((i - 1) % cols) * (SZ + GAP), -math.floor((i - 1) / cols) * (SZ + GAP))
         local ok = searchText == "" or (e.name ~= "" and e.name:find(searchText, 1, true))
         b:SetAlpha(ok and 1 or 0.25)
+        local name, link, quality = GetItemInfo(e.id)
+        local low = (DB and DB() and DB().bagsBorderMin) or 2
+        local tint = quality and low >= 0 and quality >= low and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[quality]
+        if tint then b.flBorder:SetVertexColor(tint.r, tint.g, tint.b, 0.9); b.flBorder:Show() else b.flBorder:Hide() end
         b:Show()
         shown = i
+        -- (a bag number no bag has: nothing saved counts as new, or is asked about as if it were in my bags)
+        entries[i] = { b = b, bag = -100, slot = i, idx = i, info = { itemID = e.id, itemName = name, hyperlink = link, quality = quality } }
     end
     for i = shown + 1, #offButtons do offButtons[i]:Hide() end
-    return math.max(shown, 1)
+    return shown, entries
 end
 
 --------------------------------------------------------------------------------
@@ -1123,6 +1539,8 @@ CategoryOf = function(e)
     if info and info.quality == 0 then return "junk" end          -- grey things are always junk, new or filed or not
     local own = info and addon.BagCatOf(info.itemID)
     if own then return "custom:" .. own end          -- where I put it beats everything
+    local kind = info and addon.BagKindOf(info.itemID)
+    if kind then return kind end
     if info and addon.ItemIsRecent and e.bag >= 0 and e.bag <= NUMBAGS + (NUM_REAGENTBAG_SLOTS or 0) and addon.ItemIsRecent(info.itemID) then return "new" end
     if info and (info.itemID == 6948 or info.itemName == "Hearthstone") then return "travel" end
     if BOOKS[info.itemID] then return "library" end
@@ -1150,6 +1568,7 @@ CategoryOf = function(e)
         Print(L("bag sections: could not read the item type of ") .. tostring(info.hyperlink or info.itemID) .. " (id " .. tostring(info.itemID) .. ")")
     end
     if equipLoc == "INVTYPE_TRINKET" then return "trinket" end
+    if classId == 12 then return "quest" end
     if classId == 2 then return "weapon" end
     if classId == 4 then return "armor" end
     if classId == 0 then return CONSUMABLE[subId] or FromWords(e, ReadConsumable, "use") end
@@ -1168,7 +1587,7 @@ local function HeaderClick(h, button)
     local held = CursorItem()
     if held then
         if h.custom and GetItemInfo and select(3, GetItemInfo(held)) == 0 then Print(L("grey items always stay under Junk")) end
-        addon.BagCatPut(held, h.custom)
+        addon.BagDrop(held, h.custom and ("custom:" .. h.custom) or h.kind)
         if ClearCursor then ClearCursor() end
     elseif button == "RightButton" then
         if not h.custom then return end
@@ -1196,9 +1615,9 @@ local function Header(i)
         h:SetScript("OnEnter", function(self)
             GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
             GameTooltip:SetText(L("Click to fold or open"))
+            GameTooltip:AddLine(L("Drag an item here to put it in this category"), 1, 1, 1)
+            if self.kind == "free" then GameTooltip:AddLine(L("(here: back to where it belongs by itself)"), 0.7, 0.7, 0.7) end
             if self.custom then
-                GameTooltip:AddLine(L("Drag an item here to put it in this category"), 1, 1, 1)
-                GameTooltip:AddLine(L("Drag it onto another heading to take it out"), 1, 1, 1)
                 GameTooltip:AddLine(L("Right-click twice to delete the category"), 0.7, 0.7, 0.7)
             end
             GameTooltip:Show()
@@ -1234,7 +1653,7 @@ HideHeaders = function(from)
 end
 
 -- places every slot button in its section, returns the height used (out of combat only)
-LayoutCategories = function(entries, cols)
+LayoutCategories = function(entries, cols, saved)      -- saved: a looked-back-at view, nothing can be filed there
     local groups, free = {}, {}
     for _, e in ipairs(entries) do
         if e.info then
@@ -1263,13 +1682,13 @@ LayoutCategories = function(entries, cols)
         if count == 0 and not custom then return end
         hdr = hdr + 1
         local h = Header(hdr)
-        h.foldKey, h.custom = (isBank and "bank:" or "") .. key, custom
+        h.foldKey, h.custom, h.kind = (isBank and "bank:" or "") .. key, custom, key
         -- searching (or a category tab) opens everything, so nothing that matches stays tucked away
         local folded = Folded(h.foldKey) and searchText == "" and not catFilter
         h.text:SetText("|TInterface\\Buttons\\UI-" .. (folded and "Plus" or "Minus") .. "Button-Up:12|t " .. label)
         h:ClearAllPoints()
         h:SetPoint("TOPLEFT", frame.body, "TOPLEFT", 0, -y)
-        h:SetSize(custom and cols * (SZ + GAP) or ((h.text:GetStringWidth() or 100) + 8), 18)
+        h:SetSize(cols * (SZ + GAP), 18)          -- the whole line takes a dropped item
         h:Show()
         y = y + 18
         if folded then
@@ -1313,14 +1732,15 @@ LayoutCategories = function(entries, cols)
     Kind(SECTIONS[1])
     for _, name in ipairs(addon.BagCatNames()) do
         local g = groups["custom:" .. name] or {}
-        if #g > 0 or not isBank then
+        if #g > 0 or not (isBank or saved) then
             local label = name .. " (" .. #g .. ")" .. (#g == 0 and "  |cff808080drag an item here|r" or "")
             Section("custom:" .. name, label, Sorted(g), nil, name)
         end
     end
     for i = 2, #SECTIONS do Kind(SECTIONS[i]) end
     HideHeaders(hdr)
-    if not isBank then
+    if saved and addButton then addButton:Hide() end
+    if not isBank and not saved then
         local add = AddButton()
         add:ClearAllPoints()
         add:SetPoint("TOPLEFT", frame.body, "TOPLEFT", 0, -y)
@@ -1359,13 +1779,22 @@ Refresh = function(contentOnly)
         who = c and (c.full or c.name) or view.char
     end
     frame.title:SetText(isBank and (who .. "'s bank") or (who .. (mine and "" or " (saved)")))
-    local placeName = view.place == "bank" and "Bank" or view.place == "mail" and "Mail" or "Bags"
-    frame.place:SetText(placeName)
+    for _, tab in ipairs(frame.places) do
+        local on = tab.place == view.place
+        if tab.SetBackdropColor then
+            if on then tab:SetBackdropColor(0.31, 0.82, 0.77, 0.45) else tab:SetBackdropColor(0.085, 0.105, 0.16, 1) end
+        end
+        local words = tab.GetFontString and tab:GetFontString()
+        if words and words.SetTextColor then
+            if on then words:SetTextColor(1, 0.86, 0.4) else words:SetTextColor(0.93, 0.94, 0.97) end
+        end
+    end
 
     local slotsTotal, free = 0, 0
     local apiFree, apiOk = 0, true          -- the game's own count of free slots, used for the number shown
     if mine and (view.place == "bags" or (view.place == "bank" and atBank)) then
         -- live, secure buttons
+        if frame.blank then frame.blank:Hide() end
         for i = 1, #offButtons do offButtons[i]:Hide() end
         local bags = {}
         for _, bag in ipairs(view.place == "bank" and BankList() or BagList()) do
@@ -1406,6 +1835,7 @@ Refresh = function(contentOnly)
                 if b then
                     b.flBag, b.flSlot = bag, slot
                     GuardUse(b)
+                    GuardSplit(b)
                     ArmUse(b, bag, slot)
                 end
                 local info = SlotInfo(bag, slot)
@@ -1455,6 +1885,7 @@ Refresh = function(contentOnly)
             tb.label:SetTextColor(on and 1 or 0.65, on and 0.82 or 0.65, on and 0.2 or 0.7)
             tb.line:SetShown(on)
         end
+        frame.SaveBooks()
         sideHeight = listed and frame.DrawSide(have, total) or 0
         local bodyHeight
         if (byCat or (listed and catFilter)) and canLayout then
@@ -1478,13 +1909,47 @@ Refresh = function(contentOnly)
     else
         -- another character, or the bank when I am not at it: the saved list
         if not Locked() then for _, bf in pairs(bagFrames) do bf:Hide() end; HideHeaders(0) end
-        local shown = ShowOther()
-        local rows = math.ceil(shown / cols)
-        frame.body:SetSize(cols * (SZ + GAP), rows * (SZ + GAP))
+        local shown, entries = ShowOther()
+        local rows = math.ceil(math.max(shown, 1) / cols)
+        -- the same category list and sections as my own bags
+        local have = {}
+        for _, e in ipairs(entries) do local k = CategoryOf(e); have[k] = (have[k] or 0) + 1 end
+        local listed = SideOn() and not isBank
+        local theirs          -- their reading list: only in their Bags view
+        if view.place == "bags" and not mine then
+            local r = addon.GetRoot and addon.GetRoot()
+            local them = r and r.inv and r.inv[view.char]
+            theirs = them and them.books or false
+            -- BoxerUI's quest planner already writes down every finished quest, for each character you log in on
+            local kept = not theirs and them and BoxerUIDB and BoxerUIDB.doneBy and BoxerUIDB.doneBy[(them.name or "") .. "-" .. (them.realm or "")]
+            if kept and kept.done then theirs = kept.done end
+        end
+        if catFilter and (not (listed or TabsOn()) or not (have[catFilter] or (catFilter == "library" and listed and theirs ~= nil))) then catFilter = nil end
+        for _, tb in ipairs(frame.cats) do tb:Hide() end
+        sideHeight = listed and frame.DrawSide(have, shown, true, theirs) or 0
+        local height = rows * (SZ + GAP)
+        if shown > 0 and (ByCat() or (listed and catFilter)) then
+            height = LayoutCategories(entries, cols, true)
+        end
+        if listed and catFilter == "library" and theirs ~= nil then
+            local carried = {}
+            for _, e in ipairs(entries) do if e.info and e.info.itemID then carried[e.info.itemID] = true end end
+            height = frame.DrawBooks(shown > 0 and height or 0, cols * (SZ + GAP), carried, theirs)
+        end
+        frame.body:SetSize(cols * (SZ + GAP), math.max(height or 0, SZ))
         local n = 0
         local root = addon.GetRoot()
         local c = root and root.inv and root.inv[mine and (addon.InventoryKey and addon.InventoryKey()) or view.char]
         frame.free:SetText(mine and "bank as last seen" or "as last saved")
+        -- nothing saved: say why, in the middle of the window, instead of leaving it bare
+        if not frame.blank then
+            frame.blank = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+            frame.blank:SetPoint("CENTER", 0, -8)
+            frame.blank:SetWidth(380)
+        end
+        frame.blank:SetText(view.place == "bank" and L("No bank saved for this character yet. Open your bank at a banker once and it is kept here.")
+            or view.place == "mail" and L("No mail saved for this character yet.") or L("Nothing saved for this character yet."))
+        frame.blank:SetShown(shown == 0)
         frame.sort:Hide()
     end
 
@@ -1502,7 +1967,11 @@ Refresh = function(contentOnly)
         frame.scroll:ClearAllPoints()
         frame.scroll:SetPoint("TOPLEFT", 10 + sideW, -top)
         frame.scroll:SetSize(frame.body:GetWidth() + 6, viewH)
-        frame:SetSize(math.max(frame.body:GetWidth() + 26 + sideW, 360), math.max(viewH, sideHeight) + top + 28)
+        local wide, high = math.max(frame.body:GetWidth() + 26 + sideW, isBank and 360 or 590), math.max(viewH, sideHeight) + top + 28
+        -- a saved view (bank, mail, another character) stays the size my bags were: the same window, not a new little one
+        if mine and view.place == "bags" then frame.liveW, frame.liveH = wide, high
+        elseif not isBank then wide, high = math.max(wide, frame.liveW or 0), math.max(high, frame.liveH or 0) end
+        frame:SetSize(wide, high)
         if frame.scroll:GetVerticalScroll() > math.max(0, frame.body:GetHeight() - viewH) then
             frame.scroll:SetVerticalScroll(math.max(0, frame.body:GetHeight() - viewH))
         end
@@ -1513,7 +1982,11 @@ Refresh = function(contentOnly)
     frame.money:ClearAllPoints()
     frame.money:SetPoint("BOTTOMRIGHT", -10, 7)
     local copper = GetMoney and GetMoney() or 0
-    frame.money:SetText(mine and addon.CoinText(copper) or "")
+    frame.money:SetText(mine and not isBank and addon.CoinText(copper) or "")          -- my bags beside it show the money
+    if frame.alike then
+        local live = mine and atBank and view.place == "bank"
+        frame.alike:SetShown(live and true or false); frame.bankLeft:SetShown(live and true or false)
+    end
     if addon.DecorateBagWindow and not isBank then addon.DecorateBagWindow(frame) end          -- Bagtastic: the update arrow
     dirty = false
 end
@@ -1546,11 +2019,28 @@ return {
     SetDirty = function() dirty = true end,
     Searching = function() return searchText ~= "" end,
     Shown = function() return frame and frame:IsShown() end,
+    Glow = function(moves)
+        local lit = {}
+        for _, m in ipairs(moves) do lit[m.from.bag .. ":" .. m.from.slot] = true end
+        for bag, slots in pairs(buttons) do
+            for slot, b in pairs(slots) do
+                local on = lit[bag .. ":" .. slot]
+                if on and not b.flAlike then
+                    b.flAlike = b:CreateTexture(nil, "OVERLAY")
+                    b.flAlike:SetTexture("Interface\\Buttons\\CheckButtonHilight")
+                    b.flAlike:SetBlendMode("ADD")
+                    b.flAlike:SetAllPoints()
+                end
+                if b.flAlike then b.flAlike:SetShown(on and true or false) end
+            end
+        end
+    end,
 }
 end   -- NewWindow
 
 local main = NewWindow(1, false)
 local bankWin = NewWindow(2, true)
+addon.BagGlow = function(moves) main.Glow(moves) end
 addon.BankWindowFrame = function() if bankWin.Shown() then return bankWin.Frame() end end          -- BankSlots.lua hangs its row under it
 
 -- any error is shown in chat (not everyone has Lua errors switched on)
@@ -1616,9 +2106,23 @@ local function Wrap(name, fn)
         if C_Timer and C_Timer.After then C_Timer.After(0, Flush) else Flush() end
     end)
 end
+-- The hooks act a moment after the game has opened its own bags, long enough for them to be drawn. So its windows are made
+-- see-through the instant they show (and put back the next time they show with ours switched off). Only how strongly they
+-- are drawn changes: nothing of the game's is replaced or written to.
+local cloaked, faded = {}, {}
+local function Cloak(f)
+    if not (f and f.HookScript and f.SetAlpha) or cloaked[f] then return end
+    cloaked[f] = true
+    f:HookScript("OnShow", function(self)
+        if Takeover() then faded[self] = true; self:SetAlpha(0)
+        elseif faded[self] then faded[self] = nil; self:SetAlpha(1) end
+    end)
+end
 local wrapped = false
 local function InitWrappers()
     wrapped = true
+    for i = 1, 13 do Cloak(_G["ContainerFrame" .. i]) end
+    Cloak(_G.ContainerFrameCombinedBags)
     Wrap("ToggleAllBags", function() Toggle() end)
     Wrap("ToggleBackpack", function() Toggle() end)
     Wrap("ToggleBag", function(id) if id == nil or id <= NUMBAGS + (NUM_REAGENTBAG_SLOTS or 0) then Toggle() end end)
@@ -1681,6 +2185,7 @@ local function AutoSort()
     sortPending = false
     local db = DB()
     if not db or db.bagsAutoSort == false or ByCat() or not Takeover() then return end
+    if splitHold then return end                              -- stacks split by hand: left alone until the window closes
     if InCombatLockdown() or (CursorHasItem and CursorHasItem()) or main.Searching() then return end
     if GetTime() - lastSort < 3 then return end
     local f = (C_Container and C_Container.SortBags) or SortBags
@@ -1740,6 +2245,9 @@ ev:SetScript("OnEvent", function(_, event)
         end
     elseif event == "BANKFRAME_CLOSED" then
         atBank = false
+        if addon.StopAlike then addon.StopAlike() end
+        if addon.HideBankLeftovers then addon.HideBankLeftovers() end
+        if addon.BagGlow then addon.BagGlow({}) end
         if BankFrame then BankFrame:SetAlpha(1) end
         bankWin.Close()
         if main.Shown() and main.View().place == "bank" and not main.View().char then main.View().place = "bags"; main.NeedLayout(); main.Refresh() end

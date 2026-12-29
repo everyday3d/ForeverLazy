@@ -280,6 +280,10 @@ end
 -- What is new
 --------------------------------------------------------------------------------
 local NEW = {
+    { "0.81.0", {
+        "ALIKE ITEMS! ONE BUTTON on your bank and everything that MATCHES goes IN! AAAHHH!!!",
+        "LEFTOVERS at the BANK! Dead quest junk you STASHED in there a YEAR AGO! GET IT OUT! OHHH OHHHH!",
+    } },
     { "0.80.0", {
         "EVERY PROFESSION has its OWN CAST BAR! GEARS! HAMMERS! A KNIFE! AAAHHH!!!",
         "No target? Your helpful spell goes on YOU! NOT on that guy from TEN MINUTES AGO! OHHH OHHHH!",

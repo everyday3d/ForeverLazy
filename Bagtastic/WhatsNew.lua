@@ -1,38 +1,42 @@
 -- What's new, shown in the What's new window. Made from CHANGELOG.md by tools\make_whatsnew.ps1: do not edit by hand.
 local ADDON, ns = ...
 ns.NewsData = {
+    { version = "0.12.0", changes = {
+        "An Alike Items button on the bank window: it puts in everything that matches a stack already in your bank. Point at it first and those things light up in your bags. Anything on your keep list stays with you.",
+        "A Leftovers button on the bank window: the finished quest items sitting in your bank, ready to delete.",
+        "The bank window no longer shows your money; your bags beside it already do.",
+    } },
+    { version = "0.11.1", changes = {
+        "The game's own bag no longer flashes on screen before ours when you press B.",
+    } },
+    { version = "0.11.0", changes = {
+        "Fully quit and restart the game after updating (there are new files).",
+        "The Character button opens a list of your characters. Pick one to see their bags, bank or mail, and which library books they have handed in.",
+        "Bags, Bank and Mail tabs on the bag window.",
+        "Drag an item onto any category heading to file it there.",
+        "A Leftovers button opens the list of quest items you no longer need in its own window.",
+        "Recipes and patterns say which of your characters can learn them, which cannot yet and which already know them. Log in on each character once.",
+        "The bag settings menu is rebuilt, the older windows are restyled and corners are properly round.",
+        "The bank view keeps the window's size, and a saved bank is sorted into categories.",
+        "Characters are listed by their full name.",
+        "The Character button could say there were no other characters when there were.",
+    } },
+    { version = "0.10.0", changes = {
+        "Leftover quest items: a list of the ones you no longer need, ready to delete (/bt leftover).",
+        "Rounder corners on windows, buttons and panels, and switches where there were still tick boxes.",
+    } },
+    { version = "0.9.0", changes = {
+        "The options page has a new look: a title band, a switch for each setting and teal buttons.",
+        "Fully quit and restart the game after updating (there is a new file).",
+    } },
+    { version = "0.8.0", changes = {
+        "Hover the money in the bags to see what each of your characters has, and the total. A character's amount shows once you have logged in on it.",
+    } },
+    { version = "0.7.0", changes = {
+        "Shift-click a stack in the bags and a split box opens: 1, 5, 10, half or any amount, and the new stack goes straight into an empty slot.",
+        "After you split a stack, auto sort waits until you close the bags.",
+    } },
     { version = "0.6.0", changes = {
         "With Polestar installed, its quest item marks show on the items in the bag window.",
-    } },
-    { version = "0.5.3", changes = {
-        "The bag window now draws when you open it during a fight. Before, you could be left with just the game's backpack.",
-    } },
-    { version = "0.5.2", changes = {
-        "An error when the \"Bags full? Toss this\" window looked through your bags.",
-        "Item names and vendor prices are read correctly, so grey-selling totals and the toss list work.",
-        "No more \"bag slot textures showing\" line in chat.",
-    } },
-    { version = "0.5.1", changes = {
-        "Fully restart the game after updating (this version adds a new file).",
-        "One What's new window for all of my addons. After an update it opens by itself and lists every addon you have installed, each with its logo. Open it any time with /bt new.",
-        "A shout out to the guild Leave it to Cleaver.",
-    } },
-    { version = "0.5.0", changes = {
-        "Fully restart the game after updating.",
-        "LazyBags is now Bagtastic, with a new logo. Your settings and what each character carries come along. The commands are now /bt and /bagtastic.",
-        "If the old LazyBags is still installed, Bagtastic says so and waits: remove the LazyBags folder from your AddOns folder.",
-    } },
-    { version = "0.4.2", changes = {
-        "Fully restart the game after updating.",
-        "After an update, what changed is shown in chat, once.",
-    } },
-    { version = "0.4.1", changes = {
-        "The gray items section is called Junk again.",
-    } },
-    { version = "0.4.0", changes = {
-        "New style bags: a named list of categories down the left, each with its count. Click one to see only that kind, and the window stays the same size. Prefer it the old way? Choose \"Style: old\" in the ... settings.",
-        "Items are filed by what they are: Weapons and Armor, Food & drink, Potions, Elixirs & flasks, Scrolls, Bandages, Cloth, Leather, Metal & stone, Herbs, Enchanting and more.",
-        "Library books: a category that lists all 40 books for the Stormwind librarians, with a green check on the ones you have handed in and a count of how many you have completed. Books in your bags that are waiting to be handed in pulse gold.",
-        "The Junk section is now called Gray.",
     } },
 }

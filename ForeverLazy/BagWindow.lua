@@ -780,6 +780,26 @@ local function BuildNow()
         frame.sort:ClearAllPoints(); frame.sort:SetPoint("TOPLEFT", 10, -28)
         -- closing it (Esc or the X) leaves the bank, like the game's own bank window does
         frame:HookScript("OnHide", function() if atBank and CloseBankFrame then pcall(CloseBankFrame) end end)
+        -- along the bottom: put in what the bank already has a stack of, and the finished quest items lying in here
+        frame.bankLeft = Button("Leftovers", 78, function()
+            GameTooltip:Hide()
+            if addon.ShowLeftovers then addon.ShowLeftovers(true) end
+        end, "Leftover quest items in your bank: see them, and delete them")
+        frame.bankLeft:SetPoint("BOTTOMRIGHT", -10, 5)
+        frame.alike = Button("Alike Items", 88, function()
+            if addon.MoveAlike then addon.MoveAlike() end
+        end)
+        frame.alike:SetPoint("RIGHT", frame.bankLeft, "LEFT", -4, 0)
+        -- pointing at it lights up, in my bags, what would go
+        frame.alike:SetScript("OnEnter", function(self)
+            local moves = addon.AlikePlan and addon.AlikePlan() or {}
+            if addon.BagGlow then addon.BagGlow(moves) end
+            GameTooltip:SetOwner(self, "ANCHOR_TOP")
+            GameTooltip:SetText(#moves == 0 and "Nothing in your bags matches what is in here"
+                or ("Put away the " .. #moves .. " stacks lit up in your bags"))
+            GameTooltip:Show()
+        end)
+        frame.alike:SetScript("OnLeave", function() GameTooltip:Hide(); if addon.BagGlow then addon.BagGlow({}) end end)
     end
 
     frame.less = Button("-", 22, function() DB().bagsCols = math.max(4, Cols() - 1); layoutNeeded = true; Refresh() end, "Fewer slots per row")
@@ -1962,7 +1982,11 @@ Refresh = function(contentOnly)
     frame.money:ClearAllPoints()
     frame.money:SetPoint("BOTTOMRIGHT", -10, 7)
     local copper = GetMoney and GetMoney() or 0
-    frame.money:SetText(mine and addon.CoinText(copper) or "")
+    frame.money:SetText(mine and not isBank and addon.CoinText(copper) or "")          -- my bags beside it show the money
+    if frame.alike then
+        local live = mine and atBank and view.place == "bank"
+        frame.alike:SetShown(live and true or false); frame.bankLeft:SetShown(live and true or false)
+    end
     if addon.DecorateBagWindow and not isBank then addon.DecorateBagWindow(frame) end          -- Bagtastic: the update arrow
     dirty = false
 end
@@ -1995,11 +2019,28 @@ return {
     SetDirty = function() dirty = true end,
     Searching = function() return searchText ~= "" end,
     Shown = function() return frame and frame:IsShown() end,
+    Glow = function(moves)
+        local lit = {}
+        for _, m in ipairs(moves) do lit[m.from.bag .. ":" .. m.from.slot] = true end
+        for bag, slots in pairs(buttons) do
+            for slot, b in pairs(slots) do
+                local on = lit[bag .. ":" .. slot]
+                if on and not b.flAlike then
+                    b.flAlike = b:CreateTexture(nil, "OVERLAY")
+                    b.flAlike:SetTexture("Interface\\Buttons\\CheckButtonHilight")
+                    b.flAlike:SetBlendMode("ADD")
+                    b.flAlike:SetAllPoints()
+                end
+                if b.flAlike then b.flAlike:SetShown(on and true or false) end
+            end
+        end
+    end,
 }
 end   -- NewWindow
 
 local main = NewWindow(1, false)
 local bankWin = NewWindow(2, true)
+addon.BagGlow = function(moves) main.Glow(moves) end
 addon.BankWindowFrame = function() if bankWin.Shown() then return bankWin.Frame() end end          -- BankSlots.lua hangs its row under it
 
 -- any error is shown in chat (not everyone has Lua errors switched on)
@@ -2204,6 +2245,9 @@ ev:SetScript("OnEvent", function(_, event)
         end
     elseif event == "BANKFRAME_CLOSED" then
         atBank = false
+        if addon.StopAlike then addon.StopAlike() end
+        if addon.HideBankLeftovers then addon.HideBankLeftovers() end
+        if addon.BagGlow then addon.BagGlow({}) end
         if BankFrame then BankFrame:SetAlpha(1) end
         bankWin.Close()
         if main.Shown() and main.View().place == "bank" and not main.View().char then main.View().place = "bags"; main.NeedLayout(); main.Refresh() end

@@ -322,10 +322,11 @@ function addon.QuestsAllDone(quests, handedIn, inLog)
 end
 
 -- the leftovers, one line for each bag slot; second answer false when there is no quest data to judge by
-function addon.LeftoverItems()
+function addon.LeftoverItems(bank)
     local found, ids = {}, {}
+    if bank and not addon.BankContainerIds then return found, true end
     if not (C_Container and C_Container.GetContainerNumSlots and C_Container.GetContainerItemInfo) then return found, true end
-    for _, bag in ipairs(BagIds()) do
+    for _, bag in ipairs(bank and addon.BankContainerIds() or BagIds()) do
         for slot = 1, (C_Container.GetContainerNumSlots(bag) or 0) do
             local info = C_Container.GetContainerItemInfo(bag, slot)
             if info and info.itemID and info.hyperlink then
@@ -340,7 +341,7 @@ function addon.LeftoverItems()
                 if name and quest and not starts and not (addon.IsKeptItem and addon.IsKeptItem(name)) then
                     found[#found + 1] = { bag = bag, slot = slot, id = info.itemID, name = name, quality = info.quality or 1,
                                           count = info.stackCount or 1, locked = info.isLocked, leftover = true,
-                                          icon = info.iconFileID or icon, link = info.hyperlink }
+                                          icon = info.iconFileID or icon, link = info.hyperlink, bank = bank or nil }
                     ids[info.itemID] = true
                 end
             end
@@ -358,7 +359,7 @@ end
 function addon.TossItem(e)
     if GetCursorInfo and GetCursorInfo() then Print(L("toss: put down what you are holding first")); return false end
     local still = false
-    for _, s in ipairs(e.leftover and addon.LeftoverItems() or Tossable()) do
+    for _, s in ipairs(e.leftover and addon.LeftoverItems(e.bank) or Tossable()) do
         if s.bag == e.bag and s.slot == e.slot and s.id == e.id and s.count == e.count then still = true end
     end
     if not still then Print(L("toss: that has moved or changed, so nothing was destroyed")); return false end
@@ -380,12 +381,12 @@ local function TossRefresh()
     if not (toss and toss:IsShown()) then return end
     local mine, known = toss.leftover, true
     local list
-    if mine then list, known = addon.LeftoverItems() else list = Tossable() end
-    toss.title:SetText(mine and L("Leftover quest items") or L("Bags full? Toss this"))
+    if mine then list, known = addon.LeftoverItems(toss.bank) else list = Tossable() end
+    toss.title:SetText(mine and (toss.bank and L("Leftovers in your bank") or L("Leftover quest items")) or L("Bags full? Toss this"))
     toss.note:SetText(mine and L("Quest items whose quests are all handed in. Destroying cannot be undone.")
         or L("Grey things first, then cheap food and trade goods. Never quest items or your keep list. Destroying cannot be undone."))
     toss.none:SetText(not known and L("I have no quest data loaded, so I cannot tell which quests these belong to.")
-        or mine and L("No leftover quest items in your bags.") or L("Nothing here is safe to throw away."))
+        or mine and (toss.bank and L("No leftover quest items in your bank.") or L("No leftover quest items in your bags.")) or L("Nothing here is safe to throw away."))
     for i, row in ipairs(toss.rows) do
         local e = list[i]
         row.entry = e
@@ -495,20 +496,120 @@ local function BuildToss()
     f:Hide()
     return f
 end
-local function Open(leftover)
+local function Open(leftover, bank)
     toss = toss or BuildToss()
-    toss.leftover = leftover
+    toss.leftover, toss.bank = leftover, bank and true or nil
     local bags = _G.ForeverBagtasticFrame
     if not toss.moved then
         toss:ClearAllPoints()
-        if bags and bags:IsShown() then toss:SetPoint("TOPRIGHT", bags, "TOPLEFT", -30, 0)
+        local at = bank and addon.BankWindowFrame and addon.BankWindowFrame()
+        if at then toss:SetPoint("TOPRIGHT", at, "TOPLEFT", -30, 0)
+        elseif bags and bags:IsShown() then toss:SetPoint("TOPRIGHT", bags, "TOPLEFT", -30, 0)
         else toss:SetPoint("CENTER", 0, 120) end
     end
     toss:Show()
     TossRefresh()
 end
 function addon.ShowToss() Open(false) end
-function addon.ShowLeftovers() Open(true) end
+function addon.ShowLeftovers(bank) Open(true, bank) end
+-- leaving the banker: a list of bank items is no use any more
+function addon.HideBankLeftovers() if toss and toss.bank then toss:Hide() end end
+
+--------------------------------------------------------------------------------
+-- Alike Items (a button on the bank window): what I carry that the bank already holds a stack of goes in with it.
+-- One move at a time, by picking up and putting down: never "use", which would eat or wear a thing once the bank shut.
+--------------------------------------------------------------------------------
+-- mine: { bag, slot, id, count, name, max, locked }; bank: the same for every bank slot (no id = empty, family = the bag kind)
+function addon.AlikeMoves(mine, bank, isKept)
+    local held = {}
+    for _, b in ipairs(bank) do if b.id then held[b.id] = true end end
+    local moves, taken, room = {}, {}, {}
+    for _, m in ipairs(mine) do
+        if m.id and held[m.id] and (m.max or 1) > 1 and not (isKept and isKept(m.name)) then
+            local to
+            for i, b in ipairs(bank) do          -- a stack with room first
+                if b.id == m.id and (room[i] or (b.max - b.count)) > 0 then to = i; break end
+            end
+            if not to then
+                for i, b in ipairs(bank) do
+                    if not b.id and not taken[i] and (b.family or 0) == 0 then to = i; break end
+                end
+            end
+            if to then
+                local b = bank[to]
+                if b.id then room[to] = (room[to] or (b.max - b.count)) - m.count else taken[to] = true end
+                moves[#moves + 1] = { from = m, to = b }
+            end
+        end
+    end
+    return moves
+end
+
+local function Slots(bags, empties)
+    local out = {}
+    for _, bag in ipairs(bags) do
+        local family = 0
+        if C_Container.GetContainerNumFreeSlots then
+            local _, f = C_Container.GetContainerNumFreeSlots(bag)
+            family = f or 0
+        end
+        for slot = 1, (C_Container.GetContainerNumSlots(bag) or 0) do
+            local info = C_Container.GetContainerItemInfo(bag, slot)
+            if info and info.itemID then
+                local name, _, _, _, _, _, _, max = GetItemInfo(info.hyperlink or info.itemID)
+                out[#out + 1] = { bag = bag, slot = slot, id = info.itemID, count = info.stackCount or 1, name = name,
+                                  max = max or 1, locked = info.isLocked, family = family }
+            elseif empties then
+                out[#out + 1] = { bag = bag, slot = slot, family = family }
+            end
+        end
+    end
+    return out
+end
+
+function addon.AlikePlan()
+    if not (C_Container and C_Container.PickupContainerItem and addon.BankContainerIds) then return {} end
+    return addon.AlikeMoves(Slots(BagIds()), Slots(addon.BankContainerIds(), true), addon.IsKeptItem)
+end
+
+local moving, moved, tried, waits
+local function Done(why)
+    moving = false
+    if why then Print(why)
+    elseif moved > 0 then Print(string.format(L("put %d alike stacks in the bank"), moved))
+    else Print(L("nothing in your bags matches what the bank holds")) end
+end
+
+local function Step()
+    if not moving then return end
+    if InCombatLockdown and InCombatLockdown() then return Done(L("alike items: stopped, you are in a fight")) end
+    if GetCursorInfo() then return Done(L("alike items: stopped, put down what you are holding")) end
+    local move, busy
+    for _, m in ipairs(addon.AlikePlan()) do
+        if m.from.locked or m.to.locked then busy = true
+        elseif not tried[m.from.bag .. ":" .. m.from.slot .. ":" .. m.from.count] then move = m; break end
+    end
+    if not move then
+        if busy and waits < 10 then waits = waits + 1; C_Timer.After(0.3, Step); return end
+        return Done()
+    end
+    tried[move.from.bag .. ":" .. move.from.slot .. ":" .. move.from.count], waits = true, 0
+    C_Container.PickupContainerItem(move.from.bag, move.from.slot)
+    local kind, id = GetCursorInfo()
+    if kind ~= "item" or id ~= move.from.id then ClearCursor() else
+        C_Container.PickupContainerItem(move.to.bag, move.to.slot)
+        if GetCursorInfo() then ClearCursor() end          -- what did not fit goes back where it was
+        moved = moved + 1
+    end
+    C_Timer.After(0.3, Step)
+end
+
+function addon.MoveAlike()
+    if moving then return end
+    moving, moved, tried, waits = true, 0, {}, 0
+    Step()
+end
+function addon.StopAlike() moving = false end
 
 local offeredAt = -100
 local function BagsFull(message)

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.81.0
+
+### New
+- An Alike Items button on the new style bank window: it puts in everything that matches a stack already in your bank. Point at it first and those things light up in your bags. Anything on your keep list stays with you.
+- A Leftovers button on the same window: the finished quest items sitting in your bank, ready to delete.
+
+### Changed
+- The bank window no longer shows your money; your bags beside it already do.
+
 ## 0.80.0
 
 Fully quit and restart the game after updating (there are new files).
