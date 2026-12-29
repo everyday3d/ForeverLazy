@@ -246,6 +246,12 @@ local function Build(spec)
         button:SetSize(SIZE, SIZE)
         -- right click casts on yourself, with or without Shift and friends (the game's secure code reads this; keys are left clicks)
         button:SetAttribute("*unit2", "player")
+        -- with no target, a helpful spell is aimed at you by name (the game once sent one to the last person targeted)
+        button:SetAttribute("_childupdate-aim", [[
+            local slot = self:GetAttribute("action")
+            local mine = message and slot and self:GetParent():GetAttribute("help" .. slot)
+            self:SetAttribute("*unit1", mine and "player" or nil)
+        ]])
         Glass(button)
         -- every bar can show any of the six pages (slots 1-72, like the game's page arrows) and the form pages (7-10, bar 1 only)
         for page = 1, PAGES do button:SetState(page, "action", (page - 1) * 12 + i) end
@@ -265,6 +271,7 @@ local function Build(spec)
             if newstate == 1 and self:GetAttribute("manualpage") then s = self:GetAttribute("manualpage") end
             self:SetAttribute("state", s)
             control:ChildUpdate("state", s)
+            control:ChildUpdate("aim", self:GetAttribute("state-notarget") == 1)
         ]])
         RegisterStateDriver(bar, "page", PAGE)
     end
@@ -278,7 +285,10 @@ local function Build(spec)
         self:SetAttribute("manualpage", cur)
         self:SetAttribute("state", cur)
         control:ChildUpdate("state", cur)
+        control:ChildUpdate("aim", self:GetAttribute("state-notarget") == 1)
     ]])
+    bar:SetAttribute("_onstate-notarget", [[ control:ChildUpdate("aim", newstate == 1) ]])
+    RegisterStateDriver(bar, "notarget", "[@target,noexists] 1; 0")
     -- what page it is on, said for a moment
     bar.pageText = bar:CreateFontString(nil, "OVERLAY", "GameFontHighlightLarge")
     bar.pageText:SetPoint("BOTTOM", bar, "TOP", 0, 4)
@@ -330,6 +340,29 @@ function B.SetBars(on)
     B.BarsDB().on = on and true or false
     B.Print(on and "bars on: type /reload to make them" or "bars off: type /reload to get the game's bars back")
     if B.Refresh then B.Refresh() end
+end
+
+-- which action slots hold a helpful spell. The game only lets the buttons be told this out of combat; the aiming itself
+-- follows your target and the bar's page in a fight too
+local function Helpful(slot)
+    if not GetActionInfo then return false end
+    local kind, id = GetActionInfo(slot)
+    if kind ~= "spell" or not id then return false end
+    local ask = (C_Spell and C_Spell.IsSpellHelpful) or IsHelpfulSpell
+    if not ask then return false end
+    local ok, yes = pcall(ask, id)
+    return ok and yes == true
+end
+function B.AimBars()
+    if InCombatLockdown and InCombatLockdown() then return end
+    local helps = {}
+    for slot = 1, 120 do helps[slot] = Helpful(slot) end
+    for _, bar in pairs(bars) do
+        for slot = 1, 120 do bar:SetAttribute("help" .. slot, helps[slot] or nil) end
+        if SecureHandlerExecute then
+            pcall(SecureHandlerExecute, bar, "control:ChildUpdate(\"aim\", self:GetAttribute(\"state-notarget\") == 1)")
+        end
+    end
 end
 
 -- (re)place and bind every bar, out of combat
@@ -481,12 +514,21 @@ function B.StartBars()
         for _, spec in ipairs(B.BARS) do bars[spec.id] = Build(spec) end
         B.UpdateBars()
         B.BarsHome()          -- at once, so a bar is never seen on the wrong page
+        B.AimBars()
     end)
     local ev = CreateFrame("Frame")
     ev:RegisterEvent("UPDATE_BINDINGS")
     ev:RegisterEvent("PLAYER_ENTERING_WORLD")
+    ev:RegisterEvent("ACTIONBAR_SLOT_CHANGED")
+    ev:RegisterEvent("SPELLS_CHANGED")
+    ev:RegisterEvent("PLAYER_REGEN_ENABLED")
     ev:SetScript("OnEvent", function(_, event, login, reload)
+        if event == "ACTIONBAR_SLOT_CHANGED" or event == "SPELLS_CHANGED" or event == "PLAYER_REGEN_ENABLED" then
+            B.AimBars()
+            return
+        end
         B.UpdateBars()
+        B.AimBars()
         if event == "PLAYER_ENTERING_WORLD" and (login or reload) then
             B.BarsHome()
             if C_Timer and C_Timer.After then C_Timer.After(3, B.BarsHome) end      -- in case the slots were not ready yet

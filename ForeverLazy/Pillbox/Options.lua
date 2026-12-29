@@ -431,7 +431,7 @@ local function Build()
     Head("Player frame")
     Row("Show it", "player", "Pillbox's own frame for you.")
     Row("Experience and rested strip", "playerXP", "A thin strip under the bars: experience, with rested experience behind it.")
-    Row("Experience as a ring round the portrait", "playerXPRing", "Shows the experience (purple) and the rested part (blue) as a ring round your portrait instead of the strip, so the bars have the room.")
+    Row("Experience as a ring round the portrait", "playerXPRing", "Shows the experience (purple) and the rested part (green) as a ring round your portrait instead of the strip, so the bars have the room.")
     if _G.BoxerUIOwns then
         Row("Keep BoxerUI's bottom experience bar as well", "keepXPBar", "With the ring on, BoxerUI puts away its experience bar along the bottom. Turn this on to have both.")
     end

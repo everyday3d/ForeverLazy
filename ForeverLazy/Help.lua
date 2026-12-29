@@ -280,6 +280,11 @@ end
 -- What is new
 --------------------------------------------------------------------------------
 local NEW = {
+    { "0.80.0", {
+        "EVERY PROFESSION has its OWN CAST BAR! GEARS! HAMMERS! A KNIFE! AAAHHH!!!",
+        "No target? Your helpful spell goes on YOU! NOT on that guy from TEN MINUTES AGO! OHHH OHHHH!",
+        "You can actually SEE your rested XP! RESTART the WHOLE game for this one!",
+    } },
     { "0.79.1", {
         "The cast bar pictures were CHOPPED IN HALF! Not anymore! WHOLE ONES! AAAHHH!!!",
         "And the game's bag does NOT FLASH at you when you press B! OHHH OHHHH!",

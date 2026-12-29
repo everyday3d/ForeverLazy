@@ -1148,7 +1148,7 @@ local function Build(spec)
         f.xp.rested = CreateFrame("StatusBar", nil, f.xp)
         f.xp.rested:SetStatusBarTexture(WHITE)
         f.xp.rested:SetAllPoints()
-        f.xp.rested:SetStatusBarColor(0.3, 0.7, 1, 0.8)
+        f.xp.rested:SetStatusBarColor(0.15, 0.95, 0.55, 1)      -- green: blue read as the same as the purple
         Mask(f.xp.rested, f.xp.rested:GetStatusBarTexture(), shape, body)
     end
 
@@ -1180,7 +1180,7 @@ local function Build(spec)
             cd:Hide()
             return cd
         end
-        xr.rested = Clock(0.3, 0.7, 1, 0.8)
+        xr.rested = Clock(0.15, 0.95, 0.55, 1)
         xr.fill = Clock(0.78, 0.45, 1, 1)
         -- the marks: twenty little dividers across the ring, like the notches on the game's experience bar (a bubble is 5%)
         local marks = CreateFrame("Frame", nil, xr)
@@ -1625,10 +1625,10 @@ local function XPTip(f)
     GameTooltip:AddDoubleLine("Bubbles left", string.format("%d of 20", math.ceil((top - xp) / top * 20 - 0.0001)), 0.8, 0.8, 0.85, 0.96, 0.78, 0.38)
     local rested = Get(GetXPExhaustion)
     if Has(rested) and type(rested) == "number" and rested > 0 then
-        GameTooltip:AddDoubleLine("Rested", string.format("%s  (%.0f%% of a level)", Thousands(rested), rested / top * 100), 0.3, 0.7, 1, 1, 1, 1)
+        GameTooltip:AddDoubleLine("Rested", string.format("%s  (%.0f%% of a level)", Thousands(rested), rested / top * 100), 0.15, 0.95, 0.55, 1, 1, 1)
         GameTooltip:AddLine("Kills give double experience until it runs out.", 0.6, 0.6, 0.65, true)
     else
-        GameTooltip:AddDoubleLine("Rested", "none", 0.3, 0.7, 1, 0.7, 0.7, 0.7)
+        GameTooltip:AddDoubleLine("Rested", "none", 0.15, 0.95, 0.55, 0.7, 0.7, 0.7)
     end
     local done, doneXP = DoneQuests()
     if done > 0 then

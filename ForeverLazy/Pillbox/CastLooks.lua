@@ -445,12 +445,15 @@ local function Step()
     bar.time:SetText(said)
     bar.timeBack:SetShown(said ~= "")
     Draw(bar, math.max(0, math.min(1, share)), now)
+    if F.CraftDraw then F.CraftDraw(bar, math.max(0, math.min(1, share)), now) end
 end
 
-local function Begin(name, picture, start, finish, channel, preview)
+local function Begin(name, picture, start, finish, channel, preview, made)
     Build()
     Layout()
-    Wear(bar, F.CastLook(name))
+    local trade = F.CraftLook and F.CraftLook(name, made)          -- a profession's own (CraftLooks.lua)
+    Wear(bar, trade or F.CastLook(name))
+    if F.CraftWear then F.CraftWear(bar, trade and trade.craft) end
     bar.flight = nil
     bar.icon.picture:SetTexture(picture or "Interface\\Icons\\INV_Misc_QuestionMark")
     Words(bar, name, bar.w - (bar.apart and 80 or 56))          -- the rest is the time's
@@ -486,6 +489,7 @@ function F.CastFlight(ride)
     Build()
     Layout()
     Wear(bar, Sky(ride.dest))
+    if F.CraftWear then F.CraftWear(bar, nil) end
     local horde = UnitFactionGroup and UnitFactionGroup("player") == "Horde"
     bar.icon.picture:SetTexture("Interface\\Icons\\Ability_Mount_" .. (horde and "Wyvern_01" or "Gryphon_01"))
     Words(bar, ride.dest and ("Flying to " .. ride.dest) or "Flying", bar.w - (bar.apart and 80 or 56))
@@ -504,17 +508,17 @@ local function Cast()
         if bar then bar:Hide() end
         return
     end
-    local ok, name, _, picture, start, finish = false
+    local ok, name, _, picture, start, finish, made = false
     local channel = false
-    if UnitCastingInfo then ok, name, _, picture, start, finish = pcall(UnitCastingInfo, "player") end
-    if not (ok and type(name) ~= "nil") and UnitChannelInfo then ok, name, _, picture, start, finish = pcall(UnitChannelInfo, "player"); channel = true end
+    if UnitCastingInfo then ok, name, _, picture, start, finish, made = pcall(UnitCastingInfo, "player") end
+    if not (ok and type(name) ~= "nil") and UnitChannelInfo then ok, name, _, picture, start, finish = pcall(UnitChannelInfo, "player"); channel, made = true, nil end
     if not (ok and type(name) ~= "nil") then
         if state and not state.gone and not state.preview and not state.flight then state = nil; bar:Hide() end
         return
     end
     if not Visible(name) then return end
     local timed = Visible(start) and Visible(finish)
-    Begin(name, picture, timed and start / 1000 or nil, timed and finish / 1000 or nil, channel)
+    Begin(name, picture, timed and start / 1000 or nil, timed and finish / 1000 or nil, channel, nil, made)
 end
 F.CastLooksRefresh = Cast
 
@@ -526,6 +530,7 @@ local function Interrupted()
         if ok and type(name) ~= "nil" then return end
     end
     state.gone = GetTime() + 0.6
+    if F.CraftWear then F.CraftWear(bar, nil) end
     bar.fill.ground:SetColorTexture(0.55, 0.04, 0.04, 1)
     for _, t in ipairs(bar.fill.shapes) do t:SetVertexColor(0.8, 0.1, 0.1, 0.6) end
     bar.name:SetText(INTERRUPTED or "Interrupted")
