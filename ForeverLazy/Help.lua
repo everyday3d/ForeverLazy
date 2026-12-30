@@ -280,6 +280,11 @@ end
 -- What is new
 --------------------------------------------------------------------------------
 local NEW = {
+    { "0.81.1", {
+        "You HOLD SHIFT and it LOOTS EVERYTHING ANYWAY?! NOT ANYMORE! IT LISTENS NOW! AAAHHH!!!",
+        "The XP ring HID your XP behind the REST! It is IN FRONT now! OHHH OHHHH!",
+    } },
+
     { "0.81.0", {
         "ALIKE ITEMS! ONE BUTTON on your bank and everything that MATCHES goes IN! AAAHHH!!!",
         "LEFTOVERS at the BANK! Dead quest junk you STASHED in there a YEAR AGO! GET IT OUT! OHHH OHHHH!",

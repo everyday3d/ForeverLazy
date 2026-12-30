@@ -105,10 +105,12 @@ local lootedAt = 0
 local function FastLoot(autoLoot)
     local db = DB()
     if not (db and db.fastLoot == true) then return end
-    -- auto loot on (or the key that flips it held down): the game says so in the event, else read the setting
+    -- with the key that flips auto loot held down, go by the setting: the event may already count the key, and flipping
+    -- what it says once more looted everything with Shift held
+    local on = GetCVar and GetCVar("autoLootDefault") == "1"
     local auto = autoLoot
-    if auto == nil then auto = (GetCVar and GetCVar("autoLootDefault") == "1") end
-    if IsModifiedClick and IsModifiedClick("AUTOLOOTTOGGLE") then auto = not auto end
+    if auto == nil then auto = on end
+    if IsModifiedClick and IsModifiedClick("AUTOLOOTTOGGLE") then auto = not on end
     if not auto then return end
     if GetTime() - lootedAt < 0.3 then return end                    -- once per window
     lootedAt = GetTime()

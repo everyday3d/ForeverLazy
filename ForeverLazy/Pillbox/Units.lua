@@ -1168,9 +1168,11 @@ local function Build(spec)
         track:SetAllPoints()
         track:SetTexture(MEDIA .. "xp_ring.tga")
         track:SetVertexColor(0.10, 0.11, 0.16, 0.95)      -- a dark track; the gold marks show how many bubbles are still to earn
-        local function Clock(r, g, b, a)
+        -- each arc on a level of its own: on the same one the game may draw the rested over the experience and hide it
+        local function Clock(layer, r, g, b, a)
             local cd = CreateFrame("Cooldown", nil, xr, "CooldownFrameTemplate")
             cd:SetAllPoints()
+            cd:SetFrameLevel(xr:GetFrameLevel() + layer)
             cd:SetSwipeTexture(MEDIA .. "xp_ring.tga")
             cd:SetSwipeColor(r, g, b, a)
             cd:SetDrawEdge(false); cd:SetDrawBling(false)
@@ -1180,8 +1182,8 @@ local function Build(spec)
             cd:Hide()
             return cd
         end
-        xr.rested = Clock(0.15, 0.95, 0.55, 1)
-        xr.fill = Clock(0.78, 0.45, 1, 1)
+        xr.rested = Clock(1, 0.15, 0.95, 0.55, 1)
+        xr.fill = Clock(2, 0.78, 0.45, 1, 1)
         -- the marks: twenty little dividers across the ring, like the notches on the game's experience bar (a bubble is 5%)
         local marks = CreateFrame("Frame", nil, xr)
         marks:SetAllPoints()

@@ -133,6 +133,11 @@ test("faster auto loot does nothing when it is off, or when auto loot is off", f
     onEvent(nil, "LOOT_READY", true); eq(#taken, 0, "off")
     db.fastLoot = true; now = now + 10
     onEvent(nil, "LOOT_READY", false); eq(#taken, 0, "the game's auto loot is off")
+    -- Shift held with auto loot on: nothing is taken, whichever way the event reports it
+    function IsModifiedClick() return true end
+    now = now + 10; onEvent(nil, "LOOT_READY", false); eq(#taken, 0, "key held, event says no")
+    now = now + 10; onEvent(nil, "LOOT_READY", true); eq(#taken, 0, "key held, event says yes")
+    function IsModifiedClick() return false end
 end)
 
 test("it loots once for one window, not twice", function()

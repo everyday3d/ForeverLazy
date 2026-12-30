@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.81.1
+
+### Fixed
+- Holding Shift now turns faster auto loot off for that corpse, as it does for the game's own.
+- The XP ring round your portrait (Pillbox frames) shows your XP on top of your rested XP.
+
 ## 0.81.0
 
 ### New
