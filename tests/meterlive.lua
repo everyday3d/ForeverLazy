@@ -66,7 +66,7 @@ local function liveFrame()
 end
 local function bars(f)
     local out = {}
-    for _, c in ipairs(frames) do if c.parent == f and c.name == "StatusBar" then out[#out + 1] = c end end
+    for _, c in ipairs(frames) do if rawget(c, "parent") == f and rawget(c, "rank") then out[#out + 1] = c end end   -- (a bar's .name is its words)
     return out
 end
 
@@ -99,6 +99,24 @@ test("a number the bar cannot take: the window steps aside instead of showing ju
     assert(not liveFrame().shown, "hidden so the tab shows its last picture")
     listener.scripts.OnEvent(listener, "PLAYER_REGEN_ENABLED")
     sources[1].amountPerSecond = 500; sources[2].amountPerSecond = 300
+end)
+
+test("a raid in a fight: the wheel moves the live bars, my own stays in sight", function()
+    for i = 3, 40 do sources[i] = { name = "R" .. i, totalAmount = 100, amountPerSecond = 41 - i, classFilename = "WARRIOR" } end
+    sources[30].isLocalPlayer = true
+    listener.scripts.OnEvent(listener, "PLAYER_REGEN_DISABLED")
+    local rows = bars(liveFrame())
+    local function values() local out = {} for _, r in ipairs(rows) do if r.shown then out[#out + 1] = r.value end end return out end
+    rows = bars(liveFrame())
+    local v = values()
+    assert(v[1] == 500 and v[#v] == 11, "top of the list, with mine last: " .. table.concat(v, " "))
+    addon.MeterScroll(3)
+    v = values()
+    assert(v[1] == 37 and v[#v] == 11, "moved down three: " .. table.concat(v, " "))
+    addon.MeterScroll(-99)
+    assert(values()[1] == 500, "back at the top")
+    listener.scripts.OnEvent(listener, "PLAYER_REGEN_ENABLED")
+    for i = 40, 3, -1 do sources[i] = nil end
 end)
 
 test("the live commands", function()

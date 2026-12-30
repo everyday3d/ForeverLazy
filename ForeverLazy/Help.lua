@@ -280,6 +280,10 @@ end
 -- What is new
 --------------------------------------------------------------------------------
 local NEW = {
+    { "0.81.2", {
+        "FORTY PEOPLE and you could only see the TOP ONES in a fight?! SPIN THE WHEEL! THE BARS SCROLL! AAAHHH!!!",
+    } },
+
     { "0.81.1", {
         "You HOLD SHIFT and it LOOTS EVERYTHING ANYWAY?! NOT ANYMORE! IT LISTENS NOW! AAAHHH!!!",
         "The XP ring HID your XP behind the REST! It is IN FRONT now! OHHH OHHHH!",

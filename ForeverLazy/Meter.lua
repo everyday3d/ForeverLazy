@@ -720,8 +720,17 @@ local function UpdateLive()
     local n = math.min(#list, fit, math.min(20, math.max(3, tonumber(db.meterRows) or 8)))
     local drawn, failed = 0, 0
     local field = (metric.enum == "Dps" or metric.enum == "Hps") and "amountPerSecond" or "totalAmount"
+    -- the mouse wheel goes through a raid here too, with my own bar kept in sight at the bottom
+    scroll = math.max(0, math.min(scroll, #list - n))
+    local order = {}
+    for i = 1, n do order[i] = scroll + i end
+    for at = scroll + n + 1, #list do
+        local ok, mine = pcall(function() return list[at].isLocalPlayer == true end)
+        if ok and mine then order[n] = at; break end
+    end
     for i = 1, n do
-        local src, row = list[i], LiveRow(f, i)
+        local place = order[i]
+        local src, row = list[place], LiveRow(f, i)
         local ok = pcall(function()
             -- the biggest number sets the bar length: the game's own maximum, else the first player (the list comes highest first)
             if field == "totalAmount" then row:SetMinMaxValues(0, s.maxAmount or list[1].totalAmount)
@@ -739,7 +748,7 @@ local function UpdateLive()
                 row:SetStatusBarColor(c.r, c.g, c.b)
             end)
             if not okC then row:SetStatusBarColor(0.35, 0.55, 0.9) end
-            row.rank:SetText(tostring(i))
+            row.rank:SetText(tostring(place))
             row:Show()
             drawn = drawn + 1
         else
@@ -755,7 +764,7 @@ local function UpdateLive()
         return
     end
     liveWhy = string.format("drawing %d bars (%d could not be drawn)", drawn, failed)
-    f.head:SetText((metric and metric.label or "") .. "  |cff888888live|r")
+    f.head:SetText((metric and metric.label or "") .. "  |cff888888live" .. (#list > n and string.format(", %d-%d of %d", scroll + 1, scroll + n, #list) or "") .. "|r")
     f:Show()
 end
 
@@ -832,6 +841,7 @@ function addon.MeterScroll(by)
     hovering = false
     if GameTooltip then GameTooltip:Hide() end
     Refresh()
+    if inCombat then pcall(UpdateLive) end
 end
 
 -- picked by clicking it in the tab

@@ -215,6 +215,23 @@ test("my group is marked by initial, and can be switched off", function()
     eq(#(g.addon.Collect(0, 0, 1, 501)), 0)
 end)
 
+test("releasing notes the graveyard, and the spirit healer shows beside my body", function()
+    local g = Start()
+    me.x, me.y = World(1429, 0.5, 0.5)
+    g.Event("PLAYER_DEAD")
+    me.y = me.y - 80                      -- carried to the graveyard
+    g.ghost = true
+    g.Event("PLAYER_ALIVE")
+    me.y = me.y - 20
+    g.Draw()
+    eq(g.Shown(), 2)
+    local icon = g.named.ForeverLazyCompass_Bar.markers[2].icon.texture
+    assert(icon:find("Spell_Holy_Resurrection", 1, true), "its own picture: " .. tostring(icon))
+    g.ghost = false
+    g.Event("PLAYER_DEAD")
+    eq(g.addon.Healer(), nil)
+end)
+
 test("as a ghost only my body shows", function()
     local g = Start(); GiveQuest(g)
     g.addon.Command("pin 45 60")

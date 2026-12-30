@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.81.2
+
+### Fixed
+- The damage meter's bars in a fight now scroll with the mouse wheel, with your own bar kept in sight.
+
 ## 0.81.1
 
 ### Fixed

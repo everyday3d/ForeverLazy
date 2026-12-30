@@ -614,11 +614,19 @@ function addon.CompassDraw(bar, drawn, facing, px, py)
             m.icon:Show()
             m:SetSize(18, 18)
         end
+        -- the spirit healer beside my body
+        if info and info.kind == "healer" then
+            m.tex:SetColorTexture(0, 0, 0, 0)
+            m.icon:SetTexture("Interface\\Icons\\Spell_Holy_Resurrection")
+            m.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+            m.icon:Show()
+            m:SetSize(18, 18)
+        end
         local near = db.compassGlow == true and not glowed and Heading(info) and addon.CompassCloseness(yards) or nil
         if near then glowed = true end
         Glow(m, near)
         local text = ""
-        if (db.compassDistance == true or (info and info.kind == "corpse")) and yards then
+        if (db.compassDistance == true or (info and (info.kind == "corpse" or info.kind == "healer"))) and yards then
             local room = true
             for i = 1, taken do if math.abs(written[i] - d.offset) < LABEL_ROOM then room = false end end
             if room then
