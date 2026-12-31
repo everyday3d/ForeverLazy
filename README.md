@@ -812,7 +812,7 @@ Type `/lazy debug` in chat. It prints your version and any errors from this addo
 
 You log in with a full quest log and NO IDEA where to start. You click the minimap button. AND THEN?!
 
-- The arrow points at the **quest stop that earns the most XP for the walking**, with a note on what to do there!
+- The compass points at the **quest stop that earns the most XP for the walking**, with a note on what to do there!
 - Your bags fill up, so the next click sends you to the **nearest vendor**!
 - The next quest is two zones away, so it plans the **flight path, the boat and the hearthstone** for you!
 - Your skill is stuck at 56, so it lights up **the EXACT recipe to craft** in your profession window and tells you how many!
@@ -837,7 +837,7 @@ No spreadsheets. No second monitor. No typing, unless you WANT to. OHHHHH!
   really done. Turn it on to share those numbers with other players who have it on, so a new player starts with real data,
   rare spawns show up as pins on the map, and the planner stops trusting spawn data made for a different server.
   It only ever sends ids and numbers. NEVER your name. [How it works and what it sends](docs/HIVE.md).
-- **Far-off quests use flights by themselves**: the arrow points at the flight master and says where to fly!
+- **Far-off quests use flights by themselves**: the compass points at the flight master and says where to fly!
 - **The plan finishes an area before handing in**, unless a hand-in opens the next quest of a chain.
 - **A levelling guide** for your whole journey to 60, with text that scales for the couch and TV!
 
@@ -845,13 +845,13 @@ No spreadsheets. No second monitor. No typing, unless you WANT to. OHHHHH!
 
 | | |
 |---|---|
-| **One-button Lazy Mode** | CLICK, and the arrow points at the best next thing: quest, vendor, trainer, or the next zone! |
+| **One-button Lazy Mode** | CLICK, and the compass points at the best next thing: quest, vendor, trainer, or the next zone! |
 | **A route that respects your time** | Your quest log planned for XP per minute, with stops numbered on the world map. |
 | **Take me there** | Type a place and get a WHOLE trip by flight, boat, tram and hearthstone! |
 | **A quest map** | Where your quests' mobs, items and objects are, on the map and minimap, with a coloured area for each quest's mobs, `!` for quests to pick up and `?` for hand-ins! |
 | **Tooltips that name the quest** | Hover a mob or an item and it says which quest it's for and how far along you are, for your group too (Questie users included)! |
 | **No Questie needed** | Its own quest data and its own rules for which quests you can take, checked against Questie. Questie is OPTIONAL! |
-| **Ore and herb nodes** | Nodes you gather are pinned on the map and minimap, and the arrow can farm them node to node. |
+| **Ore and herb nodes** | Nodes you gather are pinned on the map and minimap, and it can lead you from node to node to farm them. |
 | **Plan off, place kept** | Switch the plan off, then pick it up where you left it. |
 | **Items to keep** | Protect your sleeping bag and the like from vendors: warning on the tooltip, sales bought back. |
 | **Crafting that tells you what to make** | The recipe to craft next glows in your recipe list with a count, using what's in your bags and bank, and says where to get the rest. |
@@ -860,7 +860,7 @@ No spreadsheets. No second monitor. No typing, unless you WANT to. OHHHHH!
 | **A levelling guide** | Your whole journey to 60 in one window, with your pace and the dungeons that fit. Its text scales for the couch and TV. |
 | **The Hive** | Learns from real play (your pace, drops, quest times, where objectives are done) and, if you turn it on, shares those numbers with other players. OFF until you switch it on. |
 | **A damage meter out of the way** | Its own chat tab, using the game's built-in meter, so no other addon is needed. |
-| **One arrow, your choice** | Right-click it to pick what it points at: what's next, your plan, a quest, your partner, a library book. |
+| **A compass at the top** | Your quests, your next stop and the way there, right where you're looking. |
 | **Duo mode** | Level with a friend who has the addon: shared plan, partner on your compass. |
 
 And MORE: class quests, dungeon levels, gathering and fishing routes, library books, item tooltips that count your bank and your other characters, hunter ammo and pet reminders, a Titan Panel button, a first-run tour. OHHHH!
@@ -868,7 +868,7 @@ See everything in the [feature guide](docs/FEATURES.md).
 
 ## It does NOT get in your way
 
-- **Every part switches off.** Want only the arrow? ONE click.
+- **Every part switches off.** Want only the compass? ONE click.
 - **Presets** set it up in seconds: Minimal, Leveler, Duo or Full.
 - **Private.** By default it only talks to your own group or guild. The Hive, which shares numbers with other players, is off until you turn it on, and it only ever sends ids and numbers. See [what it sends](docs/PRIVACY.md).
 - **Free and open source**, GPL-3.0 licensed. Take a LOOK at it!
@@ -933,7 +933,7 @@ RestedXP, Questie, Blizzard Entertainment or the WoW Forever team.
 </p>
 
 <p align="center">
-  <i>"You're ALT-TABBING to a GUIDE?! The ARROW is RIGHT THERE!! You're not playing, you're COMMUTING!!"</i><br>
+  <i>"You're ALT-TABBING to a GUIDE?! The COMPASS is RIGHT THERE!! You're not playing, you're COMMUTING!!"</i><br>
   <i>"Kill ten boars?! WHERE ARE THE BOARS?! The SKULLS, man! That's what the SKULLS are FOR!!"</i><br>
   <i>"Why is there a SLEEPING BAG in my bags?! Because it's PROTECTED, that's WHY!! Leave the bag ALONE!!"</i><br>
   <i>"It says READY to turn in! In GREEN! What do you want, a PARADE?!"</i><br>
@@ -943,7 +943,7 @@ RestedXP, Questie, Blizzard Entertainment or the WoW Forever team.
 
 <p align="center">
   This little addon has your face in its welcome window and your name on its credits, because every time I level a character
-  and the arrow takes me somewhere I didn't think to go, I want to scream it. So I do.<br>
+  and the compass takes me somewhere I didn't think to go, I want to scream it. So I do.<br>
   <b>THANK YOU, SAM. OHHHHHHHHH!</b>
 </p>
 
