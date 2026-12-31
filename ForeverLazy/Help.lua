@@ -437,6 +437,10 @@ end
 -- What is new
 --------------------------------------------------------------------------------
 local NEW = {
+    { "1.1.0", {
+        "SEARCH your bags and it JUMPS to the TOP!! OHHH OHHHH!",
+    } },
+
     { "1.0.0", {
         "ONE POINT OH!!! FOREVER LAZY IS ONE POINT OH!! AAAHHH!!!",
         "SEVEN new health bars for the pill frames! DRAGON SCALE! MOLTEN ROCK! /pillbox texture! OHHH OHHHH!",

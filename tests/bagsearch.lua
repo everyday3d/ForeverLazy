@@ -30,4 +30,40 @@ check(not hit("epic", 1), "another quality")
 check(not hit("common", 1), "not that quality")
 check(not hit("rare sword", 1), "every word must fit")
 check(not hit("ar", 2) == false, "two letters still search names")
+-- what is found moves to the top, the rest follows
+do
+    local part = assert(src:match("%-%- SEARCH LAYOUT:.-%-%- SEARCH LAYOUT END"))
+    local headers, hidden = {}, 0
+    local function Region() return setmetatable({ text = {} }, { __index = function() return function() end end }) end
+    local function Header(i)
+        if not headers[i] then
+            local h = Region()
+            h.text.SetText = function(_, t) h.label = t end
+            headers[i] = h
+        end
+        return headers[i]
+    end
+    local bag = {}
+    local stub = setmetatable({ addon = bag, Header = Header, HideHeaders = function() end, frame = { body = {} },
+        SZ = 37, GAP = 4, L = function(s) return s end, CategoryOf = function(e) return e.cat end,
+        Matches = function(info) return info ~= nil and info.want == true end }, { __index = _G })
+    assert(load(part, "layout", "t", stub))()
+    local function Slot(info, cat)
+        local b = Region()
+        b.flBorder = Region()
+        b.SetPoint = function(self, _, _, _, x, y) self.x, self.y = x, y end
+        b.Hide = function() hidden = hidden + 1 end
+        return { b = b, info = info, cat = cat }
+    end
+    local plain, wanted, empty = Slot({}, "food"), Slot({ want = true }, "armor"), Slot(nil)
+    local height = bag.BagSearchLayout({ plain, wanted, empty }, 4)
+    check(wanted.b.y == -18 and wanted.b.x == 0, "the match is first")
+    check(plain.b.y < wanted.b.y and empty.b.y == plain.b.y, "the rest follows")
+    check(headers[1].label == "Found (1)" and headers[1].search, "its heading")
+    check(height > -plain.b.y, "tall enough")
+    bag.BagSearchLayout({ plain, empty }, 4)
+    check(headers[1].label == "Nothing found", "says so")
+    bag.BagSearchLayout({ plain, wanted }, 4, "armor")
+    check(hidden == 1, "one kind picked keeps to it")
+end
 print(passed .. " passed")

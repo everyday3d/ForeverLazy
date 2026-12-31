@@ -863,6 +863,8 @@ local function BuildNow()
     frame.search:SetPoint("RIGHT", frame.less, "LEFT", -8, 0)
     frame.search:SetScript("OnTextChanged", function(self)
         searchText = (self:GetText() or ""):lower()
+        layoutNeeded = true
+        if frame.scroll then frame.scroll:SetVerticalScroll(0) end
         Refresh(true)
     end)
     frame.search:SetScript("OnEnter", function(self)
@@ -1522,13 +1524,14 @@ local function ShowOther()
             ok = addon.BagSearchHit(searchText, e.name, Tags(info, CatWords(CategoryOf({ info = info, bag = -100, slot = i }))))
         end
         b:SetAlpha(ok and 1 or 0.25)
+        local hit = ok
         local low = (DB and DB() and DB().bagsBorderMin) or 2
         local tint = quality and low >= 0 and quality >= low and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[quality]
         if tint then b.flBorder:SetVertexColor(tint.r, tint.g, tint.b, 0.9); b.flBorder:Show() else b.flBorder:Hide() end
         b:Show()
         shown = i
         -- (a bag number no bag has: nothing saved counts as new, or is asked about as if it were in my bags)
-        entries[i] = { b = b, bag = -100, slot = i, idx = i, info = { itemID = e.id, itemName = name, hyperlink = link, quality = quality } }
+        entries[i] = { b = b, bag = -100, slot = i, idx = i, hit = hit, info = { itemID = e.id, itemName = name, hyperlink = link, quality = quality } }
     end
     for i = shown + 1, #offButtons do offButtons[i]:Hide() end
     return shown, entries
@@ -1647,6 +1650,7 @@ end
 
 -- a heading: click to fold or open it; drop an item on one of mine to file it there, on any other to take it out again
 local function HeaderClick(h, button)
+    if h.search then return end          -- a search heading: nothing to fold, nothing to file there
     local held = CursorItem()
     if held then
         if h.custom and GetItemInfo and select(3, GetItemInfo(held)) == 0 then Print(L("grey items always stay under Junk")) end
@@ -1676,6 +1680,7 @@ local function Header(i)
         h:SetScript("OnClick", HeaderClick)
         h:SetScript("OnReceiveDrag", function(self) HeaderClick(self, "LeftButton") end)
         h:SetScript("OnEnter", function(self)
+            if self.search then return end
             GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
             GameTooltip:SetText(L("Click to fold or open"))
             GameTooltip:AddLine(L("Drag an item here to put it in this category"), 1, 1, 1)
@@ -1745,7 +1750,7 @@ LayoutCategories = function(entries, cols, saved)      -- saved: a looked-back-a
         if count == 0 and not custom then return end
         hdr = hdr + 1
         local h = Header(hdr)
-        h.foldKey, h.custom, h.kind = (isBank and "bank:" or "") .. key, custom, key
+        h.foldKey, h.custom, h.kind, h.search = (isBank and "bank:" or "") .. key, custom, key, nil
         -- searching (or a category tab) opens everything, so nothing that matches stays tucked away
         local folded = Folded(h.foldKey) and searchText == "" and not catFilter
         h.text:SetText("|TInterface\\Buttons\\UI-" .. (folded and "Plus" or "Minus") .. "Button-Up:12|t " .. label)
@@ -1812,6 +1817,49 @@ LayoutCategories = function(entries, cols, saved)      -- saved: a looked-back-a
     end
     return y
 end
+
+-- SEARCH LAYOUT: while something is typed, what it finds moves to the top and everything else follows, dimmed. Clearing
+-- the box puts every slot back. Out of combat only, like every other move of these buttons.
+function addon.BagSearchLayout(entries, cols, only)          -- only: the one kind picked from the list on the left
+    local found, rest = {}, {}
+    for _, e in ipairs(entries) do
+        if only and not (e.info and CategoryOf(e) == only) then
+            e.b:Hide()
+        else
+            local hit = e.hit
+            if hit == nil then hit = Matches(e.info, e.bag, e.slot) end
+            local list = (e.info and hit) and found or rest
+            list[#list + 1] = e
+        end
+    end
+    local y, hdr = 0, 0
+    local function Section(label, list)
+        hdr = hdr + 1
+        local h = Header(hdr)
+        h.search, h.custom, h.kind, h.foldKey = true, nil, nil, nil
+        h.text:SetText(label)
+        h:ClearAllPoints()
+        h:SetPoint("TOPLEFT", frame.body, "TOPLEFT", 0, -y)
+        h:SetSize(cols * (SZ + GAP), 18)
+        h:Show()
+        y = y + 18
+        for n, e in ipairs(list) do
+            local b = e.b
+            b:SetSize(SZ, SZ)
+            b.flBorder:SetSize(SZ * 1.7, SZ * 1.7)
+            b:ClearAllPoints()
+            b:SetPoint("TOPLEFT", frame.body, "TOPLEFT", ((n - 1) % cols) * (SZ + GAP), -(y + math.floor((n - 1) / cols) * (SZ + GAP)))
+            b:Show()
+        end
+        y = y + math.ceil(#list / cols) * (SZ + GAP) + 6
+    end
+    Section(#found > 0 and (L("Found") .. " (" .. #found .. ")") or L("Nothing found"), found)
+    if #rest > 0 then Section("|cff808080" .. L("Everything else") .. "|r", rest) end
+    HideHeaders(hdr)
+    if addButton then addButton:Hide() end
+    return y
+end
+-- SEARCH LAYOUT END
 
 --------------------------------------------------------------------------------
 -- Draw
@@ -1951,7 +1999,9 @@ Refresh = function(contentOnly)
         frame.SaveBooks()
         sideHeight = listed and frame.DrawSide(have, total) or 0
         local bodyHeight
-        if (byCat or (listed and catFilter)) and canLayout then
+        if searchText ~= "" and canLayout then
+            bodyHeight = addon.BagSearchLayout(entries, cols, listed and catFilter or nil)
+        elseif (byCat or (listed and catFilter)) and canLayout then
             bodyHeight = LayoutCategories(entries, cols)
         else
             if not byCat then HideHeaders(0) end
@@ -1991,7 +2041,9 @@ Refresh = function(contentOnly)
         for _, tb in ipairs(frame.cats) do tb:Hide() end
         sideHeight = listed and frame.DrawSide(have, shown, true, theirs) or 0
         local height = rows * (SZ + GAP)
-        if shown > 0 and (ByCat() or (listed and catFilter)) then
+        if shown > 0 and searchText ~= "" and not Locked() then
+            height = addon.BagSearchLayout(entries, cols, listed and catFilter or nil)
+        elseif shown > 0 and (ByCat() or (listed and catFilter)) then
             height = LayoutCategories(entries, cols, true)
         end
         if listed and catFilter == "library" and theirs ~= nil then

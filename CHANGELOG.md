@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.0
+
+### New
+- SEARCH your bags and what you asked for JUMPS to the TOP!! No more SQUINTING! Clear the box and it all goes BACK! In a FIGHT it lights up where it sits! AAAHHH!!!
+
 ## 1.0.0
 
 Fully QUIT the game and start it again after updating!! There are NEW FILES!
