@@ -296,6 +296,51 @@ if hooksecurefunc and C_Container and C_Container.SplitContainerItem then
     hooksecurefunc(C_Container, "SplitContainerItem", function() splitHold = true end)
 end
 
+--------------------------------------------------------------------------------
+-- Smart search: a name, or what the thing is ("epic", "food", "boe", "ring", "quest"). Several words must all fit.
+--------------------------------------------------------------------------------
+local QUALITY_WORDS = { [0] = "poor junk gray grey", "common white", "uncommon green", "rare blue", "epic purple", "legendary orange" }
+local SLOT_WORDS = {
+    INVTYPE_HEAD = "head helm", INVTYPE_NECK = "neck necklace amulet", INVTYPE_SHOULDER = "shoulder", INVTYPE_BODY = "shirt",
+    INVTYPE_CHEST = "chest", INVTYPE_ROBE = "chest robe", INVTYPE_WAIST = "waist belt", INVTYPE_LEGS = "legs pants",
+    INVTYPE_FEET = "feet boots", INVTYPE_WRIST = "wrist bracers", INVTYPE_HAND = "hands gloves", INVTYPE_FINGER = "finger ring",
+    INVTYPE_TRINKET = "trinket", INVTYPE_CLOAK = "back cloak", INVTYPE_SHIELD = "shield offhand", INVTYPE_HOLDABLE = "offhand",
+    INVTYPE_WEAPON = "weapon onehand", INVTYPE_2HWEAPON = "weapon twohand", INVTYPE_WEAPONMAINHAND = "weapon mainhand",
+    INVTYPE_WEAPONOFFHAND = "weapon offhand", INVTYPE_RANGED = "weapon ranged", INVTYPE_RANGEDRIGHT = "weapon ranged",
+    INVTYPE_THROWN = "weapon thrown", INVTYPE_TABARD = "tabard", INVTYPE_BAG = "bag",
+}
+
+-- everything that can be said about one item, in small letters
+local function Tags(info, category)
+    local out = { category or "" }
+    local ref = info.itemID or info.hyperlink
+    local quality, kind, sub, loc, bind, _
+    if ref and GetItemInfo then _, _, quality, _, _, kind, sub, _, loc, _, _, _, _, bind = GetItemInfo(ref) end
+    quality = info.quality or quality
+    out[#out + 1] = quality and QUALITY_WORDS[quality] or ""
+    out[#out + 1] = kind or ""
+    out[#out + 1] = sub or ""
+    if loc and loc ~= "" then
+        out[#out + 1] = SLOT_WORDS[loc] or ""
+        out[#out + 1] = type(_G[loc]) == "string" and _G[loc] or ""
+    end
+    if info.isBound then out[#out + 1] = "soulbound bound"
+    elseif bind == 2 then out[#out + 1] = "boe" end
+    return table.concat(out, " "):lower()
+end
+
+-- does what was typed fit? The whole of it inside the name, or each word inside the name or starting a tag
+function addon.BagSearchHit(search, name, tags)
+    name = (name or ""):lower()
+    if name:find(search, 1, true) then return true end
+    local all = " " .. (tags or ""):gsub("%p", " ")
+    local any
+    for word in search:gmatch("%S+") do
+        any = true
+        if not (name:find(word, 1, true) or (#word >= 3 and all:find(" " .. word, 1, true))) then return false end
+    end
+    return any or false
+end
 -- Everything below (up to the end of "Open, close") is ONE bag window. At the bank there are two of them side by side:
 -- the main one shows my bags, the second (isBank) shows the bank, so things can be moved from one to the other.
 local function NewWindow(id, isBank)
@@ -339,6 +384,11 @@ local CATS = {
     { key = "misc",    text = "Misc" },
     { key = "junk",    text = "Junk" },
 }
+local function CatWords(key)
+    if not key then return "" end
+    for _, c in ipairs(CATS) do if c.key == key then return c.text .. " " .. L(c.text) end end
+    return (key:gsub("^custom:", ""))
+end
 local function CatMatch(info, bag, slot)
     if not catFilter or catFilter == "all" then return true end
     if not info then return false end
@@ -815,6 +865,14 @@ local function BuildNow()
         searchText = (self:GetText() or ""):lower()
         Refresh(true)
     end)
+    frame.search:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:SetText(L("Search"))
+        GameTooltip:AddLine(L("A name, or what it is: epic, food, boe, ring, quest"), 1, 1, 1)
+        GameTooltip:AddLine(L("Put words together: rare ring"), 0.7, 0.7, 0.7)
+        GameTooltip:Show()
+    end)
+    frame.search:SetScript("OnLeave", function() GameTooltip:Hide() end)
     frame.search:SetScript("OnEscapePressed", function(self) self:SetText(""); self:ClearFocus() end)
     frame.search:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
 
@@ -1329,7 +1387,8 @@ local function Matches(info, bag, slot)
     local name = info.itemName
     if not name and info.hyperlink then name = GetItemInfo(info.hyperlink) end
     if not name and info.itemID then name = GetItemInfo(info.itemID) end
-    return name and name:lower():find(searchText, 1, true) and true or false
+    if name and name:lower():find(searchText, 1, true) then return true end
+    return addon.BagSearchHit(searchText, name, Tags(info, CatWords(CategoryOf({ info = info, bag = bag, slot = slot }))))
 end
 
 local function UpdateButton(b, bag, slot)
@@ -1456,9 +1515,13 @@ local function ShowOther()
         b.count:SetText(e.n > 1 and e.n or "")
         b:ClearAllPoints()
         b:SetPoint("TOPLEFT", frame.body, "TOPLEFT", ((i - 1) % cols) * (SZ + GAP), -math.floor((i - 1) / cols) * (SZ + GAP))
-        local ok = searchText == "" or (e.name ~= "" and e.name:find(searchText, 1, true))
-        b:SetAlpha(ok and 1 or 0.25)
         local name, link, quality = GetItemInfo(e.id)
+        local ok = searchText == ""
+        if not ok then
+            local info = { itemID = e.id, itemName = name, quality = quality }
+            ok = addon.BagSearchHit(searchText, e.name, Tags(info, CatWords(CategoryOf({ info = info, bag = -100, slot = i }))))
+        end
+        b:SetAlpha(ok and 1 or 0.25)
         local low = (DB and DB() and DB().bagsBorderMin) or 2
         local tint = quality and low >= 0 and quality >= low and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[quality]
         if tint then b.flBorder:SetVertexColor(tint.r, tint.g, tint.b, 0.9); b.flBorder:Show() else b.flBorder:Hide() end

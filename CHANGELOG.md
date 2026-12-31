@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.82.0
+
+### New
+- SMART SEARCH in the bags!! Type WHAT IT IS: epic, food, boe, soulbound, ring, quest! Put words together, like rare ring. OHHHH!
+- A BRAND NEW TOUR!! Round pictures, BIG headlines, dots you can click and a glowing ring around the thing I'm yelling about! /lazy tour
+
+### Changed
+- It's the COMPASS now! The words stopped talking about that old arrow. AAAHHH!!!
+
 ## 0.81.3
 
 ### Changed

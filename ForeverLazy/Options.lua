@@ -1067,7 +1067,7 @@ local function BuildControls(parent)
     ---------------------------------------------------------------- Journey
     ---------------------------------------------------------------- Lazy mode
     Header(content, "Lazy mode")
-    Label(content, L("One press and the arrow points at the best next thing: vendor, trainer, your plan, or the next zone."))
+    Label(content, L("One press and the compass points at the best next thing: vendor, trainer, your plan, or the next zone."))
     y = y - 22
     Button(content, L("Do the next thing now"), 16, 190, function() if addon.LazyNow then addon.LazyNow() end end, true)
     Check(content, L("Keep going: pick the next thing by itself when I reach it"), 16,
@@ -1602,7 +1602,7 @@ local function BuildControls(parent)
     y = y - 26
 
     Header(content, "Ore and herb nodes")
-    Label(content, L("Every node you mine or pick is marked on the world map. Hover a pin to see what it is. The arrow can lead you from node to node to farm them (right-click the arrow, or /lazy nodes farm)."))
+    Label(content, L("Every node you mine or pick is marked on the world map. Hover a pin to see what it is. /lazy nodes farm leads you from node to node to farm them."))
     y = y - 50
     Check(content, L("Show my found nodes on the world map"), 16,
         function() return DB().nodePins ~= false end, function(v) DB().nodePins = v; if addon.RefreshNodePins then addon.RefreshNodePins() end end)
@@ -1975,7 +1975,7 @@ local function ShowWelcome()
         text:SetPoint("TOP", by, "BOTTOM", 0, -14)
         text:SetWidth(360); text:SetJustifyH("CENTER")
         text:SetText("|cff4db8ffWelcome to Forever Lazy!|r\n\n"
-            .. "A compass at the top of the screen points at your quests and your next stop (it replaces the old big arrow). Click OK to open the options, "
+            .. "A compass at the top of the screen points at your quests and your next stop. Click OK to open the options, "
             .. "where you can turn features on and off, and take a quick tour of the buttons.\n\n"
             .. "I have also added a few shared macros (type |cffffd100/macro|r and look for |cffffd100Lazy|r) that you can drag to your action bars.\n\n"
             .. "|cffaaaaaaTip: |cffffd100/lazy now|r|cffaaaaaa (or left-click the minimap button) points at the best next thing, and |cffffd100/lazy|r|cffaaaaaa opens the options any time.|r")

@@ -21,87 +21,206 @@ end
 --------------------------------------------------------------------------------
 -- The tour
 --------------------------------------------------------------------------------
+local ART = "Interface\\AddOns\\" .. tostring(ADDON) .. "\\media\\"
+local ICONS = "Interface\\Icons\\"
+local TEAL = { 0.50, 0.88, 0.83 }
+local WIDTH, PAD = 480, 20
+
+-- icon: a picture for the round badge; title: the shout; text: the plain facts; chips: the clicks and keys
 local STEPS = {
-    { text = "|cffffd100Welcome to Forever Lazy.|r This is a quick tour (11 short steps). It shows where the buttons are, so you never need to type a command. Press Next.",
-      target = nil },
-    { text = "|cffffd100The minimap button.|r Left-click: do the next best thing (Lazy Mode). Right-click: the menu with everything. Shift-click: the options.",
+    { icon = ART .. "kinison", title = "WELCOME, baby!!",
+      text = "This is a quick tour of Forever Lazy. It shows where the buttons are, so you never need to type a command." },
+    { icon = ICONS .. "INV_Misc_Gear_01", title = "THE minimap button!!",
+      text = "This little button does the heavy lifting.",
+      chips = { "Left-click: do the next best thing", "Right-click: the menu", "Shift-click: the options" },
       target = function() return _G.ForeverLazy_MinimapButton end },
-    { text = "|cffffd100The menu.|r This is what the right-click opens: go somewhere, plan your route, boats, journey, crafting, group, settings. Pick anything to try it.",
-      target = nil, onShow = function() if addon.OpenMenu then addon:OpenMenu() end end, onHide = function() if _G.ForeverLazy_Menu then _G.ForeverLazy_Menu:Hide() end end },
-    { text = "|cffffd100The compass and the arrow.|r The compass at the top shows your next stop. The old big arrow is deprecated in favor of the compass. The compass goes to a finished quest you can hand in close by first, then to the closest stop, and it only points at stops in the zone you are in. Right-click a quest in the tracker or quest log to skip it or put it off. Want a set route from level 1 to 60 instead? Tick Levelling Route in the options (/lazy route): a small panel shows the step you are on and the compass follows it.",
-      target = function() local a = _G.ForeverLazy_WaypointArrow; return a and a:IsShown() and a or nil end },
-    { text = "|cffffd100The world map.|r Press M. In the top right there is a search box (\"Go to...\") and a Lazy button. Type a place, a city, a dungeon or a flight point, and press Enter: the plan covers the whole trip. Your route shows on the map with numbered stops.",
+    { icon = ICONS .. "INV_Misc_Book_09", title = "EVERYTHING's in here!!",
+      text = "This is what the right-click opens: go somewhere, plan your route, boats, journey, crafting, group and settings. Pick anything to try it.",
+      onShow = function() if addon.OpenMenu then addon:OpenMenu() end end,
+      onHide = function() if _G.ForeverLazy_Menu then _G.ForeverLazy_Menu:Hide() end end },
+    { icon = ICONS .. "INV_Misc_Spyglass_03", title = "FOLLOW the compass!!",
+      text = "It sits at the top and shows your next stop: a finished quest you can hand in close by first, then the closest stop in your zone. Right-click a quest in the tracker or quest log to skip it or put it off.",
+      chips = { "Set route 1 to 60: /lazy route" },
+      target = function() local a = _G.ForeverLazy_Compass; return a and a:IsShown() and a or nil end },
+    { icon = ICONS .. "INV_Misc_Map_01", title = "Go ANYWHERE!!",
+      text = "In the top right of the world map there is a \"Go to...\" box and a Lazy button. Type a city, a dungeon or a flight point, press Enter, and the plan covers the whole trip.",
+      chips = { "M: world map", "Enter: plan the trip" },
       target = function() local w = _G.WorldMapFrame; return w and w:IsShown() and w or nil end },
-    { text = "|cffffd100The quest log.|r Press L. Under it: Plan my route, Do this next, Skip this. A skipped quest still gets its hand-in when it is close.",
+    { icon = ICONS .. "INV_Scroll_03", title = "Your quest log got SMART!!",
+      text = "Under it: Plan my route, Do this next and Skip this. A skipped quest still gets its hand-in when it is close.",
+      chips = { "L: quest log" },
       target = function() local q = _G.QuestLogFrame; return q and q:IsShown() and q or nil end },
-    { text = "|cffffd100The hunt panel.|r When your quests need certain mobs, a small panel lists them. Click one to target it and put a skull on it. Close it with the X; the options bring it back.",
+    { icon = ICONS .. "Ability_Hunter_SniperShot", title = "Go HUNTING!!",
+      text = "When your quests need certain mobs, a small panel lists them. Click one to target it and put a skull on it. Close it with the X; the options bring it back.",
       target = function() local p = _G.ForeverLazy_HuntPanel; return p and p:IsShown() and p or nil end },
-    { text = "|cffffd100Extras that are off until you want them.|r The craft planner (a plan beside your profession window), our own bag window and the damage meter tab are all in the options, along with range colours and quest item sparkles. Tick the ones you like. /lazy commands lists every command and /lazy report makes a bug report.",
-      target = nil },
-    { text = "|cffffd100Gear.|r Hover any item you could wear: a green Upgrade line says how much better it is for your class and spec. Upgrades in your bags get a green ^ in the bag window, and an optional gear bar (off until you turn it on in the options or with /lazy gear bar on) has a button that equips one when you click it. /lazy gear says what you are scored as.",
+    { icon = ICONS .. "INV_Misc_Bag_10", title = "There's MORE in the box!!",
+      text = "The craft planner, our own bag window, the damage meter tab, range colours and quest item sparkles are off until you want them. Tick the ones you like in the options.",
+      chips = { "/lazy commands", "/lazy report: bug report" } },
+    { icon = ICONS .. "INV_Chest_Chain", title = "Is that an UPGRADE?!",
+      text = "Hover any item you could wear and a green line says how much better it is for your class and spec. Upgrades in your bags get a green ^, and the optional gear bar equips one with a click.",
+      chips = { "/lazy gear: what you are scored as", "/lazy gear bar on" },
       target = function() local b = _G.ForeverLazyGearBar; return b and b:IsShown() and b or nil end },
-    { text = "|cffffd100The options.|r /lazy opens them. There are eight pages, with buttons at the top; Start here has Just point me, Leveler, Duo and Everything. The search box finds a setting on any page. Switching a module off hides its options.",
-      target = nil, onShow = function() if addon.OpenOptions then addon:OpenOptions() end end },
-    { text = "|cffffd100That is it.|r Lazy Mode (/lazy now, or left-click the minimap button) is the one to remember. /lazy tour shows this again, and /lazy check says if everything is working.",
-      target = nil },
+    { icon = ICONS .. "Trade_Engineering", title = "Make it YOURS!!",
+      text = "Eight pages, with buttons at the top. Start here has Just point me, Leveler, Duo and Everything. The search box finds a setting on any page.",
+      chips = { "/lazy: open the options" },
+      onShow = function() if addon.OpenOptions then addon:OpenOptions() end end },
+    { icon = ART .. "kinison", title = "NOW GO!! OHHH OHHHH!",
+      text = "Lazy Mode is the one to remember. That's the whole tour.",
+      chips = { "/lazy now: Lazy Mode", "/lazy tour: see this again", "/lazy check: is it all working?" } },
 }
 
 local tour, hl
 local idx = 0
+local ShowStep, Leave, Finish
 
+local function FadeIn(f, seconds)
+    if not f.CreateAnimationGroup then return end
+    if not f.fadeIn then
+        f.fadeIn = f:CreateAnimationGroup()
+        local a = f.fadeIn:CreateAnimation("Alpha")
+        a:SetFromAlpha(0); a:SetToAlpha(1); a:SetDuration(seconds)
+    end
+    f.fadeIn:Stop(); f.fadeIn:Play()
+end
+
+local function Text(parent, size, c, font)
+    local fs = parent:CreateFontString(nil, "OVERLAY")
+    local path, _, flags = (font or GameFontNormal):GetFont()
+    fs:SetFont(path, size, flags)
+    fs:SetTextColor(c[1], c[2], c[3])
+    fs:SetJustifyH("LEFT")
+    return fs
+end
+
+local function Disc(parent, size, layer, sub, c, a, file)
+    local t = parent:CreateTexture(nil, layer, nil, sub)
+    t:SetTexture(ART .. (file or "round"))
+    t:SetSize(size, size)
+    t:SetVertexColor(c[1], c[2], c[3], a)
+    return t
+end
+
+-- a soft teal ring that breathes around the thing being talked about
 local function Highlight(frame)
     if not hl then
         hl = CreateFrame("Frame", nil, UIParent)
         hl:SetFrameStrata("TOOLTIP")
-        hl.edges = {}
-        for i = 1, 4 do
-            local t = hl:CreateTexture(nil, "OVERLAY")
-            t:SetColorTexture(1, 0.82, 0, 0.95)
-            hl.edges[i] = t
+        for _, ring in ipairs({ { 4, 1 }, { 8, 0.45 }, { 12, 0.18 } }) do
+            local r = CreateFrame("Frame", nil, hl, BackdropTemplateMixin and "BackdropTemplate" or nil)
+            r:SetPoint("TOPLEFT", -ring[1], ring[1]); r:SetPoint("BOTTOMRIGHT", ring[1], -ring[1])
+            if r.SetBackdrop then
+                r:SetBackdrop({ edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 12 })
+                r:SetBackdropBorderColor(TEAL[1], TEAL[2], TEAL[3], ring[2])
+                if addon.Look then addon.Look.Round(r, 14) end
+            end
+        end
+        if hl.CreateAnimationGroup then
+            hl.pulse = hl:CreateAnimationGroup()
+            hl.pulse:SetLooping("BOUNCE")
+            local a = hl.pulse:CreateAnimation("Alpha")
+            a:SetFromAlpha(1); a:SetToAlpha(0.35); a:SetDuration(0.8)
         end
     end
-    if not frame then hl:Hide(); return end
+    if not frame then
+        if hl.pulse then hl.pulse:Stop() end
+        hl:Hide(); return
+    end
     hl:ClearAllPoints()
-    hl:SetPoint("TOPLEFT", frame, "TOPLEFT", -3, 3)
-    hl:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 3, -3)
-    local e = hl.edges
-    e[1]:ClearAllPoints(); e[1]:SetPoint("TOPLEFT"); e[1]:SetPoint("TOPRIGHT"); e[1]:SetHeight(3)
-    e[2]:ClearAllPoints(); e[2]:SetPoint("BOTTOMLEFT"); e[2]:SetPoint("BOTTOMRIGHT"); e[2]:SetHeight(3)
-    e[3]:ClearAllPoints(); e[3]:SetPoint("TOPLEFT"); e[3]:SetPoint("BOTTOMLEFT"); e[3]:SetWidth(3)
-    e[4]:ClearAllPoints(); e[4]:SetPoint("TOPRIGHT"); e[4]:SetPoint("BOTTOMRIGHT"); e[4]:SetWidth(3)
+    hl:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 0)
+    hl:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, 0)
     hl:Show()
+    if hl.pulse then hl.pulse:Play() end
 end
 
-local function ShowStep()
+local function Chip(i)
+    local c = tour.chips[i]
+    if c then return c end
+    c = CreateFrame("Frame", nil, tour, BackdropTemplateMixin and "BackdropTemplate" or nil)
+    c:SetHeight(22)
+    if c.SetBackdrop then
+        c:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 10 })
+        c:SetBackdropColor(0.07, 0.15, 0.18, 1)
+        c:SetBackdropBorderColor(TEAL[1], TEAL[2], TEAL[3], 0.55)
+        if addon.Look then addon.Look.Round(c, 11) end
+    end
+    c.label = Text(c, 11, { 0.86, 0.97, 0.95 })
+    c.label:SetPoint("CENTER")
+    tour.chips[i] = c
+    return c
+end
+
+-- chips in a row, on to the next row when one would not fit; answers how much room they took
+local function Chips(list, top)
+    local x, y, n = PAD, top, 0
+    for i, words in ipairs(list or {}) do
+        local c = Chip(i)
+        c.label:SetText(L(words))
+        local w = math.min(c.label:GetStringWidth() + 22, WIDTH - PAD * 2)
+        c:SetWidth(w)
+        if x + w > WIDTH - PAD then x, y = PAD, y + 28 end
+        c:ClearAllPoints(); c:SetPoint("TOPLEFT", tour, "TOPLEFT", x, -y)
+        c:Show()
+        x, n = x + w + 6, i
+    end
+    for i = n + 1, #tour.chips do tour.chips[i]:Hide() end
+    return n > 0 and (y - top + 22) or 0
+end
+
+local function Dots()
+    for i, d in ipairs(tour.dots) do
+        local here = i == idx
+        d.tex:SetSize(here and 11 or 7, here and 11 or 7)
+        if i <= idx then d.tex:SetVertexColor(TEAL[1], TEAL[2], TEAL[3], here and 1 or 0.7)
+        else d.tex:SetVertexColor(0.55, 0.6, 0.7, 0.35) end
+    end
+end
+
+local function Go(n)
+    Leave(STEPS[idx])
+    idx = n
+    ShowStep()
+end
+
+function ShowStep()
     local step = STEPS[idx]
     if not step then return end
-    tour.counter:SetText(string.format("%d of %d", idx, #STEPS))
+    tour.counter:SetText(string.format(L("STEP %d OF %d"), idx, #STEPS))
+    tour.title:SetText(L(step.title))
+    tour.icon:SetTexture(step.icon)
     tour.text:SetText(L(step.text))
-    tour.back:SetEnabled(idx > 1)
-    tour.next:SetText(idx == #STEPS and "Done" or "Next")
+    local y = 104 + tour.text:GetStringHeight()
+    local took = Chips(step.chips, y + 12)
+    if took > 0 then y = y + 12 + took end
+    tour.rule:ClearAllPoints()
+    tour.rule:SetPoint("TOPLEFT", PAD, -(y + 16)); tour.rule:SetPoint("TOPRIGHT", -PAD, -(y + 16))
+    Dots()
+    tour.back:SetShown(idx > 1)
+    tour.next:SetLabel(idx == #STEPS and L("Done") or L("Next"))
+    tour.skip:SetShown(idx < #STEPS)
+    tour:SetHeight(y + 16 + 16 + 28 + 16)
     local target = step.target and step.target()
     Highlight(target)
     tour:ClearAllPoints()
     if target and target.GetCenter then
         local _, cy = target:GetCenter()
         if cy and cy > UIParent:GetHeight() / 2 then
-            tour:SetPoint("TOP", target, "BOTTOM", 0, -16)
+            tour:SetPoint("TOP", target, "BOTTOM", 0, -22)
         else
-            tour:SetPoint("BOTTOM", target, "TOP", 0, 16)
+            tour:SetPoint("BOTTOM", target, "TOP", 0, 22)
         end
     else
         tour:SetPoint("CENTER", UIParent, "CENTER", 0, 180)
     end
-    tour:SetHeight(110 + tour.text:GetStringHeight())
     tour:Show()
+    FadeIn(tour, 0.22)
     if step.onShow then pcall(step.onShow) end
 end
 
-local function Leave(step)
+function Leave(step)
     if step and step.onHide then pcall(step.onHide) end
 end
 
-local function Finish()
+function Finish()
     Leave(STEPS[idx])
     if tour then tour:Hide() end
     Highlight(nil)
@@ -112,34 +231,72 @@ end
 
 local function BuildTour()
     local f = CreateFrame("Frame", "ForeverLazy_Tour", UIParent)
-    f:SetSize(360, 150)
+    f:SetSize(WIDTH, 220)
     f:SetFrameStrata("TOOLTIP")
     f:SetClampedToScreen(true)
-    f:EnableMouse(true)
+    f:SetMovable(true); f:EnableMouse(true); f:RegisterForDrag("LeftButton")
+    f:SetScript("OnDragStart", f.StartMoving)
+    f:SetScript("OnDragStop", f.StopMovingOrSizing)
     LookPanel(f)
-    f.title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-    f.title:SetPoint("TOPLEFT", 12, -10); f.title:SetText(L("Forever Lazy tour"))
-    f.counter = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    f.counter:SetPoint("TOPRIGHT", -12, -14)
-    f.text = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    f.text:SetPoint("TOPLEFT", 12, -36); f.text:SetWidth(336); f.text:SetJustifyH("LEFT"); f.text:SetJustifyV("TOP")
-    f.back = LookSkin(CreateFrame("Button", nil, f, "UIPanelButtonTemplate"))
-    f.back:SetSize(70, 22); f.back:SetPoint("BOTTOMLEFT", 12, 10); f.back:SetText(L("Back"))
-    f.back:SetScript("OnClick", function() Leave(STEPS[idx]); idx = math.max(1, idx - 1); ShowStep() end)
-    f.next = LookSkin(CreateFrame("Button", nil, f, "UIPanelButtonTemplate"))
-    f.next:SetSize(80, 22); f.next:SetPoint("LEFT", f.back, "RIGHT", 6, 0)
-    f.next:SetScript("OnClick", function()
-        Leave(STEPS[idx])
-        if idx >= #STEPS then Finish() else idx = idx + 1; ShowStep() end
+    if f.SetBackdropBorderColor then f:SetBackdropBorderColor(TEAL[1], TEAL[2], TEAL[3], 0.75) end
+
+    -- the badge: a teal ring, a dark disc and the step's picture cut round
+    local ring = Disc(f, 68, "ARTWORK", 1, TEAL, 1)
+    ring:SetPoint("TOPLEFT", PAD - 2, -(PAD - 2))
+    local dark = Disc(f, 64, "ARTWORK", 2, { 0.03, 0.05, 0.08 }, 1)
+    dark:SetPoint("CENTER", ring)
+    f.icon = f:CreateTexture(nil, "ARTWORK", nil, 3)
+    f.icon:SetSize(58, 58); f.icon:SetPoint("CENTER", ring)
+    if f.CreateMaskTexture then
+        local mask = f:CreateMaskTexture()
+        mask:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+        mask:SetAllPoints(f.icon)
+        f.icon:AddMaskTexture(mask)
+    end
+
+    f.counter = Text(f, 11, TEAL)
+    f.counter:SetPoint("TOPLEFT", PAD + 82, -(PAD + 8))
+    f.title = Text(f, 22, { 1, 0.84, 0.42 }, QuestTitleFont)
+    f.title:SetPoint("TOPLEFT", f.counter, "BOTTOMLEFT", 0, -6)
+    f.title:SetWidth(WIDTH - PAD * 2 - 82)
+    f.text = Text(f, 13, { 0.90, 0.92, 0.96 })
+    f.text:SetPoint("TOPLEFT", PAD, -100); f.text:SetWidth(WIDTH - PAD * 2)
+    f.text:SetJustifyV("TOP")
+    f.text:SetSpacing(3)
+    f.chips = {}
+
+    f.rule = f:CreateTexture(nil, "ARTWORK")
+    f.rule:SetColorTexture(TEAL[1], TEAL[2], TEAL[3], 0.25)
+    f.rule:SetHeight(1)
+
+    -- one dot for each step; click one to jump there
+    f.dots = {}
+    for i = 1, #STEPS do
+        local d = CreateFrame("Button", nil, f)
+        d:SetSize(14, 14)
+        d:SetPoint("BOTTOMLEFT", PAD + (i - 1) * 16, 23)
+        d.tex = d:CreateTexture(nil, "ARTWORK")
+        d.tex:SetTexture(ART .. "round")
+        d.tex:SetPoint("CENTER")
+        d:SetScript("OnClick", function() if i ~= idx then Go(i) end end)
+        f.dots[i] = d
+    end
+
+    f.next = addon.Look.Button(f, L("Next"), "primary", 92, function()
+        if idx >= #STEPS then Finish() else Go(idx + 1) end
     end)
-    local skip = LookSkin(CreateFrame("Button", nil, f, "UIPanelButtonTemplate"))
-    skip:SetSize(70, 22); skip:SetPoint("BOTTOMRIGHT", -12, 10); skip:SetText(L("Skip"))
-    skip:SetScript("OnClick", Finish)
+    f.next:SetPoint("BOTTOMRIGHT", -PAD, 16)
+    f.back = addon.Look.Button(f, L("Back"), "quiet", 52, function() Go(math.max(1, idx - 1)) end)
+    f.back:SetPoint("RIGHT", f.next, "LEFT", -8, 0)
+    f.skip = addon.Look.Button(f, L("Skip"), "quiet", 46, Finish)
+    f.skip:SetPoint("TOPRIGHT", -10, -10)
     f:Hide()
     return f
 end
 
 function addon.StartTour()
+    if not addon.Look then return end
+    Leave(STEPS[idx])
     tour = tour or BuildTour()
     idx = 1
     ShowStep()
@@ -280,8 +437,13 @@ end
 -- What is new
 --------------------------------------------------------------------------------
 local NEW = {
+    { "0.82.0", {
+        "SMART SEARCH in your bags!! Type epic, food, boe, ring or quest! You don't need the NAME! OHHH OHHHH!",
+        "A BRAND NEW TOUR!! It GLOWS! It's got PICTURES! /lazy tour! AAAHHH!!!",
+    } },
+
     { "0.81.3", {
-        "FRESH quest data! QuestieDB 1.1.20! Your arrow KNOWS where to GO! OHHH OHHHH!",
+        "FRESH quest data! QuestieDB 1.1.20! Your compass KNOWS where to GO! OHHH OHHHH!",
     } },
 
     { "0.81.2", {
