@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.81.3
+
+### Changed
+- FRESH quest, creature and item data from QuestieDB 1.1.20! OHHHH!
+
 ## 0.81.2
 
 ### Fixed

@@ -219,7 +219,7 @@ local function Place(bar, spec)
     if d.pos then bar:SetPoint(d.pos[1], UIParent, d.pos[4] or d.pos[1], d.pos[2], d.pos[3])
     elseif spec.column then bar:SetPoint(spec.at[1], UIParent, spec.at[1], -SideIn(spec.id) / (d.scale or 1), spec.at[3])
     else bar:SetPoint("BOTTOM", UIParent, "BOTTOM", 0, ((B.BarsDB().low and 2 or 14) + B.BarsStack(spec.id)) / (d.scale or 1)) end
-    bar:SetShown(d.show and true or false)
+    bar:SetShown(d.show and not B.padHides and true or false)      -- the controller layout tucks them away (keys still work)
 end
 -- the page a bar was left on is kept, so it comes back after a reload. A page with nothing on it is never kept: one stray
 -- wheel notch must not leave a bar blank for good.

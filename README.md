@@ -34,6 +34,10 @@ Type `/lazy debug` in chat. It prints your version and any errors from this addo
 
 ---
 
+## What's new in 0.81.3
+
+- FRESH quest data from QuestieDB 1.1.20! AAAHHH!!!
+
 ## What's new in 0.81.2
 
 - FORTY PEOPLE in that raid?! The fight bars SCROLL now! SPIN THE WHEEL! OHHH OHHHH!

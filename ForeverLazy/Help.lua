@@ -280,6 +280,10 @@ end
 -- What is new
 --------------------------------------------------------------------------------
 local NEW = {
+    { "0.81.3", {
+        "FRESH quest data! QuestieDB 1.1.20! Your arrow KNOWS where to GO! OHHH OHHHH!",
+    } },
+
     { "0.81.2", {
         "FORTY PEOPLE and you could only see the TOP ONES in a fight?! SPIN THE WHEEL! THE BARS SCROLL! AAAHHH!!!",
     } },
