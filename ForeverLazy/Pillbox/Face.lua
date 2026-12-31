@@ -179,6 +179,7 @@ function F.MakeFace(parent)
     local f = CreateFrame("Frame", nil, parent)
     f:SetAllPoints()
     f.health = Bar(f)
+    if F.TextureBar then F.TextureBar(f.health) end
     F.HealBar(f.health)
     f.power = Bar(f)
     f.power:SetStatusBarColor(0.15, 0.4, 0.95)

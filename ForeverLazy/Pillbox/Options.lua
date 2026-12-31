@@ -208,6 +208,64 @@ local PAGES = { "Party and raid", "Unit frames", "Extras" }
 local MID = WIDTH / 2
 local TOP = -124        -- where the pages start, under the tabs and the preview buttons
 
+-- the setup as text: copy it out, or paste another one in and load it
+local shareWin
+function F.ShareWindow()
+    if not shareWin then
+        local w = CreateFrame("Frame", "PillboxUFShare", UIParent, "BackdropTemplate")
+        w:SetSize(520, 250)
+        w:SetPoint("CENTER", 0, 60)
+        w:SetFrameStrata("FULLSCREEN_DIALOG")
+        w:SetClampedToScreen(true)
+        w:SetMovable(true); w:EnableMouse(true); w:RegisterForDrag("LeftButton")
+        w:SetScript("OnDragStart", function(self) self:StartMoving() end)
+        w:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() end)
+        w:SetBackdrop({ bgFile = WHITE, edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 14,
+                        insets = { left = 3, right = 3, top = 3, bottom = 3 } })
+        w:SetBackdropColor(0.04, 0.045, 0.065, 0.98)
+        w:SetBackdropBorderColor(0.31, 0.82, 0.77, 1)
+        local title = w:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+        title:SetPoint("TOPLEFT", 16, -14); title:SetText("Share your setup")
+        local hint = w:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        hint:SetPoint("TOPLEFT", 16, -38); hint:SetText("Ctrl+C copies the line. To use another, paste it over this one and press Load.")
+        local close = CreateFrame("Button", nil, w, "UIPanelCloseButton")
+        close:SetPoint("TOPRIGHT", 2, 2)
+        local scroll = CreateFrame("ScrollFrame", "PillboxUFShareScroll", w, "UIPanelScrollFrameTemplate")
+        scroll:SetPoint("TOPLEFT", 16, -60); scroll:SetPoint("BOTTOMRIGHT", -36, 48)
+        local box = CreateFrame("EditBox", "PillboxUFShareBox", scroll)
+        box:SetMultiLine(true); box:SetAutoFocus(false); box:SetFontObject("GameFontHighlightSmall")
+        box:SetWidth(460)
+        box:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+        scroll:SetScrollChild(box)
+        w.box = box
+        local function Show(text) box:SetText(text); box:HighlightText(); box:SetFocus() end
+        local load = Button(w, "Load", 130, function()
+            local ok, why = F.Import(box:GetText())
+            if ok then F.Print("setup loaded. Type /reload if you changed which of the game's frames are hidden.")
+            else F.Print(why) end
+            if win and win:IsShown() then win.Refresh() end
+        end)
+        load:SetPoint("BOTTOMLEFT", 16, 14)
+        local mine = Button(w, "Show mine", 130, function() Show(F.Export()) end)
+        mine:SetPoint("BOTTOM", 0, 14)
+        local undo = Button(w, "Undo last load", 130, function()
+            local back = F.DB().beforeShare
+            if not back then F.Print("nothing to undo"); return end
+            local ok, why = F.Import(back)
+            F.Print(ok and "your setup is back as it was" or why)
+            Show(F.Export())
+            if win and win:IsShown() then win.Refresh() end
+        end)
+        undo:SetPoint("BOTTOMRIGHT", -16, 14)
+        w.Show_ = Show
+        w:Hide()
+        shareWin = w
+    end
+    shareWin:Show()
+    shareWin.Show_(F.Export())
+    return shareWin
+end
+
 local function Build()
     local w = CreateFrame("Frame", "PillboxUFOptions", UIParent, "BackdropTemplate")
     w:SetSize(WIDTH + 36, HEIGHT)
@@ -467,6 +525,15 @@ local function Build()
     Head("Skin")
     local sx, sy = two:Take(2, 116 + 30)
     local skinMenu = SkinPicker(units, sx + 10, sy - 2, widgets)
+    local texture = two:Button(2, "", 310, function(_, which)
+        local db = F.DB()
+        db.barTexture = F.NextBar(db.barTexture, which == "RightButton")
+        F.ApplyBarTexture()
+        Changed()
+    end)
+    texture:RegisterForClicks("AnyUp")
+    Tip(texture, "Health bar texture", "What the health bars are made of, on every Pillbox frame and square. Click for the next one, right-click to go back.")
+    Keep({ Refresh = function() texture:SetText("Health bars: " .. F.BarName(F.DB().barTexture)) end })
 
     -- page 3: extras
     local three = EverydayKit.Sheet(extra, -4)
@@ -496,6 +563,10 @@ local function Build()
         local yard = F.Mana.Yardstick()
         spell:SetText(yard and ("Low: " .. yard.name .. " (" .. yard.percent .. "%)") or "Low: pick a spell")
     end })
+
+    three:Heading(2, "Share your setup")
+    local share = three:Button(2, "Share or load a setup", 310, function() F.ShareWindow() end)
+    Tip(share, "Share your setup", "Your layout and switches as one line of text: copy it for a friend or another character, or paste one in.")
 
     w.Refresh = function()
         local db = F.DB()

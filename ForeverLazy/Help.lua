@@ -437,6 +437,12 @@ end
 -- What is new
 --------------------------------------------------------------------------------
 local NEW = {
+    { "1.0.0", {
+        "ONE POINT OH!!! FOREVER LAZY IS ONE POINT OH!! AAAHHH!!!",
+        "SEVEN new health bars for the pill frames! DRAGON SCALE! MOLTEN ROCK! /pillbox texture! OHHH OHHHH!",
+        "SHARE your frame setup in ONE LINE of text! /pillbox share! AAAHHH!!!",
+    } },
+
     { "0.82.0", {
         "SMART SEARCH in your bags!! Type epic, food, boe, ring or quest! You don't need the NAME! OHHH OHHHH!",
         "A BRAND NEW TOUR!! It GLOWS! It's got PICTURES! /lazy tour! AAAHHH!!!",

@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.0
+
+Fully QUIT the game and start it again after updating!! There are NEW FILES!
+
+### New
+- ONE... POINT... OH!! FOREVER LAZY IS ONE POINT OH!!! AAAHHH!!!
+- SEVEN new health bars for the pill frames!! Liquid glass! Brushed steel! DRAGON SCALE! Cracked ice! Stitched leather! Oak grain! MOLTEN ROCK! /pillbox texture! OHHH OHHHH!
+- SHARE YOUR SETUP!! Your whole frame layout in ONE LINE of text! Give it to a friend! /pillbox share! AAAHHH!!!
+
 ## 0.82.0
 
 ### New

@@ -40,7 +40,7 @@ local DEFAULTS = {
         [25] = { width = 72, height = 42, spacing = 3, horizontal = false, x = -300, y = 80 },
         [40] = { width = 64, height = 36, spacing = 3, horizontal = false, x = -300, y = 80 },
     },
-    mana = true, rangeFade = true, aggroTint = true, tankMode = false, threatLine = false, mainTanks = false, classColor = true, solo = false, heals = true, group = true, hideGame = true, locked = false, skin = "classic",
+    mana = true, rangeFade = true, aggroTint = true, tankMode = false, threatLine = false, mainTanks = false, classColor = true, solo = false, heals = true, group = true, hideGame = true, locked = false, skin = "classic", barTexture = "flat",
     player = true, player3d = true, playerLively = true, playerXP = true, playerXPRing = false, playerBuffs = true, playerDebuffs = true, playerFlip = false, playerTick = true, playerResting = true, playerLevelReady = true, playerCast = true, playerFlight = true, hideGameCast = true, targetFlip = false, totFlip = false, totBuffs = true, totDebuffs = true, hideGamePlayer = true, playerX = -330, playerY = -140,
     cureButtons = true, cureMouseOnly = false, target = true, targettarget = true, targetDebuffs = true, targetBuffs = true, targetDispel = true, hideGameTarget = true,
     targetX = 90, targetY = -140, totX = 340, totY = -152,
@@ -66,6 +66,34 @@ local function SkinAt(key)
 end
 function F.SkinName(key) return F.SKINS[SkinAt(key)].name end
 function F.NextSkin(key, back) return F.SKINS[(SkinAt(key) - 1 + (back and -1 or 1)) % #F.SKINS + 1].key end
+
+-- what the health bars are made of (tools/build_pillbox_bars.py draws them)
+F.BARS = {
+    { key = "flat", name = "Flat" }, { key = "liquid", name = "Liquid glass" }, { key = "steel", name = "Brushed steel" },
+    { key = "scale", name = "Dragon scale" }, { key = "ice", name = "Cracked ice" }, { key = "leather", name = "Stitched leather" },
+    { key = "wood", name = "Oak grain" }, { key = "lava", name = "Molten rock" },
+}
+local function BarAt(key)
+    for i, b in ipairs(F.BARS) do if b.key == key then return i end end
+    return 1
+end
+function F.BarName(key) return F.BARS[BarAt(key)].name end
+function F.NextBar(key, back) return F.BARS[(BarAt(key) - 1 + (back and -1 or 1)) % #F.BARS + 1].key end
+function F.BarFile(key)
+    local bar = F.BARS[BarAt(key)]
+    if bar.key == "flat" then return "Interface\\Buttons\\WHITE8X8" end
+    return "Interface\\AddOns\\" .. ADDON .. "\\media\\bar_" .. bar.key
+end
+
+-- every health bar, so a new choice reaches all of them at once. The picture is changed on the bar's own fill, so its
+-- round-ended mask, its colour and whatever hangs off it stay as they are
+local textured = setmetatable({}, { __mode = "k" })
+local function Dress(bar)
+    local fill = bar.GetStatusBarTexture and bar:GetStatusBarTexture()
+    if fill and fill.SetTexture then fill:SetTexture(F.BarFile(F.DB().barTexture)) end
+end
+function F.TextureBar(bar) textured[bar] = true; Dress(bar) end
+function F.ApplyBarTexture() for bar in pairs(textured) do Dress(bar) end end
 
 local function Fill(into, from)
     for k, v in pairs(from) do
@@ -440,6 +468,92 @@ local function HealTest()
     if C_Timer then C_Timer.After(10, F.Units.UpdateAll) end
 end
 
+--------------------------------------------------------------------------------
+-- Share your setup: the settings that differ from the start, as one line of text. It is read as plain words and numbers,
+-- never run, and only settings Pillbox knows, with values it allows, are taken.
+--------------------------------------------------------------------------------
+local TAG = "PillboxUF1:"
+local LIMITS = { width = { 40, 160 }, height = { 20, 100 }, spacing = { 0, 30 }, manaCallAt = { 0, 100 } }
+
+local function Leaves(t, path, out)
+    for k, v in pairs(t) do
+        local here = path == "" and tostring(k) or (path .. "." .. tostring(k))
+        if type(v) == "table" then Leaves(v, here, out) else out[#out + 1] = here end
+    end
+    return out
+end
+
+-- the table a path ends in, and its last key
+local function Walk(root, path)
+    local parts = {}
+    for part in path:gmatch("[^.]+") do parts[#parts + 1] = tonumber(part) or part end
+    for i = 1, #parts - 1 do
+        root = type(root) == "table" and root[parts[i]] or nil
+    end
+    if type(root) ~= "table" then return nil end
+    return root, parts[#parts]
+end
+
+local function Allowed(key, path, text, default)
+    if type(default) == "boolean" then
+        if text == "true" then return true elseif text == "false" then return false end
+    elseif type(default) == "number" then
+        local n = tonumber(text)
+        if not n or n ~= n or n < -100000 or n > 100000 then return nil end
+        local low, high = unpack(LIMITS[key] or { -4000, 4000 })
+        return math.max(low, math.min(high, n))
+    elseif key == "skin" then
+        for _, s in ipairs(F.SKINS) do if s.key == text then return text end end
+    elseif key == "barTexture" then
+        for _, b in ipairs(F.BARS) do if b.key == text then return text end end
+    elseif path:match("^spots%.") then
+        for _, s in ipairs(F.STATUSES or {}) do if s.id == text then return text end end
+    end
+end
+
+function F.Export()
+    local db, out = F.DB(), {}
+    local paths = Leaves(DEFAULTS, "", {})
+    table.sort(paths)
+    for _, path in ipairs(paths) do
+        local dt, dk = Walk(DEFAULTS, path)
+        local t, k = Walk(db, path)
+        local v = t and t[k]
+        if v ~= nil and v ~= dt[dk] then out[#out + 1] = path .. "=" .. tostring(v) end
+    end
+    return TAG .. table.concat(out, ";")
+end
+
+-- returns true, or false and why
+function F.Import(text)
+    text = (text or ""):gsub("%s+", "")
+    if text:sub(1, #TAG) ~= TAG then return false, "that is not a Pillbox setup" end
+    if InCombatLockdown and InCombatLockdown() then return false, "wait until the fight is over" end
+    local body, got, count = text:sub(#TAG + 1), {}, 0
+    local known = {}
+    for _, path in ipairs(Leaves(DEFAULTS, "", {})) do known[path] = true end
+    for path, value in body:gmatch("([%w_.]+)=([^;]*)") do
+        if known[path] then
+            local t, k = Walk(DEFAULTS, path)
+            local v = Allowed(k, path, value, t[k])
+            if v ~= nil then got[path], count = v, count + 1 end
+        end
+    end
+    if body ~= "" and count == 0 then return false, "nothing in it could be read" end
+    local db, before = F.DB(), F.Export()
+    for path in pairs(known) do
+        local dt, dk = Walk(DEFAULTS, path)
+        local t, k = Walk(db, path)
+        if t then
+            if got[path] ~= nil then t[k] = got[path] else t[k] = dt[dk] end
+        end
+    end
+    db.beforeShare = before
+    F.ApplyBarTexture()
+    if F.Apply then F.Apply() end
+    return true
+end
+
 local function Command(text)
     local cmd, rest = (text or ""):lower():match("^%s*(%S*)%s*(.-)%s*$")
     local db = F.DB()
@@ -466,6 +580,21 @@ local function Command(text)
         else
             F.Print("skin: " .. F.SkinName(db.skin) .. ". /pillbox skin <" .. table.concat(names, "|") .. ">")
         end
+    elseif cmd == "texture" then
+        local found, names = nil, {}
+        for _, b in ipairs(F.BARS) do
+            names[#names + 1] = b.key
+            if rest ~= "" and (b.key == rest or b.name:lower() == rest) then found = b end
+        end
+        if found then
+            db.barTexture = found.key
+            F.ApplyBarTexture()
+            F.Print("health bars: " .. found.name)
+        else
+            F.Print("health bars: " .. F.BarName(db.barTexture) .. ". /pillbox texture <" .. table.concat(names, "|") .. ">")
+        end
+    elseif cmd == "share" and F.ShareWindow then
+        F.ShareWindow()
     elseif cmd == "tank" then
         db.tankMode = not db.tankMode
         F.Print(db.tankMode and "tank mode on: whoever pulls a mob off you turns red. Middle-click their square to taunt what they are targeting." or "tank mode off")

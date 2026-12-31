@@ -1132,6 +1132,7 @@ local function Build(spec)
     f.body, f.rim = body, rim
 
     f.health = Bar(body, shape, spec.bodyW, spec.healthH)
+    if F.TextureBar then F.TextureBar(f.health) end
     f.health:SetPoint("TOPLEFT")
     -- the target's portrait hides the right end of its bar, so its overheal mark sits left of that
     local heal = F.HealBar(f.health, spec.bodyW, spec.small and 16 or 24, spec.right and spec.height / 2 or 0)
