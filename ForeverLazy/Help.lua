@@ -437,6 +437,11 @@ end
 -- What is new
 --------------------------------------------------------------------------------
 local NEW = {
+    { "1.1.1", {
+        "/invite and /ginvite are NOT BLOCKED any more!! OHHH OHHHH!",
+        "No more SECRET STRING errors in dungeons!! Heyo typing and reactions WORK! AAAHHH!!!",
+    } },
+
     { "1.1.0", {
         "SEARCH your bags and it JUMPS to the TOP!! OHHH OHHHH!",
     } },

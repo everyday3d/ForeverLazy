@@ -509,13 +509,16 @@ function addon.ChatApply()
     if not db then return end
     local n = _G.NUM_CHAT_WINDOWS or 10
 
-    if db.chatClassColor == true and _G.ChatTypeInfo then
-        for _, t in ipairs(COLOUR) do if ChatTypeInfo[t] then ChatTypeInfo[t].colorNameByClass = true end end
-        for i = 1, 20 do if ChatTypeInfo["CHANNEL" .. i] then ChatTypeInfo["CHANNEL" .. i].colorNameByClass = true end end
+    -- ChatTypeInfo is the game's own table: a value written into it by an addon taints the game's chat handler, which
+    -- then fails on hidden names in dungeons. Class colours go through the game's own call; sticky is written only where it differs.
+    if db.chatClassColor == true and _G.ChatTypeInfo and _G.SetChatColorNameByClass then
+        local function Colour(t) local info = ChatTypeInfo[t]; if info and not info.colorNameByClass then SetChatColorNameByClass(t, true) end end
+        for _, t in ipairs(COLOUR) do Colour(t) end
+        for i = 1, 20 do Colour("CHANNEL" .. i) end
     end
     if db.chatSticky ~= false and _G.ChatTypeInfo then      -- on unless switched off: the box stays on the channel you last used
-        for _, t in ipairs(STICKY) do if ChatTypeInfo[t] then ChatTypeInfo[t].sticky = 1 end end
-        if ChatTypeInfo.YELL then ChatTypeInfo.YELL.sticky = 0 end      -- shouting is never kept: the next line goes back to the last channel
+        local function Stick(t, v) local info = ChatTypeInfo[t]; if info and info.sticky ~= v then info.sticky = v end end
+        for _, t in ipairs(STICKY) do Stick(t, t == "YELL" and 0 or 1) end      -- shouting is never kept: the next line goes back to the last channel
     end
     if db.chatTabsSolid == true then
         -- the tabs (General, Combat Log, ...) stay fully visible instead of fading when the mouse is away

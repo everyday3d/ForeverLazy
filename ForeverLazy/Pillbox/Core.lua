@@ -638,7 +638,6 @@ local function AddCommands()
     SLASH_PILLBOXUF1 = "/pillbox"
     SLASH_PILLBOXUF2 = "/pbuf"
     SLASH_PILLBOXUF3 = "/pb"
-    SlashCmdList = SlashCmdList or {}
     SlashCmdList.PILLBOXUF = Command
 end
 if F.embedded then F.On("PLAYER_LOGIN", AddCommands) else AddCommands() end

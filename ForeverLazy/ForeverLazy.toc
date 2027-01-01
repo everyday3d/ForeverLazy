@@ -1,8 +1,8 @@
 ## Interface: 16001
 ## Title: Forever Lazy
 ## Notes: Never think about where to go next. Arrows, an XP-weighted quest route planner, quest-chain guides, class quests, dungeons and library books for WoW Forever.
-## Version: 1.1.0
-## X-Whats-New: 1.1.0 | Bag search JUMPS your stuff to the TOP! OHHH!
+## Version: 1.1.1
+## X-Whats-New: 1.1.1 | /invite is not blocked any more, and no more dungeon errors! OHHH!
 ## Author: everyday3d
 ## License: GPL-3.0-or-later
 ## X-Website: https://github.com/everyday3d/ForeverLazy

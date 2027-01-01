@@ -809,11 +809,11 @@ local function OnAddon(prefix, msg, _, sender)
     if Who(sender) ~= Who(Me()) then Heard(sender) end
     local raw = sender   -- groups and invites are about the character; whisper-chat messages belong to the friend's chat
     sender = addon.Canon(sender)
+    local d = addon.GetDB()
     -- BoxerUI's group finder keeps its own chatter: not saved here
     if BoxerUIFinderChat and BoxerUIFinderChat(raw, Store.Chat(d, sender) ~= nil, true) then return end
     local key = Store.Key(sender)
     if key == "" or Store.Key(sender) == Me():lower() then return end
-    local d = addon.GetDB()
     local now = GetTime and GetTime() or 0
     if msg == "T1" or msg == "T0" then
         if not d.opts.typing then return end

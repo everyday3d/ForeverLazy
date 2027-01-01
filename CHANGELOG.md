@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.1
+
+### Fixed
+- The game was BLOCKING /invite and /ginvite!! OUR fault! FIXED! OHHH OHHHH!
+- "Secret string" errors in DUNGEONS from class colors in chat!! GONE! AAAHHH!!!
+- Heyo typing and reactions from your FRIENDS show up again, and no more error! OHHH OHHHH!
+
 ## 1.1.0
 
 ### New
